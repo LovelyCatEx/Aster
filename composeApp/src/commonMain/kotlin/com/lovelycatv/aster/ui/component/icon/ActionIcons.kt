@@ -1,0 +1,142 @@
+package com.lovelycatv.aster.ui.component.icon
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import com.lovelycatv.aster.ui.theme.AsterSizes
+import com.lovelycatv.aster.ui.theme.AsterSpacing
+import com.lovelycatv.aster.ui.theme.AsterTheme
+
+@Composable
+fun AddIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 2f)
+        drawLine(tint, Offset(12f * u, 5f * u), Offset(12f * u, 19f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(5f * u, 12f * u), Offset(19f * u, 12f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun SearchIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.9f)
+        drawCircle(color = tint, radius = 6f * u, center = Offset(10.5f * u, 10.5f * u), style = s)
+        drawLine(tint, Offset(15f * u, 15f * u), Offset(19.5f * u, 19.5f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun FilterIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        val rows = listOf(7f to 9f, 12f to 15f, 17f to 8f)
+        rows.forEach { (y, knobX) ->
+            drawLine(tint, Offset(4f * u, y * u), Offset(20f * u, y * u), s.width, StrokeCap.Round)
+            drawCircle(color = tint, radius = 2.2f * u, center = Offset(knobX * u, y * u))
+        }
+    }
+}
+
+@Composable
+fun SortIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.7f)
+        drawLine(tint, Offset(9f * u, 18f * u), Offset(9f * u, 6f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(6f * u, 9f * u), Offset(9f * u, 6f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(12f * u, 9f * u), Offset(9f * u, 6f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(15f * u, 6f * u), Offset(15f * u, 18f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(12f * u, 15f * u), Offset(15f * u, 18f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(18f * u, 15f * u), Offset(15f * u, 18f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun ChevronRightIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.9f)
+        drawLine(tint, Offset(9f * u, 5f * u), Offset(16f * u, 12f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(16f * u, 12f * u), Offset(9f * u, 19f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun CopyIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        val back = Path().apply {
+            moveTo(16f * u, 4f * u)
+            lineTo(6f * u, 4f * u)
+            quadraticTo(4f * u, 4f * u, 4f * u, 6f * u)
+            lineTo(4f * u, 14f * u)
+        }
+        drawPath(back, tint, style = s)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(8f * u, 8f * u),
+            size = Size(12f * u, 12f * u),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f * u, 2f * u),
+            style = s,
+        )
+    }
+}
+
+@Composable
+fun ClockIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        drawCircle(color = tint, radius = 8f * u, center = Offset(12f * u, 12f * u), style = s)
+        drawLine(tint, Offset(12f * u, 7.5f * u), Offset(12f * u, 12f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(12f * u, 12f * u), Offset(15.5f * u, 14f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun HiddenIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.9f)
+        val eye = Path().apply {
+            moveTo(3f * u, 12f * u)
+            cubicTo(6.5f * u, 6.5f * u, 17.5f * u, 6.5f * u, 21f * u, 12f * u)
+            cubicTo(17.5f * u, 17.5f * u, 6.5f * u, 17.5f * u, 3f * u, 12f * u)
+            close()
+        }
+        drawPath(eye, tint, style = s)
+        drawLine(tint, Offset(4f * u, 4f * u), Offset(20f * u, 20f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Preview
+@Composable
+private fun ActionIconsPreview() {
+    AsterTheme {
+        val tint = MaterialTheme.colorScheme.onSurface
+        Row(
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(AsterSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.md),
+        ) {
+            AddIcon(iconSize = AsterSizes.lg, tint = tint)
+            SearchIcon(iconSize = AsterSizes.lg, tint = tint)
+            FilterIcon(iconSize = AsterSizes.lg, tint = tint)
+            SortIcon(iconSize = AsterSizes.lg, tint = tint)
+            ChevronRightIcon(iconSize = AsterSizes.lg, tint = tint)
+            CopyIcon(iconSize = AsterSizes.lg, tint = tint)
+            ClockIcon(iconSize = AsterSizes.lg, tint = tint)
+            HiddenIcon(iconSize = AsterSizes.lg, tint = tint)
+        }
+    }
+}

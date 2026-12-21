@@ -1,0 +1,10 @@
+package com.lovelycatv.aster.db
+
+import androidx.room.RoomDatabase
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+
+internal fun buildDatabase(builder: RoomDatabase.Builder<AsterDatabase>): AsterDatabase =
+    builder
+        .setDriver(BundledSQLiteDriver())
+        .setQueryCoroutineContext(databaseQueryDispatcher)
+        .build()
