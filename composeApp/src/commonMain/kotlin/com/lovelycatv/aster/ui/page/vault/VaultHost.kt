@@ -23,10 +23,9 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.lovelycatv.aster.db.service.ItemDetail
 import com.lovelycatv.aster.db.service.ItemService
+import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
-import com.lovelycatv.aster.dsl.BuiltinTypeCatalog
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
-import com.lovelycatv.aster.dsl.SchemaDefinitionParser
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.flow.collect
@@ -150,15 +149,22 @@ internal object VaultHomeUiMapper {
 internal fun VaultHost(
     vaultService: VaultService,
     itemService: ItemService,
+    typeDefinitionService: TypeDefinitionService,
     modifier: Modifier = Modifier,
 ) {
     val homeState = rememberVaultHomeState(vaultService, itemService)
     var showAddSheet by remember { mutableStateOf(false) }
+    var typeDefinitions by remember(typeDefinitionService) {
+        mutableStateOf(emptyList<SchemaTypeDefinition>())
+    }
     val scope = rememberCoroutineScope()
     val backStack = rememberNavBackStack(
         configuration = vaultNavConfiguration,
         VaultRoute,
     )
+    LaunchedEffect(typeDefinitionService) {
+        typeDefinitions = typeDefinitionService.listDefinitions()
+    }
 
     NavDisplay(
         backStack = backStack,
@@ -175,6 +181,7 @@ internal fun VaultHost(
                     )
                     if (showAddSheet) {
                         AddItemSheet(
+                            types = typeDefinitions,
                             onDismiss = { showAddSheet = false },
                             onSelectType = { typeId ->
                                 showAddSheet = false
@@ -186,7 +193,7 @@ internal fun VaultHost(
             }
 
             entry<EditorRoute> { route ->
-                val schema = rememberSchemaDefinition(route.typeId)
+                val schema = rememberSchemaDefinition(typeDefinitionService, route.typeId)
                 if (schema == null) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -220,12 +227,15 @@ internal fun VaultHost(
 }
 
 @Composable
-private fun rememberSchemaDefinition(typeId: String): SchemaTypeDefinition? {
-    var definition by remember(typeId) { mutableStateOf<SchemaTypeDefinition?>(null) }
-    LaunchedEffect(typeId) {
-        definition = runCatching {
-            SchemaDefinitionParser.parse(BuiltinTypeCatalog.read(typeId))
-        }.getOrNull()
+private fun rememberSchemaDefinition(
+    typeDefinitionService: TypeDefinitionService,
+    typeId: String,
+): SchemaTypeDefinition? {
+    var definition by remember(typeDefinitionService, typeId) {
+        mutableStateOf<SchemaTypeDefinition?>(null)
+    }
+    LaunchedEffect(typeDefinitionService, typeId) {
+        definition = typeDefinitionService.getDefinition(typeId)
     }
     return definition
 }

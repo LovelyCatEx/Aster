@@ -1,0 +1,57 @@
+package com.lovelycatv.aster.db.service
+
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.lovelycatv.aster.db.AsterDatabase
+import com.lovelycatv.aster.dsl.BuiltinTypeIds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class TypeDefinitionServiceTest {
+    @Test
+    fun syncsBuiltinsAndUpdatesOnlyOnDifference() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
+        try {
+            val dao = database.typeDefinitionDao()
+            val service = TypeDefinitionService(dao)
+            service.syncBuiltinDefinitions(now = 10L)
+            val initial = dao.all()
+            assertEquals(2, initial.size)
+            val loginBefore = dao.byId(BuiltinTypeIds.LOGIN)
+            assertNotNull(loginBefore)
+            assertEquals(10L, loginBefore.updatedAt)
+
+            service.syncBuiltinDefinitions(now = 20L)
+            assertEquals(loginBefore, dao.byId(BuiltinTypeIds.LOGIN))
+
+            dao.insert(
+                loginBefore.copy(
+                    version = 0,
+                    dsl = "type(\"aster.login\", \"登录凭证\") version 0 {}",
+                    updatedAt = 5L,
+                ),
+            )
+            service.syncBuiltinDefinitions(now = 30L)
+            val loginAfter = dao.byId(BuiltinTypeIds.LOGIN)
+            assertNotNull(loginAfter)
+            assertEquals(loginBefore.version, loginAfter.version)
+            assertEquals(loginBefore.dsl, loginAfter.dsl)
+            assertEquals(loginBefore.createdAt, loginAfter.createdAt)
+            assertEquals(30L, loginAfter.updatedAt)
+
+            val parsed = service.getDefinition(BuiltinTypeIds.LOGIN)
+            assertNotNull(parsed)
+            assertEquals(BuiltinTypeIds.LOGIN, parsed.typeId)
+            assertNull(service.getDefinition("aster.missing"))
+        } finally {
+            database.close()
+        }
+    }
+}

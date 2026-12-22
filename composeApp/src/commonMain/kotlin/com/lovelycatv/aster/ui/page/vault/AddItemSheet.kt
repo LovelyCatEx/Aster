@@ -16,18 +16,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.lovelycatv.aster.dsl.BuiltinTypeIds
+import com.lovelycatv.aster.dsl.SchemaDefinitionParser
+import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
@@ -37,41 +37,10 @@ import com.lovelycatv.aster.ui.theme.AsterSizes
 import com.lovelycatv.aster.ui.theme.AsterSpacing
 import com.lovelycatv.aster.ui.theme.AsterTheme
 
-private data class AddItemOption(
-    val typeId: String?,
-    val title: String,
-    val description: String,
-    val enabled: Boolean = true,
-)
-
-private val addItemOptions = listOf(
-    AddItemOption(
-        typeId = BuiltinTypeIds.LOGIN,
-        title = "Login",
-        description = "Account usernames and passwords",
-    ),
-    AddItemOption(
-        typeId = BuiltinTypeIds.TOTP,
-        title = "One-time password",
-        description = "Verification codes for your accounts",
-        enabled = false,
-    ),
-    AddItemOption(
-        typeId = BuiltinTypeIds.BANK_CARD,
-        title = "Bank card",
-        description = "Card details, expiry date, and CVV",
-    ),
-    AddItemOption(
-        typeId = null,
-        title = "Secure note",
-        description = "Recovery codes and anything private",
-        enabled = false,
-    ),
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddItemSheet(
+    types: List<SchemaTypeDefinition>,
     onDismiss: () -> Unit,
     onSelectType: (String) -> Unit,
 ) {
@@ -134,10 +103,10 @@ internal fun AddItemSheet(
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(AsterSpacing.md)) {
-                addItemOptions.forEach { option ->
+                types.forEach { type ->
                     AddItemOptionRow(
-                        option = option,
-                        onClick = { option.typeId?.let(onSelectType) },
+                        type = type,
+                        onClick = { onSelectType(type.typeId) },
                     )
                 }
             }
@@ -171,14 +140,19 @@ internal fun AddItemSheet(
 
 @Composable
 private fun AddItemOptionRow(
-    option: AddItemOption,
+    type: SchemaTypeDefinition,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val summary = type.fields
+        .take(3)
+        .joinToString(" · ") { field -> field.label }
+        .let { labels ->
+            if (type.fields.size > 3) "$labels…" else labels
+        }
     Surface(
         onClick = onClick,
-        enabled = option.enabled,
         modifier = Modifier
             .fillMaxWidth()
             .height(84.dp),
@@ -204,12 +178,12 @@ private fun AddItemOptionRow(
                 verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
             ) {
                 Text(
-                    text = option.title,
+                    text = type.displayName,
                     style = typography.headlineMedium,
                     color = colors.onSurface,
                 )
                 Text(
-                    text = option.description,
+                    text = summary,
                     style = typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -222,8 +196,32 @@ private fun AddItemOptionRow(
 @Preview
 @Composable
 private fun AddItemSheetPreview() {
+    val types = remember {
+        listOf(
+            SchemaDefinitionParser.parse(
+                """
+                type("aster.login", "登录凭证") version 1 {
+                    field("username", text(), "用户名");
+                    field("email", email(), "邮箱");
+                    field("phone", phone(), "手机号");
+                    field("password", text(), "密码")
+                }
+                """.trimIndent(),
+            ),
+            SchemaDefinitionParser.parse(
+                """
+                type("aster.bank_card", "银行卡") version 1 {
+                    field("card_kind", enum("debit" to "储蓄卡", "credit" to "信用卡"), "卡种");
+                    field("network", enum("unionpay" to "银联", "visa" to "Visa"), "卡组织");
+                    field("cardholder", text(), "持卡人")
+                }
+                """.trimIndent(),
+            ),
+        )
+    }
     AsterTheme {
         AddItemSheet(
+            types = types,
             onDismiss = {},
             onSelectType = {},
         )
