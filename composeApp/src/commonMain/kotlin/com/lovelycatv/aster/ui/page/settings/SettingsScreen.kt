@@ -1,22 +1,22 @@
 package com.lovelycatv.aster.ui.page.settings
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -29,8 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -58,8 +56,6 @@ import com.lovelycatv.aster.resources.settings_preferences
 import com.lovelycatv.aster.resources.settings_privacy_policy
 import com.lovelycatv.aster.resources.settings_version_note
 import com.lovelycatv.aster.resources.settings_your_data
-import com.lovelycatv.aster.resources.vault_home_personal_space
-import com.lovelycatv.aster.resources.vault_tab_settings
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.CopyIcon
 import com.lovelycatv.aster.ui.component.icon.DocumentIcon
@@ -67,11 +63,6 @@ import com.lovelycatv.aster.ui.component.icon.FilterIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.ShieldIcon
-import com.lovelycatv.aster.ui.theme.AsterFontWeight
-import com.lovelycatv.aster.ui.theme.AsterLetterSpacing
-import com.lovelycatv.aster.ui.theme.AsterRadius
-import com.lovelycatv.aster.ui.theme.AsterSizes
-import com.lovelycatv.aster.ui.theme.AsterSpacing
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,62 +72,56 @@ internal fun SettingsScreen(
     modifier: Modifier = Modifier,
     onSelectLanguage: (String) -> Unit = {},
 ) {
-    val colors = MaterialTheme.colorScheme
     var showLanguageDialog by remember { mutableStateOf(false) }
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background),
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AsterSpacing.lg),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SettingsHeader()
             ProfileCard(state = state)
             SettingsSection(title = stringResource(Res.string.settings_preferences)) {
                 SettingsRow(
-                    icon = { tint -> FilterIcon(iconSize = AsterSizes.md, tint = tint) },
+                    icon = { FilterIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_appearance),
                     value = stringResource(Res.string.settings_appearance_system),
                 )
                 SettingsRow(
-                    icon = { tint -> DocumentIcon(iconSize = AsterSizes.md, tint = tint) },
+                    icon = { DocumentIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_language),
                     value = languageLabel(state.languageTag),
                     onClick = { showLanguageDialog = true },
                 )
                 SettingsRow(
-                    icon = { tint -> KeyIcon(iconSize = AsterSizes.md, tint = tint) },
+                    icon = { KeyIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_autofill),
                     value = stringResource(Res.string.settings_autofill_enabled),
                 )
                 SettingsRow(
-                    icon = { tint -> CopyIcon(iconSize = AsterSizes.md, tint = tint) },
+                    icon = { CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_clear_clipboard),
                     value = stringResource(Res.string.settings_clear_clipboard_30_seconds),
                 )
             }
             SettingsSection(title = stringResource(Res.string.settings_your_data)) {
                 SettingsRow(
-                    icon = { tint -> NavVaultIcon(iconSize = AsterSizes.md, tint = tint) },
+                    icon = { NavVaultIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_personal_vault),
                     value = stringResource(Res.string.settings_personal_vault_items, state.itemCount),
                 )
                 SettingsRow(
-                    icon = { tint -> DocumentIcon(iconSize = AsterSizes.md, tint = tint) },
+                    icon = { DocumentIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_import_export),
                 )
                 SettingsRow(
-                    icon = { tint -> ShieldIcon(iconSize = AsterSizes.md, tint = tint, checked = true) },
+                    icon = { ShieldIcon(iconSize = 24.dp, tint = LocalContentColor.current, checked = true) },
                     label = stringResource(Res.string.settings_backup_sync),
                     value = stringResource(Res.string.settings_backup_up_to_date),
                 )
             }
             SettingsFooter()
-            Spacer(modifier = Modifier.height(AsterSpacing.xl))
         }
         if (showLanguageDialog) {
             LanguageDialog(
@@ -152,82 +137,28 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsHeader() {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = AsterSpacing.md, bottom = AsterSpacing.xl),
-        verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
-    ) {
-        Text(
-            text = stringResource(Res.string.vault_home_personal_space),
-            style = typography.labelSmall.copy(
-                fontWeight = AsterFontWeight.semiBold,
-                letterSpacing = AsterLetterSpacing.wide,
-            ),
-            color = colors.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(Res.string.vault_tab_settings),
-            style = typography.headlineLarge,
-            color = colors.onBackground,
-        )
-    }
-}
-
-@Composable
 private fun ProfileCard(state: SettingsUiState) {
     val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Surface(
-        onClick = {},
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = AsterSpacing.lg),
-        shape = RoundedCornerShape(AsterRadius.lg),
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.outlineVariant),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = AsterSpacing.md,
-                    end = AsterSpacing.lg,
-                    top = AsterSpacing.lg,
-                    bottom = AsterSpacing.lg,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.md),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(AsterRadius.lg))
-                    .background(colors.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                NavVaultIcon(iconSize = AsterSizes.lg, tint = colors.onPrimary)
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
-            ) {
-                Text(
-                    text = state.profileName,
-                    style = typography.titleLarge,
-                    color = colors.onSurface,
-                )
-                Text(
-                    text = state.profileEmail,
-                    style = typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            ChevronRightIcon(iconSize = AsterSizes.sm, tint = colors.onSurfaceVariant)
-        }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        ListItem(
+            headlineContent = { Text(text = state.profileName) },
+            supportingContent = { Text(text = state.profileEmail) },
+            leadingContent = {
+                Surface(
+                    modifier = Modifier.size(40.dp),
+                    shape = CircleShape,
+                    color = colors.primaryContainer,
+                    contentColor = colors.onPrimaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        NavVaultIcon(iconSize = 24.dp, tint = colors.onPrimaryContainer)
+                    }
+                }
+            },
+            trailingContent = {
+                ChevronRightIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
+            },
+        )
     }
 }
 
@@ -236,24 +167,16 @@ private fun SettingsSection(
     title: String,
     content: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = AsterSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = colors.onBackground,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
         )
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(AsterRadius.lg),
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-        ) {
+        Card(modifier = Modifier.fillMaxWidth()) {
             Column(content = { content() })
         }
     }
@@ -261,43 +184,25 @@ private fun SettingsSection(
 
 @Composable
 private fun SettingsRow(
-    icon: @Composable (Color) -> Unit,
+    icon: @Composable () -> Unit,
     label: String,
     value: String? = null,
     onClick: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        color = colors.surface,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .padding(start = AsterSpacing.md, end = AsterSpacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.md),
-        ) {
-            icon(colors.onSurface)
-            Text(
-                text = label,
-                style = typography.bodyLarge,
-                color = colors.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            if (value != null) {
-                Text(
-                    text = value,
-                    style = typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            ChevronRightIcon(iconSize = AsterSizes.sm, tint = colors.onSurfaceVariant)
-        }
-    }
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = { icon() },
+        headlineContent = { Text(text = label) },
+        supportingContent = if (value != null) {
+            { Text(text = value) }
+        } else {
+            null
+        },
+        trailingContent = {
+            ChevronRightIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
+        },
+    )
 }
 
 @Composable
@@ -307,18 +212,17 @@ private fun SettingsFooter() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = AsterSpacing.sm),
+            .padding(top = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = stringResource(Res.string.settings_help_support),
                 style = typography.bodyMedium,
-                color = colors.onSurface,
             )
             Text(
                 text = "·",
@@ -328,7 +232,6 @@ private fun SettingsFooter() {
             Text(
                 text = stringResource(Res.string.settings_privacy_policy),
                 style = typography.bodyMedium,
-                color = colors.onSurface,
             )
         }
         Text(
@@ -346,21 +249,17 @@ private fun LanguageDialog(
     onSelect: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
     var pendingTag by remember { mutableStateOf(selectedTag) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = stringResource(Res.string.settings_language),
-                style = typography.headlineLarge,
-            )
+            Text(text = stringResource(Res.string.settings_language))
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = stringResource(Res.string.settings_language_dialog_subtitle),
-                    style = typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                 )
                 AppLocale.supportedTags.forEach { tag ->
@@ -382,9 +281,6 @@ private fun LanguageDialog(
                 Text(text = stringResource(Res.string.settings_language_cancel))
             }
         },
-        containerColor = colors.surface,
-        titleContentColor = colors.onBackground,
-        textContentColor = colors.onSurfaceVariant,
     )
 }
 
@@ -402,15 +298,14 @@ private fun LanguageOptionRow(
                 onClick = onClick,
                 role = Role.RadioButton,
             )
-            .height(48.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         RadioButton(selected = selected, onClick = null)
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

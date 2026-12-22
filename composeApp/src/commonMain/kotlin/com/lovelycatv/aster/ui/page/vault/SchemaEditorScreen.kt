@@ -1,34 +1,30 @@
 package com.lovelycatv.aster.ui.page.vault
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,8 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.KeyboardType
@@ -70,14 +66,14 @@ import com.lovelycatv.aster.resources.vault_editor_strength_fair
 import com.lovelycatv.aster.resources.vault_editor_strength_medium
 import com.lovelycatv.aster.resources.vault_editor_strength_strong
 import com.lovelycatv.aster.resources.vault_editor_strength_weak
+import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.CardIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
+import com.lovelycatv.aster.ui.component.icon.CloseIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
+import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.RefreshIcon
-import com.lovelycatv.aster.ui.theme.AsterRadius
-import com.lovelycatv.aster.ui.theme.AsterSizes
-import com.lovelycatv.aster.ui.theme.AsterSpacing
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlin.random.Random
 import org.jetbrains.compose.resources.stringResource
@@ -93,7 +89,6 @@ internal fun SchemaEditorScreen(
     initialTitle: String = "",
     initialFields: Map<String, String> = emptyMap(),
 ) {
-    val colors = MaterialTheme.colorScheme
     val locale = currentI18nLocale()
     val schemaTitle = resolveSchemaText(schema.displayName, locale)
     val stateKey = schema.typeId to itemId
@@ -116,31 +111,64 @@ internal fun SchemaEditorScreen(
         isFieldValueValid(field, values[field.key].orEmpty())
     }
 
-    Column(
-        modifier = modifier.background(colors.background),
-    ) {
-        EditorToolbar(
-            onCancel = onCancel,
-            label = stringResource(
-                if (itemId == null) Res.string.vault_editor_new_item else Res.string.vault_editor_edit_item,
-            ),
-        )
-        EditorHeading(
-            title = schemaTitle,
-            icon = {
-                when (schema.typeId) {
-                    BuiltinTypeIds.BANK_CARD -> CardIcon(iconSize = AsterSizes.lg, tint = colors.onPrimary)
-                    else -> KeyIcon(iconSize = AsterSizes.lg, tint = colors.onPrimary)
-                }
-            },
-        )
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            AsterTopAppBar(
+                title = stringResource(
+                    if (itemId == null) Res.string.vault_editor_new_item else Res.string.vault_editor_edit_item,
+                ),
+                navigationIcon = {
+                    IconButton(onClick = onCancel) {
+                        CloseIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {}) {
+                        NavFavoritesIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            EditorSaveActions(
+                buttonText = stringResource(Res.string.vault_editor_save_button, schemaTitle),
+                enabled = title.isNotBlank() && requiredSatisfied && requirementsSatisfied && valuesValid,
+                onSave = {
+                    val fields = buildMap {
+                        visibleFields.forEach { field ->
+                            val raw = values[field.key] ?: if (field.kind == SchemaFieldKind.BOOLEAN) "false" else ""
+                            if (raw.isBlank()) return@forEach
+                            val stored = storedFieldValue(field, raw)
+                            if (stored.isNotBlank()) put(field.key, stored)
+                        }
+                    }
+                    onSave(title.trim(), fields)
+                },
+            )
+        },
+    ) { innerPadding ->
         Column(
             modifier = Modifier
-                .weight(1f)
+                .fillMaxSize()
+                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(start = AsterSpacing.lg, end = AsterSpacing.lg, bottom = AsterSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(AsterSpacing.lg),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            EditorHeading(
+                title = schemaTitle,
+                icon = {
+                    when (schema.typeId) {
+                        BuiltinTypeIds.BANK_CARD -> CardIcon(
+                            iconSize = 24.dp,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+
+                        else -> KeyIcon(iconSize = 24.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                },
+            )
             EditorVaultDestination(vaultName = vaultName)
             EditorField(
                 label = stringResource(Res.string.vault_editor_item_name),
@@ -158,21 +186,6 @@ internal fun SchemaEditorScreen(
                 }
             }
         }
-        EditorSaveActions(
-            buttonText = stringResource(Res.string.vault_editor_save_button, schemaTitle),
-            enabled = title.isNotBlank() && requiredSatisfied && requirementsSatisfied && valuesValid,
-            onSave = {
-                val fields = buildMap {
-                    visibleFields.forEach { field ->
-                        val raw = values[field.key] ?: if (field.kind == SchemaFieldKind.BOOLEAN) "false" else ""
-                        if (raw.isBlank()) return@forEach
-                        val stored = storedFieldValue(field, raw)
-                        if (stored.isNotBlank()) put(field.key, stored)
-                    }
-                }
-                onSave(title.trim(), fields)
-            },
-        )
     }
 }
 
@@ -197,8 +210,6 @@ private fun SchemaPhoneInput(
     value: String,
     onValueChange: (String) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
     var expanded by remember(field.key) { mutableStateOf(false) }
     var selectedIso by remember(field.key) {
         mutableStateOf((PhoneCountry.forE164(value) ?: PhoneCountry.default()).iso)
@@ -210,46 +221,29 @@ private fun SchemaPhoneInput(
     } else {
         value.filter(Char::isDigit)
     }
-    Column(verticalArrangement = Arrangement.spacedBy(AsterSpacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = field.label,
-            style = typography.labelMedium,
-            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box {
-                Surface(
-                    onClick = { expanded = true },
-                    modifier = Modifier
-                        .width(150.dp)
-                        .height(56.dp),
-                    shape = RoundedCornerShape(AsterRadius.sm),
-                    color = colors.surface,
-                    border = BorderStroke(1.dp, colors.outlineVariant),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = AsterSpacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
-                    ) {
-                        Text(
-                            text = "${selectedCountry.name} ${selectedCountry.dialCode}",
-                            style = typography.bodyMedium,
-                            color = colors.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        ChevronRightIcon(
-                            iconSize = AsterSizes.sm,
-                            tint = colors.onSurfaceVariant,
-                            modifier = Modifier.rotate(90f),
-                        )
-                    }
+                OutlinedButton(onClick = { expanded = true }) {
+                    Text(
+                        text = "${selectedCountry.name} ${selectedCountry.dialCode}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ChevronRightIcon(
+                        iconSize = 24.dp,
+                        tint = LocalContentColor.current,
+                        modifier = Modifier.rotate(90f),
+                    )
                 }
                 DropdownMenu(
                     expanded = expanded,
@@ -258,13 +252,7 @@ private fun SchemaPhoneInput(
                 ) {
                     PhoneCountry.all.forEach { country ->
                         DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = "${country.name} (${country.dialCode})",
-                                    style = typography.bodyMedium,
-                                    color = colors.onSurface,
-                                )
-                            },
+                            text = { Text(text = "${country.name} (${country.dialCode})") },
                             onClick = {
                                 selectedIso = country.iso
                                 expanded = false
@@ -285,27 +273,8 @@ private fun SchemaPhoneInput(
                 },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                placeholder = {
-                    Text(
-                        text = "13800138000",
-                        style = typography.bodyLarge,
-                        color = colors.onSurfaceVariant,
-                    )
-                },
-                textStyle = typography.bodyLarge.copy(color = colors.onSurface),
+                placeholder = { Text(text = "13800138000") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                shape = RoundedCornerShape(AsterRadius.sm),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.primary,
-                    unfocusedBorderColor = colors.outlineVariant,
-                    focusedContainerColor = colors.surface,
-                    unfocusedContainerColor = colors.surface,
-                    cursorColor = colors.primary,
-                    focusedTextColor = colors.onSurface,
-                    unfocusedTextColor = colors.onSurface,
-                    focusedPlaceholderColor = colors.onSurfaceVariant,
-                    unfocusedPlaceholderColor = colors.onSurfaceVariant,
-                ),
             )
         }
     }
@@ -317,17 +286,14 @@ private fun SchemaBooleanInput(
     value: String,
     onValueChange: (String) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             text = field.label,
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
         Switch(
@@ -358,7 +324,6 @@ private fun SchemaTextInput(
     value: String,
     onValueChange: (String) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     var revealed by remember(field.key) { mutableStateOf(false) }
     val isCardNumber = field.format?.contains('#') == true
     val dateFormat = field.format ?: ""
@@ -393,6 +358,7 @@ private fun SchemaTextInput(
             field.kind == SchemaFieldKind.PHONE -> input.filter { char ->
                 char.isDigit() || char in "+-() "
             }
+
             else -> input
         }
         onValueChange(next)
@@ -400,10 +366,7 @@ private fun SchemaTextInput(
     val trailing: (@Composable () -> Unit)? = if (field.protected) {
         {
             IconButton(onClick = { revealed = !revealed }) {
-                HiddenIcon(
-                    iconSize = AsterSizes.sm,
-                    tint = colors.onSurfaceVariant,
-                )
+                HiddenIcon(iconSize = 24.dp, tint = LocalContentColor.current)
             }
         }
     } else {
@@ -425,7 +388,7 @@ private fun SchemaTextInput(
     }
 
     if (field.protected && field.generator?.name == "password") {
-        Column(verticalArrangement = Arrangement.spacedBy(AsterSpacing.sm)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             fieldContent()
             PasswordStrengthRow(
                 password = value,
@@ -444,44 +407,22 @@ private fun SchemaEnumInput(
     value: String,
     onValueChange: (String) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Column(verticalArrangement = Arrangement.spacedBy(AsterSpacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = field.label,
-            style = typography.labelMedium,
-            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             field.options.forEach { option ->
-                val selected = value == option.value
                 FilterChip(
-                    selected = selected,
+                    selected = value == option.value,
                     onClick = { onValueChange(option.value) },
-                    shape = RoundedCornerShape(AsterRadius.xl),
-                    label = {
-                        Text(
-                            text = option.label,
-                            style = typography.labelMedium,
-                            color = if (selected) colors.onPrimary else colors.secondary,
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = colors.background,
-                        labelColor = colors.secondary,
-                        selectedContainerColor = colors.primary,
-                        selectedLabelColor = colors.onPrimary,
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = selected,
-                        borderColor = colors.outline,
-                        selectedBorderColor = colors.primary,
-                    ),
+                    label = { Text(text = option.label) },
                 )
             }
         }
@@ -494,7 +435,6 @@ private fun PasswordStrengthRow(
     onGenerate: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
     val strength = when {
         password.length >= 16 -> 4
         password.length >= 10 -> 3
@@ -511,37 +451,30 @@ private fun PasswordStrengthRow(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(AsterSpacing.xs)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(4) { index ->
                 Box(
                     modifier = Modifier
-                        .size(width = 10.dp, height = 3.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .size(width = 12.dp, height = 4.dp)
                         .background(
-                            if (index < strength) colors.onSurfaceVariant else colors.outlineVariant,
+                            color = if (index < strength) colors.primary else colors.outlineVariant,
+                            shape = MaterialTheme.shapes.extraSmall,
                         ),
                 )
             }
         }
         Text(
             text = strengthLabel,
-            style = typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium,
             color = colors.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.weight(1f))
-        TextButton(
-            onClick = onGenerate,
-            contentPadding = PaddingValues(0.dp),
-        ) {
-            RefreshIcon(iconSize = AsterSizes.sm, tint = colors.onBackground)
-            Spacer(modifier = Modifier.width(AsterSpacing.xs))
-            Text(
-                text = stringResource(Res.string.vault_editor_generate_password),
-                style = typography.labelMedium,
-                color = colors.onBackground,
-            )
+        TextButton(onClick = onGenerate) {
+            RefreshIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+            Spacer(modifier = Modifier.size(4.dp))
+            Text(text = stringResource(Res.string.vault_editor_generate_password))
         }
     }
 }
@@ -560,12 +493,14 @@ private fun isFieldValueValid(
         field.kind == SchemaFieldKind.DATE && field.format != null -> {
             value.filter(Char::isDigit).length == dateDigitsLength(field.format)
         }
+
         field.kind == SchemaFieldKind.NUMBER -> value.all(Char::isDigit)
         field.kind == SchemaFieldKind.PHONE -> {
             value.startsWith("+") &&
                 value.drop(1).all(Char::isDigit) &&
                 value.drop(1).length in 3..15
         }
+
         else -> true
     }
 }
@@ -594,6 +529,7 @@ private fun storedFieldValue(
     field.kind == SchemaFieldKind.DATE && field.format != null -> {
         formatWithDateMask(field.format, raw.filter(Char::isDigit))
     }
+
     field.kind == SchemaFieldKind.BOOLEAN -> raw
     field.protected -> raw
     else -> raw.trim()

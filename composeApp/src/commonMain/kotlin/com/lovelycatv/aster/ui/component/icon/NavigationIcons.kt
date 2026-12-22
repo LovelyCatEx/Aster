@@ -16,9 +16,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import com.lovelycatv.aster.ui.theme.AsterSizes
-import com.lovelycatv.aster.ui.theme.AsterSpacing
-import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin

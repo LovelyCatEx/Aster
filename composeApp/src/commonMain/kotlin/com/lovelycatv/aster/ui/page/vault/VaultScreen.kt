@@ -1,34 +1,31 @@
 package com.lovelycatv.aster.ui.page.vault
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,21 +37,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
 import com.lovelycatv.aster.resources.Res
-import com.lovelycatv.aster.resources.add_item_subtitle
-import com.lovelycatv.aster.resources.add_item_title
 import com.lovelycatv.aster.resources.vault_home_all_items
 import com.lovelycatv.aster.resources.vault_home_items_protected
 import com.lovelycatv.aster.resources.vault_home_no_items
-import com.lovelycatv.aster.resources.vault_home_personal_space
 import com.lovelycatv.aster.resources.vault_home_recently_used
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
 import com.lovelycatv.aster.resources.vault_tab_favorites
@@ -64,6 +57,7 @@ import com.lovelycatv.aster.resources.vault_tab_security_description
 import com.lovelycatv.aster.resources.vault_tab_settings
 import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.component.AsterSearchField
+import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.AddIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
@@ -75,12 +69,6 @@ import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.ShieldIcon
 import com.lovelycatv.aster.ui.component.icon.SortIcon
 import com.lovelycatv.aster.ui.page.settings.SettingsHost
-import com.lovelycatv.aster.ui.theme.AsterFontWeight
-import com.lovelycatv.aster.ui.theme.AsterLetterSpacing
-import com.lovelycatv.aster.ui.theme.AsterOpacity
-import com.lovelycatv.aster.ui.theme.AsterRadius
-import com.lovelycatv.aster.ui.theme.AsterSizes
-import com.lovelycatv.aster.ui.theme.AsterSpacing
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -92,23 +80,44 @@ internal fun VaultScreen(
     onAddClick: () -> Unit = {},
     onItemClick: (String) -> Unit = {},
 ) {
-    val colors = MaterialTheme.colorScheme
     val pagerState = rememberPagerState(pageCount = { VaultTabCount })
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
+    val favoritesTitle = stringResource(Res.string.vault_tab_favorites)
+    val securityTitle = stringResource(Res.string.vault_tab_security)
+    val settingsTitle = stringResource(Res.string.vault_tab_settings)
+    val titles = listOf(state.vaultName, favoritesTitle, securityTitle, settingsTitle)
     // 切换语言后重建界面子树以重新解析字符串资源，分页与筛选状态保留在重建范围之外
     key(AppLocale.current) {
-        Column(
-            modifier = modifier
-                .fillMaxHeight()
-                .background(colors.background),
-        ) {
+        Scaffold(
+            modifier = modifier,
+            topBar = {
+                AsterTopAppBar(
+                    title = titles[pagerState.currentPage],
+                    actions = {
+                        if (pagerState.currentPage == 0) {
+                            IconButton(onClick = onAddClick) {
+                                AddIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                            }
+                        }
+                    },
+                )
+            },
+            bottomBar = {
+                VaultNavigationBar(
+                    selectedIndex = pagerState.currentPage,
+                    onSelect = { index ->
+                        scope.launch { pagerState.animateScrollToPage(index) }
+                    },
+                )
+            },
+        ) { innerPadding ->
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxSize()
+                    .padding(innerPadding),
             ) { page ->
                 when (page) {
                     0 -> VaultHomePage(
@@ -117,29 +126,20 @@ internal fun VaultScreen(
                         onQueryChange = { query = it },
                         selectedCategoryTypeId = selectedCategoryTypeId,
                         onSelectCategory = { selectedCategoryTypeId = it },
-                        onAddClick = onAddClick,
                         onItemClick = onItemClick,
                     )
 
                     1 -> VaultPlaceholderPage(
-                        title = stringResource(Res.string.vault_tab_favorites),
                         description = stringResource(Res.string.vault_tab_favorites_description),
                     )
 
                     2 -> VaultPlaceholderPage(
-                        title = stringResource(Res.string.vault_tab_security),
                         description = stringResource(Res.string.vault_tab_security_description),
                     )
 
                     else -> SettingsHost(itemCount = state.totalCount)
                 }
             }
-            VaultBottomBar(
-                selectedIndex = pagerState.currentPage,
-                onSelect = { index ->
-                    scope.launch { pagerState.animateScrollToPage(index) }
-                },
-            )
         }
     }
 }
@@ -153,7 +153,6 @@ private fun VaultHomePage(
     onQueryChange: (String) -> Unit,
     selectedCategoryTypeId: String?,
     onSelectCategory: (String?) -> Unit,
-    onAddClick: () -> Unit,
     onItemClick: (String) -> Unit,
 ) {
     val visibleItems = state.items.filter { item ->
@@ -166,150 +165,11 @@ private fun VaultHomePage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        VaultHeader(vaultName = state.vaultName, onAddClick = onAddClick)
         VaultSecurityCard(totalCount = state.totalCount)
-        VaultItemsSection(
-            state = state,
-            query = query,
-            onQueryChange = onQueryChange,
-            selectedCategoryTypeId = selectedCategoryTypeId,
-            onSelectCategory = onSelectCategory,
-            items = visibleItems,
-            onItemClick = onItemClick,
-        )
-    }
-}
-
-@Composable
-private fun VaultPlaceholderPage(
-    title: String,
-    description: String,
-) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = AsterSpacing.xl),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = title,
-            style = typography.headlineLarge,
-            color = colors.onBackground,
-        )
-        Spacer(modifier = Modifier.height(AsterSpacing.sm))
-        Text(
-            text = description,
-            style = typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun VaultHeader(
-    vaultName: String,
-    onAddClick: () -> Unit = {},
-) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = AsterSpacing.lg,
-                end = AsterSpacing.lg,
-                top = AsterSpacing.md,
-                bottom = AsterSpacing.xl,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
-        ) {
-            Text(
-                text = stringResource(Res.string.vault_home_personal_space),
-                style = typography.labelSmall.copy(
-                    fontWeight = AsterFontWeight.semiBold,
-                    letterSpacing = AsterLetterSpacing.wide,
-                ),
-                color = colors.onSurfaceVariant,
-            )
-            Text(
-                text = vaultName,
-                style = typography.headlineLarge,
-                color = colors.onBackground,
-            )
-        }
-        IconButton(
-            onClick = onAddClick,
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(colors.primary),
-        ) {
-            AddIcon(iconSize = AsterSizes.lg, tint = colors.onPrimary)
-        }
-    }
-}
-
-@Composable
-private fun VaultSecurityCard(totalCount: Int) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = AsterSpacing.lg, end = AsterSpacing.lg, bottom = AsterSpacing.xl),
-        shape = RoundedCornerShape(AsterRadius.xxl),
-        color = colors.primary,
-    ) {
-        Column(
-            modifier = Modifier.padding(AsterSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(AsterSpacing.lg),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
-            ) {
-                Text(
-                    text = totalCount.toString(),
-                    style = typography.displayLarge,
-                    color = colors.onPrimary,
-                )
-                Text(
-                    text = stringResource(Res.string.vault_home_items_protected),
-                    style = typography.bodyMedium,
-                    color = colors.onPrimary.copy(alpha = AsterOpacity.faint),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun VaultItemsSection(
-    state: VaultHomeUiState,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    selectedCategoryTypeId: String?,
-    onSelectCategory: (String?) -> Unit,
-    items: List<VaultItemUi>,
-    onItemClick: (String) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AsterSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(AsterSpacing.lg),
-    ) {
         AsterSearchField(
             placeholder = stringResource(Res.string.vault_home_search_placeholder),
             value = query,
@@ -320,8 +180,51 @@ private fun VaultItemsSection(
             selectedTypeId = selectedCategoryTypeId,
             onSelect = onSelectCategory,
         )
-        VaultItemList(items = items, onItemClick = onItemClick)
-        Spacer(modifier = Modifier.height(AsterSpacing.sm))
+        VaultItemList(items = visibleItems, onItemClick = onItemClick)
+    }
+}
+
+@Composable
+private fun VaultPlaceholderPage(description: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun VaultSecurityCard(totalCount: Int) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = totalCount.toString(),
+                style = typography.headlineLarge,
+            )
+            Text(
+                text = stringResource(Res.string.vault_home_items_protected),
+                style = typography.bodyMedium,
+            )
+        }
     }
 }
 
@@ -331,56 +234,22 @@ private fun VaultCategoryChips(
     selectedTypeId: String?,
     onSelect: (String?) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
     val locale = currentI18nLocale()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         categories.forEach { category ->
-            val selected = category.typeId == selectedTypeId
             FilterChip(
-                selected = selected,
+                selected = category.typeId == selectedTypeId,
                 onClick = { onSelect(category.typeId) },
-                modifier = Modifier.height(36.dp),
-                shape = RoundedCornerShape(AsterRadius.xl),
                 label = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
-                    ) {
-                        Text(
-                            text = resolveSchemaText(category.label, locale),
-                            style = typography.labelMedium,
-                            color = if (selected) colors.onPrimary else colors.secondary,
-                        )
-                        Text(
-                            text = category.count.toString(),
-                            style = typography.bodySmall,
-                            color = if (selected) {
-                                colors.onPrimary.copy(alpha = AsterOpacity.low)
-                            } else {
-                                colors.onSurfaceVariant
-                            },
-                        )
-                    }
+                    Text(
+                        text = "${resolveSchemaText(category.label, locale)} ${category.count}",
+                    )
                 },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = colors.background,
-                    labelColor = colors.secondary,
-                    selectedContainerColor = colors.primary,
-                    selectedLabelColor = colors.onPrimary,
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = selected,
-                    borderColor = colors.outline,
-                    selectedBorderColor = colors.primary,
-                ),
             )
         }
     }
@@ -391,57 +260,36 @@ private fun VaultItemList(
     items: List<VaultItemUi>,
     onItemClick: (String) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    Column(verticalArrangement = Arrangement.spacedBy(AsterSpacing.md)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(24.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(Res.string.vault_home_all_items),
-                style = typography.headlineMedium,
-                color = colors.onBackground,
+                style = typography.titleMedium,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.width(AsterSpacing.sm))
             Text(
                 text = stringResource(Res.string.vault_home_recently_used),
                 style = typography.labelMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
             )
-            SortIcon(iconSize = AsterSizes.sm, tint = colors.onBackground)
+            SortIcon(iconSize = 24.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(AsterRadius.lg),
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-        ) {
-            if (items.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(AsterSpacing.lg),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.vault_home_no_items),
-                        style = typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-            } else {
+        if (items.isEmpty()) {
+            Text(
+                text = stringResource(Res.string.vault_home_no_items),
+                style = typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Card(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     items.forEachIndexed { index, item ->
                         VaultItemRow(item = item, onClick = { onItemClick(item.id) })
                         if (index != items.lastIndex) {
-                            HorizontalDivider(
-                                color = colors.outlineVariant,
-                                thickness = 1.dp,
-                            )
+                            HorizontalDivider()
                         }
                     }
                 }
@@ -453,42 +301,20 @@ private fun VaultItemList(
 @Composable
 private fun VaultItemRow(
     item: VaultItemUi,
-    onClick: () -> Unit = {},
+    onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    Surface(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (item.otpCode == null) Modifier.height(76.dp) else Modifier),
-        color = colors.surface,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = AsterSpacing.md, end = AsterSpacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.md),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(AsterRadius.sm))
-                    .background(colors.surfaceContainerLow),
-                contentAlignment = Alignment.Center,
-            ) {
-                KeyIcon(iconSize = AsterSizes.lg, tint = colors.onSurface)
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
-            ) {
-                Text(
-                    text = item.title,
-                    style = typography.titleLarge,
-                    color = colors.onSurface,
-                )
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        headlineContent = {
+            Text(
+                text = item.title,
+                style = typography.titleMedium,
+            )
+        },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = item.subtitle,
                     style = typography.bodySmall,
@@ -497,101 +323,66 @@ private fun VaultItemRow(
                 if (item.otpCode != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = item.otpCode,
-                            style = typography.displayMedium,
-                            color = colors.onSurface,
+                            style = typography.titleMedium,
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
-                        ) {
-                            ClockIcon(iconSize = AsterSizes.sm, tint = colors.onSurfaceVariant)
-                            Text(
-                                text = item.otpSeconds.orEmpty(),
-                                style = typography.labelSmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
+                        ClockIcon(iconSize = 16.dp, tint = colors.onSurfaceVariant)
+                        Text(
+                            text = item.otpSeconds.orEmpty(),
+                            style = typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
                     }
                 }
             }
-            if (item.otpCode != null) {
-                CopyIcon(iconSize = AsterSizes.md, tint = colors.onSurface)
-            } else {
-                ChevronRightIcon(iconSize = AsterSizes.sm, tint = colors.onSurface)
+        },
+        leadingContent = {
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                color = colors.secondaryContainer,
+                contentColor = colors.onSecondaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    KeyIcon(iconSize = 24.dp, tint = colors.onSecondaryContainer)
+                }
             }
-        }
-    }
+        },
+        trailingContent = {
+            if (item.otpCode != null) {
+                CopyIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
+            } else {
+                ChevronRightIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
+            }
+        },
+    )
 }
 
 @Composable
-private fun VaultBottomBar(
+private fun VaultNavigationBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
     val vaultLabel = stringResource(Res.string.vault_tab_vault)
     val favoritesLabel = stringResource(Res.string.vault_tab_favorites)
     val securityLabel = stringResource(Res.string.vault_tab_security)
     val settingsLabel = stringResource(Res.string.vault_tab_settings)
     val items = listOf(
-        vaultLabel to @Composable { tint: Color -> NavVaultIcon(iconSize = AsterSizes.lg, tint = tint) },
-        favoritesLabel to @Composable { tint: Color -> NavFavoritesIcon(iconSize = AsterSizes.lg, tint = tint) },
-        securityLabel to @Composable { tint: Color -> ShieldIcon(iconSize = AsterSizes.lg, tint = tint) },
-        settingsLabel to @Composable { tint: Color -> NavSettingsIcon(iconSize = AsterSizes.lg, tint = tint) },
+        vaultLabel to @Composable { tint: Color -> NavVaultIcon(iconSize = 24.dp, tint = tint) },
+        favoritesLabel to @Composable { tint: Color -> NavFavoritesIcon(iconSize = 24.dp, tint = tint) },
+        securityLabel to @Composable { tint: Color -> ShieldIcon(iconSize = 24.dp, tint = tint) },
+        settingsLabel to @Composable { tint: Color -> NavSettingsIcon(iconSize = 24.dp, tint = tint) },
     )
-    Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)
-        NavigationBar(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(76.dp),
-            containerColor = colors.background,
-            tonalElevation = 0.dp,
-        ) {
-            items.forEachIndexed { index, (label, icon) ->
-                val selected = index == selectedIndex
-                val tint = if (selected) colors.onBackground else colors.onSurfaceVariant
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelect(index) },
-                    icon = { icon(tint) },
-                    label = {
-                        Text(
-                            text = label,
-                            style = if (selected) {
-                                typography.labelSmall.copy(fontWeight = AsterFontWeight.semiBold)
-                            } else {
-                                typography.labelSmall
-                            },
-                            color = tint,
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = colors.onBackground,
-                        selectedTextColor = colors.onBackground,
-                        indicatorColor = Color.Transparent,
-                        unselectedIconColor = colors.onSurfaceVariant,
-                        unselectedTextColor = colors.onSurfaceVariant,
-                    ),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(32.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 132.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(AsterRadius.xs))
-                    .background(colors.primary),
+    NavigationBar {
+        items.forEachIndexed { index, (label, icon) ->
+            NavigationBarItem(
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                icon = { icon(LocalContentColor.current) },
+                label = { Text(text = label) },
             )
         }
     }
