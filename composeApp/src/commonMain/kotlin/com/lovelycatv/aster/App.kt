@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import com.lovelycatv.aster.db.AsterDatabase
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
@@ -20,15 +19,14 @@ import com.lovelycatv.aster.ui.page.vault.VaultScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.currentTimeMillis
+import org.koin.compose.koinInject
 
 @Composable
-fun App(database: AsterDatabase) {
-    val vaultService = remember(database) { VaultService(database.vaultDao()) }
-    val itemService = remember(database) { ItemService(database) }
-    val typeDefinitionService = remember(database) {
-        TypeDefinitionService(database.typeDefinitionDao())
-    }
-    var definitionsReady by remember(database) { mutableStateOf(false) }
+fun App() {
+    val vaultService: VaultService = koinInject()
+    val itemService: ItemService = koinInject()
+    val typeDefinitionService: TypeDefinitionService = koinInject()
+    var definitionsReady by remember { mutableStateOf(false) }
     LaunchedEffect(typeDefinitionService) {
         typeDefinitionService.syncBuiltinDefinitions(currentTimeMillis())
         definitionsReady = true

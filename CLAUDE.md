@@ -4,7 +4,7 @@
 
 ## 技术栈
 
-- Kotlin 2.4.21，Compose Multiplatform 1.12.2，Material 3
+- Kotlin 2.4.21，Compose Multiplatform 1.12.2，Material 3，Koin 4.2.2
 - Room 2.8.5 + KSP，SQLite 驱动 `sqlite-bundled`
 - Navigation 3 1.2.0，Lifecycle 2.11.0
 - ANTLR Kotlin 1.0.14，生成语法 `AsterSchema.g4`
@@ -23,6 +23,7 @@
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/theme/` | 主题与设计 token：`AsterTheme`、`AsterDimens`、`AsterTypography`、`AsterOpacity` |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/component/` | 跨页面通用组件与 `icon/` 下的自绘图标 |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/page/` | 业务页面，一页一目录（如 `page/vault/`） |
+| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/di/` | Koin 模块，统一注册数据库与数据服务 |
 | `.claude/skills/figma-design/` | 从 Figma 读取设计稿并按项目定义实现的技能说明 |
 
 ## 数据模型（MVP）
@@ -67,6 +68,11 @@
 - 禁止把设计稿画板尺寸写死为窗口尺寸或容器上限，界面按实际空间自适应。
 - 图标使用 `ui/component/icon/` 的 Canvas 自绘，或按 24×24 网格新增自绘，颜色由调用方传入。
 - 从 Figma 读取设计稿按 `.claude/skills/figma-design/SKILL.md` 执行，项目已有定义是基准。
+
+### 依赖注入
+
+- 数据服务由 Koin 模块统一注册与解析，界面层通过 `koinInject` 获取，不手动创建或传递服务实例。
+- 各平台入口负责创建数据库并启动 Koin。
 
 ### 工程
 

@@ -1,0 +1,15 @@
+package com.lovelycatv.aster.di
+
+import com.lovelycatv.aster.db.AsterDatabase
+import com.lovelycatv.aster.db.service.ItemService
+import com.lovelycatv.aster.db.service.TypeDefinitionService
+import com.lovelycatv.aster.db.service.VaultService
+import org.koin.core.module.Module
+import org.koin.dsl.module
+
+fun appModule(database: AsterDatabase): Module = module {
+    single { database }
+    single { VaultService(get<AsterDatabase>().vaultDao()) }
+    single { ItemService(get()) }
+    single { TypeDefinitionService(get<AsterDatabase>().typeDefinitionDao()) }
+}

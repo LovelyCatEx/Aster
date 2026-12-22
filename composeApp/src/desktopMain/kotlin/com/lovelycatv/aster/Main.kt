@@ -8,20 +8,26 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.lovelycatv.aster.db.createAsterDatabase
+import com.lovelycatv.aster.di.appModule
+import org.koin.core.context.startKoin
 
-fun main() = application {
-    val database = createAsterDatabase()
-    val state = rememberWindowState()
+fun main() {
+    startKoin {
+        modules(appModule(createAsterDatabase()))
+    }
+    application {
+        val state = rememberWindowState()
 
-    state.size = DpSize(540.dp, 960.dp)
-    state.position = WindowPosition(Alignment.Center)
-    state.isMinimized = false
+        state.size = DpSize(540.dp, 960.dp)
+        state.position = WindowPosition(Alignment.Center)
+        state.isMinimized = false
 
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "Aster",
-        state = state
-    ) {
-        App(database)
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = "Aster",
+            state = state
+        ) {
+            App()
+        }
     }
 }
