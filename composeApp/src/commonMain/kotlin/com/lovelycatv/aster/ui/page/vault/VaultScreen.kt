@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.lovelycatv.aster.ui.component.AsterChip
 import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.component.icon.AddIcon
 import com.lovelycatv.aster.ui.component.icon.BatteryIcon
@@ -69,13 +70,13 @@ internal fun VaultScreen(
     onAddClick: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
-    val visibleItems = if (query.isBlank()) {
-        state.items
-    } else {
-        state.items.filter {
-            it.title.contains(query, ignoreCase = true) ||
-                it.subtitle.contains(query, ignoreCase = true)
-        }
+    var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
+    val visibleItems = state.items.filter { item ->
+        val matchesCategory = selectedCategoryTypeId == null || item.typeId == selectedCategoryTypeId
+        val matchesQuery = query.isBlank() ||
+            item.title.contains(query, ignoreCase = true) ||
+            item.subtitle.contains(query, ignoreCase = true)
+        matchesCategory && matchesQuery
     }
     Column(
         modifier = modifier
@@ -94,6 +95,8 @@ internal fun VaultScreen(
                 state = state,
                 query = query,
                 onQueryChange = { query = it },
+                selectedCategoryTypeId = selectedCategoryTypeId,
+                onSelectCategory = { selectedCategoryTypeId = it },
                 items = visibleItems,
             )
         }
@@ -245,6 +248,8 @@ private fun VaultItemsSection(
     state: VaultHomeUiState,
     query: String,
     onQueryChange: (String) -> Unit,
+    selectedCategoryTypeId: String?,
+    onSelectCategory: (String?) -> Unit,
     items: List<VaultItemUi>,
 ) {
     Column(
@@ -258,7 +263,11 @@ private fun VaultItemsSection(
             value = query,
             onValueChange = onQueryChange,
         )
-        VaultCategoryChips(categories = state.categories)
+        VaultCategoryChips(
+            categories = state.categories,
+            selectedTypeId = selectedCategoryTypeId,
+            onSelect = onSelectCategory,
+        )
         VaultItemList(items = items)
         VaultPrivacyNote()
         Spacer(modifier = Modifier.height(AsterSpacing.sm))
@@ -266,18 +275,58 @@ private fun VaultItemsSection(
 }
 
 @Composable
-private fun VaultCategoryChips(categories: List<VaultCategoryUi>) {
+private fun VaultCategoryChips(
+    categories: List<VaultCategoryUi>,
+    selectedTypeId: String?,
+    onSelect: (String?) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
     ) {
         categories.forEach { category ->
-            AsterChip(
-                label = category.label,
-                count = category.count.toString(),
-                selected = category.selected,
-                onClick = {},
+            val selected = category.typeId == selectedTypeId
+            FilterChip(
+                selected = selected,
+                onClick = { onSelect(category.typeId) },
+                modifier = Modifier.height(36.dp),
+                shape = RoundedCornerShape(AsterRadius.xl),
+                label = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+                    ) {
+                        Text(
+                            text = category.label,
+                            style = typography.labelMedium,
+                            color = if (selected) colors.onPrimary else colors.secondary,
+                        )
+                        Text(
+                            text = category.count.toString(),
+                            style = typography.bodySmall,
+                            color = if (selected) {
+                                colors.onPrimary.copy(alpha = AsterOpacity.low)
+                            } else {
+                                colors.onSurfaceVariant
+                            },
+                        )
+                    }
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = colors.background,
+                    labelColor = colors.secondary,
+                    selectedContainerColor = colors.primary,
+                    selectedLabelColor = colors.onPrimary,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selected,
+                    borderColor = colors.outline,
+                    selectedBorderColor = colors.primary,
+                ),
             )
         }
     }

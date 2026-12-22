@@ -62,12 +62,13 @@ internal object VaultHomeUiMapper {
                 } else {
                     details.count { it.item.typeId == typeId }
                 }
-                VaultCategoryUi(label = label, count = count, selected = index == 0)
+                VaultCategoryUi(label = label, count = count, typeId = typeId)
             },
             items = details.map { detail ->
                 VaultItemUi(
                     title = detail.item.title,
                     subtitle = formatSubtitle(detail),
+                    typeId = detail.item.typeId,
                 )
             },
         )

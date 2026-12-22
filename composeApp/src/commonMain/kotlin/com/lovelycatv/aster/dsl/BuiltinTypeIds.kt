@@ -4,4 +4,5 @@ object BuiltinTypeIds {
     const val LOGIN = "aster.login"
     const val BANK_CARD = "aster.bank_card"
     const val TOTP = "aster.totp"
+    const val NOTE = "aster.note"
 }
