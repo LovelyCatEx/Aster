@@ -15,7 +15,6 @@
     <string name="vault_tab_settings">设置</string>
     <string name="vault_tab_favorites_description">标记为收藏的条目将显示在此。</string>
     <string name="vault_tab_security_description">在此管理保险库安全与会话。</string>
-    <string name="vault_tab_settings_description">应用偏好与保险库选项。</string>
 
     <string name="vault_editor_cancel">取消</string>
     <string name="vault_editor_new_item">新建条目</string>
@@ -38,4 +37,23 @@
     <string name="add_item_title">添加条目</string>
     <string name="add_item_subtitle">选择要妥善保管的内容。</string>
     <string name="add_item_footer">只有你能访问已保存的内容。</string>
+
+    <string name="settings_preferences">偏好设置</string>
+    <string name="settings_appearance">外观</string>
+    <string name="settings_appearance_system">跟随系统</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_language_english">英语</string>
+    <string name="settings_autofill">自动填充密码</string>
+    <string name="settings_autofill_enabled">已开启</string>
+    <string name="settings_clear_clipboard">清空剪贴板</string>
+    <string name="settings_clear_clipboard_30_seconds">30 秒</string>
+    <string name="settings_your_data">你的数据</string>
+    <string name="settings_personal_vault">个人保险库</string>
+    <string name="settings_personal_vault_items">%1$d 项</string>
+    <string name="settings_import_export">导入 / 导出</string>
+    <string name="settings_backup_sync">备份与同步</string>
+    <string name="settings_backup_up_to_date">已是最新</string>
+    <string name="settings_help_support">帮助与支持</string>
+    <string name="settings_privacy_policy">隐私政策</string>
+    <string name="settings_version_note">Vault 1.0.0 · 为你的安心而设计。</string>
 </resources>

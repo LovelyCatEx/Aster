@@ -113,7 +113,6 @@ internal fun SchemaEditorScreen(
     Column(
         modifier = modifier.background(colors.background),
     ) {
-        VaultStatusBar()
         EditorToolbar(onCancel = onCancel)
         EditorHeading(
             title = schemaTitle,

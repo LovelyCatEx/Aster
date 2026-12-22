@@ -64,12 +64,9 @@ import com.lovelycatv.aster.resources.vault_tab_favorites_description
 import com.lovelycatv.aster.resources.vault_tab_security
 import com.lovelycatv.aster.resources.vault_tab_security_description
 import com.lovelycatv.aster.resources.vault_tab_settings
-import com.lovelycatv.aster.resources.vault_tab_settings_description
 import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.component.icon.AddIcon
-import com.lovelycatv.aster.ui.component.icon.BatteryIcon
-import com.lovelycatv.aster.ui.component.icon.CellularIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.CopyIcon
@@ -81,7 +78,8 @@ import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.ShieldIcon
 import com.lovelycatv.aster.ui.component.icon.SortIcon
-import com.lovelycatv.aster.ui.component.icon.WifiIcon
+import com.lovelycatv.aster.ui.page.settings.SettingsScreen
+import com.lovelycatv.aster.ui.page.settings.settingsUiState
 import com.lovelycatv.aster.ui.theme.AsterFontWeight
 import com.lovelycatv.aster.ui.theme.AsterLetterSpacing
 import com.lovelycatv.aster.ui.theme.AsterOpacity
@@ -108,7 +106,6 @@ internal fun VaultScreen(
             .fillMaxHeight()
             .background(colors.background),
     ) {
-        VaultStatusBar()
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -135,9 +132,8 @@ internal fun VaultScreen(
                     description = stringResource(Res.string.vault_tab_security_description),
                 )
 
-                else -> VaultPlaceholderPage(
-                    title = stringResource(Res.string.vault_tab_settings),
-                    description = stringResource(Res.string.vault_tab_settings_description),
+                else -> SettingsScreen(
+                    state = settingsUiState(itemCount = state.totalCount),
                 )
             }
         }
@@ -212,33 +208,6 @@ private fun VaultPlaceholderPage(
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-    }
-}
-
-@Composable
-fun VaultStatusBar() {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .padding(horizontal = AsterSpacing.xl),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = "9:41",
-            style = MaterialTheme.typography.titleLarge,
-            color = colors.onBackground,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
-        ) {
-            CellularIcon(iconSize = AsterSizes.md, tint = colors.onBackground)
-            WifiIcon(iconSize = AsterSizes.md, tint = colors.onBackground)
-            BatteryIcon(iconSize = AsterSizes.lg, tint = colors.onBackground)
-        }
     }
 }
 

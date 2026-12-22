@@ -93,6 +93,29 @@ fun CopyIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun DocumentIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        val page = Path().apply {
+            moveTo(13.5f * u, 4f * u)
+            lineTo(7f * u, 4f * u)
+            quadraticTo(5f * u, 4f * u, 5f * u, 6f * u)
+            lineTo(5f * u, 18f * u)
+            quadraticTo(5f * u, 20f * u, 7f * u, 20f * u)
+            lineTo(17f * u, 20f * u)
+            quadraticTo(19f * u, 20f * u, 19f * u, 18f * u)
+            lineTo(19f * u, 9.5f * u)
+            close()
+        }
+        drawPath(page, tint, style = s)
+        drawLine(tint, Offset(13.5f * u, 4f * u), Offset(13.5f * u, 9.5f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(13.5f * u, 9.5f * u), Offset(19f * u, 9.5f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(8.5f * u, 13f * u), Offset(15.5f * u, 13f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(8.5f * u, 16.5f * u), Offset(13f * u, 16.5f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
 fun ClockIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
     IconCanvas(iconSize, modifier) { u ->
         val s = iconStroke(u, 1.8f)
