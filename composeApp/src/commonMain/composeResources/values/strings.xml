@@ -1,26 +1,22 @@
 <resources>
     <string name="vault_home_personal_space">PERSONAL SPACE</string>
-    <string name="vault_home_tagline">Your essentials. Only yours.</string>
     <string name="vault_home_items_protected">items protected</string>
-    <string name="vault_home_encrypted">Encrypted</string>
-    <string name="vault_home_search_placeholder">Search your vault</string>
+    <string name="vault_home_search_placeholder">Search vault</string>
     <string name="vault_home_all_items">All items</string>
     <string name="vault_home_recently_used">Recently used</string>
     <string name="vault_home_no_items">No items yet</string>
-    <string name="vault_home_privacy_note">Secrets stay hidden until you need them.</string>
 
     <string name="vault_tab_vault">Vault</string>
     <string name="vault_tab_favorites">Favorites</string>
     <string name="vault_tab_security">Security</string>
     <string name="vault_tab_settings">Settings</string>
-    <string name="vault_tab_favorites_description">Items you mark as favorites appear here.</string>
-    <string name="vault_tab_security_description">Manage your vault security and sessions here.</string>
+    <string name="vault_tab_favorites_description">Favorited items are listed here.</string>
+    <string name="vault_tab_security_description">Vault security and session settings.</string>
 
     <string name="vault_editor_cancel">Cancel</string>
     <string name="vault_editor_new_item">NEW ITEM</string>
     <string name="vault_editor_edit_item">EDIT ITEM</string>
     <string name="vault_editor_save_to">Save to</string>
-    <string name="vault_editor_footer">Encrypted. Private. Only yours.</string>
     <string name="vault_editor_item_name">Item name</string>
     <string name="vault_editor_strength_weak">Weak</string>
     <string name="vault_editor_strength_fair">Fair</string>
@@ -43,8 +39,7 @@
     <string name="vault_host_network_other">Other</string>
 
     <string name="add_item_title">Add an item</string>
-    <string name="add_item_subtitle">Choose what you&#39;d like to keep safe.</string>
-    <string name="add_item_footer">Only you can access what you save.</string>
+    <string name="add_item_subtitle">Choose an item type.</string>
 
     <string name="settings_preferences">Preferences</string>
     <string name="settings_appearance">Appearance</string>
@@ -59,7 +54,7 @@
     <string name="settings_autofill_enabled">Enabled</string>
     <string name="settings_clear_clipboard">Clear clipboard</string>
     <string name="settings_clear_clipboard_30_seconds">30 seconds</string>
-    <string name="settings_your_data">Your data</string>
+    <string name="settings_your_data">Data</string>
     <string name="settings_personal_vault">Personal vault</string>
     <string name="settings_personal_vault_items">%1$d items</string>
     <string name="settings_import_export">Import / export</string>
@@ -67,5 +62,5 @@
     <string name="settings_backup_up_to_date">Up to date</string>
     <string name="settings_help_support">Help &amp; support</string>
     <string name="settings_privacy_policy">Privacy policy</string>
-    <string name="settings_version_note">Vault 1.0.0 · Made for your peace of mind.</string>
+    <string name="settings_version_note">Vault 1.0.0</string>
 </resources>

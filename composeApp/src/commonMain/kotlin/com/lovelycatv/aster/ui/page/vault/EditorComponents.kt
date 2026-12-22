@@ -30,10 +30,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_editor_cancel
-import com.lovelycatv.aster.resources.vault_editor_footer
 import com.lovelycatv.aster.resources.vault_editor_save_to
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
-import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.theme.AsterFontWeight
@@ -266,18 +264,6 @@ internal fun EditorSaveActions(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm, Alignment.CenterHorizontally),
-        ) {
-            HiddenIcon(iconSize = AsterSizes.xs, tint = colors.onSurfaceVariant)
-            Text(
-                text = stringResource(Res.string.vault_editor_footer),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-            )
-        }
-        Box(
-            modifier = Modifier
                 .fillMaxWidth()
                 .height(30.dp),
             contentAlignment = Alignment.Center,

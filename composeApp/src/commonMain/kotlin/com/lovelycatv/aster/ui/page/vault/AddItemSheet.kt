@@ -31,12 +31,10 @@ import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
 import com.lovelycatv.aster.resources.Res
-import com.lovelycatv.aster.resources.add_item_footer
 import com.lovelycatv.aster.resources.add_item_subtitle
 import com.lovelycatv.aster.resources.add_item_title
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
-import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.theme.AsterRadius
 import com.lovelycatv.aster.ui.theme.AsterSizes
@@ -119,18 +117,6 @@ internal fun AddItemSheet(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm, Alignment.CenterHorizontally),
-            ) {
-                HiddenIcon(iconSize = AsterSizes.xs, tint = colors.onSurfaceVariant)
-                Text(
-                    text = stringResource(Res.string.add_item_footer),
-                    style = typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            Box(
-                modifier = Modifier
                     .fillMaxWidth()
                     .height(30.dp),
                 contentAlignment = Alignment.Center,

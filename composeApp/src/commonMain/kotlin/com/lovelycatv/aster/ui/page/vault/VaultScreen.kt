@@ -49,18 +49,14 @@ import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
 import com.lovelycatv.aster.resources.Res
-import com.lovelycatv.aster.resources.add_item_footer
 import com.lovelycatv.aster.resources.add_item_subtitle
 import com.lovelycatv.aster.resources.add_item_title
 import com.lovelycatv.aster.resources.vault_home_all_items
-import com.lovelycatv.aster.resources.vault_home_encrypted
 import com.lovelycatv.aster.resources.vault_home_items_protected
 import com.lovelycatv.aster.resources.vault_home_no_items
 import com.lovelycatv.aster.resources.vault_home_personal_space
-import com.lovelycatv.aster.resources.vault_home_privacy_note
 import com.lovelycatv.aster.resources.vault_home_recently_used
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
-import com.lovelycatv.aster.resources.vault_home_tagline
 import com.lovelycatv.aster.resources.vault_tab_favorites
 import com.lovelycatv.aster.resources.vault_tab_favorites_description
 import com.lovelycatv.aster.resources.vault_tab_security
@@ -72,9 +68,7 @@ import com.lovelycatv.aster.ui.component.icon.AddIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.CopyIcon
-import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
-import com.lovelycatv.aster.ui.component.icon.LockIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
@@ -284,21 +278,6 @@ private fun VaultSecurityCard(totalCount: Int) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
             ) {
-                ShieldIcon(
-                    iconSize = AsterSizes.md,
-                    tint = colors.onPrimary.copy(alpha = AsterOpacity.high),
-                    checked = true,
-                )
-                Text(
-                    text = stringResource(Res.string.vault_home_tagline),
-                    style = typography.titleMedium,
-                    color = colors.onPrimary.copy(alpha = AsterOpacity.high),
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
-            ) {
                 Text(
                     text = totalCount.toString(),
                     style = typography.displayLarge,
@@ -310,20 +289,6 @@ private fun VaultSecurityCard(totalCount: Int) {
                     color = colors.onPrimary.copy(alpha = AsterOpacity.faint),
                     modifier = Modifier.weight(1f),
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
-                ) {
-                    LockIcon(
-                        iconSize = AsterSizes.xs,
-                        tint = colors.onPrimary.copy(alpha = AsterOpacity.medium),
-                    )
-                    Text(
-                        text = stringResource(Res.string.vault_home_encrypted),
-                        style = typography.labelSmall,
-                        color = colors.onPrimary.copy(alpha = AsterOpacity.medium),
-                    )
-                }
             }
         }
     }
@@ -356,7 +321,6 @@ private fun VaultItemsSection(
             onSelect = onSelectCategory,
         )
         VaultItemList(items = items, onItemClick = onItemClick)
-        VaultPrivacyNote()
         Spacer(modifier = Modifier.height(AsterSpacing.sm))
     }
 }
@@ -560,24 +524,6 @@ private fun VaultItemRow(
                 ChevronRightIcon(iconSize = AsterSizes.sm, tint = colors.onSurface)
             }
         }
-    }
-}
-
-@Composable
-private fun VaultPrivacyNote() {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        HiddenIcon(iconSize = AsterSizes.xs, tint = colors.onSurfaceVariant)
-        Spacer(modifier = Modifier.width(AsterSpacing.sm))
-        Text(
-            text = stringResource(Res.string.vault_home_privacy_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
-        )
     }
 }
 
