@@ -1,0 +1,29 @@
+package com.lovelycatv.aster.ui.page.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import com.lovelycatv.aster.db.service.PreferenceService
+import com.lovelycatv.aster.i18n.AppLocale
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
+@Composable
+internal fun SettingsHost(
+    itemCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    val preferenceService: PreferenceService = koinInject()
+    val scope = rememberCoroutineScope()
+    SettingsScreen(
+        state = settingsUiState(itemCount = itemCount, languageTag = AppLocale.current),
+        onSelectLanguage = { tag ->
+            scope.launch {
+                // 语言切换会重建本页面所在的界面子树并取消当前作用域，写入须先于切换
+                preferenceService.putString(AppLocale.PREFERENCE_KEY, tag)
+                AppLocale.apply(tag)
+            }
+        },
+        modifier = modifier,
+    )
+}

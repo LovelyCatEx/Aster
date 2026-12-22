@@ -13,18 +13,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.settings_appearance
 import com.lovelycatv.aster.resources.settings_appearance_system
@@ -37,6 +47,10 @@ import com.lovelycatv.aster.resources.settings_clear_clipboard_30_seconds
 import com.lovelycatv.aster.resources.settings_help_support
 import com.lovelycatv.aster.resources.settings_import_export
 import com.lovelycatv.aster.resources.settings_language
+import com.lovelycatv.aster.resources.settings_language_cancel
+import com.lovelycatv.aster.resources.settings_language_chinese
+import com.lovelycatv.aster.resources.settings_language_confirm
+import com.lovelycatv.aster.resources.settings_language_dialog_subtitle
 import com.lovelycatv.aster.resources.settings_language_english
 import com.lovelycatv.aster.resources.settings_personal_vault
 import com.lovelycatv.aster.resources.settings_personal_vault_items
@@ -65,57 +79,75 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SettingsScreen(
     state: SettingsUiState,
     modifier: Modifier = Modifier,
+    onSelectLanguage: (String) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = AsterSpacing.lg),
+            .background(colors.background),
     ) {
-        SettingsHeader()
-        ProfileCard(state = state)
-        SettingsSection(title = stringResource(Res.string.settings_preferences)) {
-            SettingsRow(
-                icon = { tint -> FilterIcon(iconSize = AsterSizes.md, tint = tint) },
-                label = stringResource(Res.string.settings_appearance),
-                value = stringResource(Res.string.settings_appearance_system),
-            )
-            SettingsRow(
-                icon = { tint -> DocumentIcon(iconSize = AsterSizes.md, tint = tint) },
-                label = stringResource(Res.string.settings_language),
-                value = stringResource(Res.string.settings_language_english),
-            )
-            SettingsRow(
-                icon = { tint -> KeyIcon(iconSize = AsterSizes.md, tint = tint) },
-                label = stringResource(Res.string.settings_autofill),
-                value = stringResource(Res.string.settings_autofill_enabled),
-            )
-            SettingsRow(
-                icon = { tint -> CopyIcon(iconSize = AsterSizes.md, tint = tint) },
-                label = stringResource(Res.string.settings_clear_clipboard),
-                value = stringResource(Res.string.settings_clear_clipboard_30_seconds),
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = AsterSpacing.lg),
+        ) {
+            SettingsHeader()
+            ProfileCard(state = state)
+            SettingsSection(title = stringResource(Res.string.settings_preferences)) {
+                SettingsRow(
+                    icon = { tint -> FilterIcon(iconSize = AsterSizes.md, tint = tint) },
+                    label = stringResource(Res.string.settings_appearance),
+                    value = stringResource(Res.string.settings_appearance_system),
+                )
+                SettingsRow(
+                    icon = { tint -> DocumentIcon(iconSize = AsterSizes.md, tint = tint) },
+                    label = stringResource(Res.string.settings_language),
+                    value = languageLabel(state.languageTag),
+                    onClick = { showLanguageDialog = true },
+                )
+                SettingsRow(
+                    icon = { tint -> KeyIcon(iconSize = AsterSizes.md, tint = tint) },
+                    label = stringResource(Res.string.settings_autofill),
+                    value = stringResource(Res.string.settings_autofill_enabled),
+                )
+                SettingsRow(
+                    icon = { tint -> CopyIcon(iconSize = AsterSizes.md, tint = tint) },
+                    label = stringResource(Res.string.settings_clear_clipboard),
+                    value = stringResource(Res.string.settings_clear_clipboard_30_seconds),
+                )
+            }
+            SettingsSection(title = stringResource(Res.string.settings_your_data)) {
+                SettingsRow(
+                    icon = { tint -> NavVaultIcon(iconSize = AsterSizes.md, tint = tint) },
+                    label = stringResource(Res.string.settings_personal_vault),
+                    value = stringResource(Res.string.settings_personal_vault_items, state.itemCount),
+                )
+                SettingsRow(
+                    icon = { tint -> DocumentIcon(iconSize = AsterSizes.md, tint = tint) },
+                    label = stringResource(Res.string.settings_import_export),
+                )
+                SettingsRow(
+                    icon = { tint -> ShieldIcon(iconSize = AsterSizes.md, tint = tint, checked = true) },
+                    label = stringResource(Res.string.settings_backup_sync),
+                    value = stringResource(Res.string.settings_backup_up_to_date),
+                )
+            }
+            SettingsFooter()
+            Spacer(modifier = Modifier.height(AsterSpacing.xl))
+        }
+        if (showLanguageDialog) {
+            LanguageDialog(
+                selectedTag = state.languageTag,
+                onDismiss = { showLanguageDialog = false },
+                onSelect = { tag ->
+                    showLanguageDialog = false
+                    onSelectLanguage(tag)
+                },
             )
         }
-        SettingsSection(title = stringResource(Res.string.settings_your_data)) {
-            SettingsRow(
-                icon = { tint -> NavVaultIcon(iconSize = AsterSizes.md, tint = tint) },
-                label = stringResource(Res.string.settings_personal_vault),
-                value = stringResource(Res.string.settings_personal_vault_items, state.itemCount),
-            )
-            SettingsRow(
-                icon = { tint -> DocumentIcon(iconSize = AsterSizes.md, tint = tint) },
-                label = stringResource(Res.string.settings_import_export),
-            )
-            SettingsRow(
-                icon = { tint -> ShieldIcon(iconSize = AsterSizes.md, tint = tint, checked = true) },
-                label = stringResource(Res.string.settings_backup_sync),
-                value = stringResource(Res.string.settings_backup_up_to_date),
-            )
-        }
-        SettingsFooter()
-        Spacer(modifier = Modifier.height(AsterSpacing.xl))
     }
 }
 
@@ -305,6 +337,88 @@ private fun SettingsFooter() {
             color = colors.onSurfaceVariant,
         )
     }
+}
+
+@Composable
+private fun LanguageDialog(
+    selectedTag: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    var pendingTag by remember { mutableStateOf(selectedTag) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(Res.string.settings_language),
+                style = typography.headlineLarge,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs)) {
+                Text(
+                    text = stringResource(Res.string.settings_language_dialog_subtitle),
+                    style = typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                )
+                AppLocale.supportedTags.forEach { tag ->
+                    LanguageOptionRow(
+                        label = languageLabel(tag),
+                        selected = tag == pendingTag,
+                        onClick = { pendingTag = tag },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSelect(pendingTag) }) {
+                Text(text = stringResource(Res.string.settings_language_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.settings_language_cancel))
+            }
+        },
+        containerColor = colors.surface,
+        titleContentColor = colors.onBackground,
+        textContentColor = colors.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun LanguageOptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton,
+            )
+            .height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun languageLabel(tag: String): String = when (tag) {
+    AppLocale.CHINESE_SIMPLIFIED -> stringResource(Res.string.settings_language_chinese)
+    else -> stringResource(Res.string.settings_language_english)
 }
 
 @Preview

@@ -12,8 +12,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.lovelycatv.aster.db.service.ItemService
+import com.lovelycatv.aster.db.service.PreferenceService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
+import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.i18n.I18nCatalogs
 import com.lovelycatv.aster.ui.page.vault.VaultHost
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
@@ -27,11 +29,15 @@ fun App() {
     val vaultService: VaultService = koinInject()
     val itemService: ItemService = koinInject()
     val typeDefinitionService: TypeDefinitionService = koinInject()
+    val preferenceService: PreferenceService = koinInject()
     var definitionsReady by remember { mutableStateOf(false) }
     LaunchedEffect(typeDefinitionService) {
         I18nCatalogs.preload()
         typeDefinitionService.syncBuiltinDefinitions(currentTimeMillis())
         definitionsReady = true
+    }
+    LaunchedEffect(preferenceService) {
+        preferenceService.getString(AppLocale.PREFERENCE_KEY)?.let(AppLocale::apply)
     }
     AsterTheme {
         Surface(

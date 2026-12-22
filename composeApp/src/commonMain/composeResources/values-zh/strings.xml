@@ -43,6 +43,10 @@
     <string name="settings_appearance_system">跟随系统</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_english">英语</string>
+    <string name="settings_language_chinese">简体中文</string>
+    <string name="settings_language_dialog_subtitle">选择应用使用的语言。</string>
+    <string name="settings_language_confirm">确认</string>
+    <string name="settings_language_cancel">取消</string>
     <string name="settings_autofill">自动填充密码</string>
     <string name="settings_autofill_enabled">已开启</string>
     <string name="settings_clear_clipboard">清空剪贴板</string>

@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
 import com.lovelycatv.aster.resources.Res
@@ -78,8 +80,7 @@ import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.ShieldIcon
 import com.lovelycatv.aster.ui.component.icon.SortIcon
-import com.lovelycatv.aster.ui.page.settings.SettingsScreen
-import com.lovelycatv.aster.ui.page.settings.settingsUiState
+import com.lovelycatv.aster.ui.page.settings.SettingsHost
 import com.lovelycatv.aster.ui.theme.AsterFontWeight
 import com.lovelycatv.aster.ui.theme.AsterLetterSpacing
 import com.lovelycatv.aster.ui.theme.AsterOpacity
@@ -101,48 +102,49 @@ internal fun VaultScreen(
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .background(colors.background),
-    ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) { page ->
-            when (page) {
-                0 -> VaultHomePage(
-                    state = state,
-                    query = query,
-                    onQueryChange = { query = it },
-                    selectedCategoryTypeId = selectedCategoryTypeId,
-                    onSelectCategory = { selectedCategoryTypeId = it },
-                    onAddClick = onAddClick,
-                )
+    // 切换语言后重建界面子树以重新解析字符串资源，分页与筛选状态保留在重建范围之外
+    key(AppLocale.current) {
+        Column(
+            modifier = modifier
+                .fillMaxHeight()
+                .background(colors.background),
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) { page ->
+                when (page) {
+                    0 -> VaultHomePage(
+                        state = state,
+                        query = query,
+                        onQueryChange = { query = it },
+                        selectedCategoryTypeId = selectedCategoryTypeId,
+                        onSelectCategory = { selectedCategoryTypeId = it },
+                        onAddClick = onAddClick,
+                    )
 
-                1 -> VaultPlaceholderPage(
-                    title = stringResource(Res.string.vault_tab_favorites),
-                    description = stringResource(Res.string.vault_tab_favorites_description),
-                )
+                    1 -> VaultPlaceholderPage(
+                        title = stringResource(Res.string.vault_tab_favorites),
+                        description = stringResource(Res.string.vault_tab_favorites_description),
+                    )
 
-                2 -> VaultPlaceholderPage(
-                    title = stringResource(Res.string.vault_tab_security),
-                    description = stringResource(Res.string.vault_tab_security_description),
-                )
+                    2 -> VaultPlaceholderPage(
+                        title = stringResource(Res.string.vault_tab_security),
+                        description = stringResource(Res.string.vault_tab_security_description),
+                    )
 
-                else -> SettingsScreen(
-                    state = settingsUiState(itemCount = state.totalCount),
-                )
+                    else -> SettingsHost(itemCount = state.totalCount)
+                }
             }
+            VaultBottomBar(
+                selectedIndex = pagerState.currentPage,
+                onSelect = { index ->
+                    scope.launch { pagerState.animateScrollToPage(index) }
+                },
+            )
         }
-        VaultBottomBar(
-            selectedIndex = pagerState.currentPage,
-            onSelect = { index ->
-                scope.launch { pagerState.animateScrollToPage(index) }
-            },
-        )
     }
 }
 
