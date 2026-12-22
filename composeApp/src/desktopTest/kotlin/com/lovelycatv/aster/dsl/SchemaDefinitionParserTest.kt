@@ -40,6 +40,11 @@ class SchemaDefinitionParserTest {
 
         val notes = schema.fields.first { it.key == "notes" }
         assertEquals(SchemaFieldKind.MULTILINE, notes.kind)
+
+        assertEquals(
+            listOf(SchemaRequirement.AtLeastOne(listOf("username", "email", "phone"))),
+            schema.requirements,
+        )
     }
 
     @Test
@@ -81,5 +86,46 @@ class SchemaDefinitionParserTest {
         assertFalse(condition.isSatisfied(mapOf("card_kind" to "debit", "network" to "visa")))
         assertFalse(condition.isSatisfied(mapOf("card_kind" to "credit", "network" to "unionpay")))
         assertTrue(condition.isSatisfied(mapOf("card_kind" to "credit", "network" to "visa")))
+    }
+
+    @Test
+    fun parsesVisibleWhenAndNewFieldTypes() {
+        val schema = SchemaDefinitionParser.parse(
+            """
+            type("aster.demo", "演示") version 1 {
+                field("kind", enum("company" to "公司", "person" to "个人"), "类型") { required() };
+                field("company_name", text(), "公司名") {
+                    visibleWhen(kind == company);
+                    requiredWhen(kind == company)
+                };
+                field("secret", password(), "密钥");
+                field("age", number(), "年龄");
+                field("enabled", boolean(), "启用");
+                require(atLeastOne(company_name, secret))
+            }
+            """.trimIndent(),
+        )
+
+        val companyName = schema.fields.first { it.key == "company_name" }
+        val condition = companyName.visibleWhen
+        assertEquals(
+            SchemaCondition.Compare(
+                SchemaComparisonOperator.EQUAL,
+                SchemaCondition.Identifier("kind"),
+                SchemaCondition.Identifier("company"),
+            ),
+            condition,
+        )
+        assertFalse(condition!!.isSatisfied(mapOf("kind" to "person")))
+        assertTrue(condition.isSatisfied(mapOf("kind" to "company")))
+        assertTrue(companyName.requiredWhen?.isSatisfied(mapOf("kind" to "company")) == true)
+
+        assertTrue(schema.fields.first { it.key == "secret" }.protected)
+        assertEquals(SchemaFieldKind.NUMBER, schema.fields.first { it.key == "age" }.kind)
+        assertEquals(SchemaFieldKind.BOOLEAN, schema.fields.first { it.key == "enabled" }.kind)
+        assertEquals(
+            listOf(SchemaRequirement.AtLeastOne(listOf("company_name", "secret"))),
+            schema.requirements,
+        )
     }
 }

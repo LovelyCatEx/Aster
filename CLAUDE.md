@@ -24,6 +24,7 @@
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/component/` | 跨页面通用组件与 `icon/` 下的自绘图标 |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/page/` | 业务页面，一页一目录（如 `page/vault/`） |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/di/` | Koin 模块，统一注册数据库与数据服务 |
+| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/common/` | 跨模块共享的通用领域模型与静态数据 |
 | `.claude/skills/figma-design/` | 从 Figma 读取设计稿并按项目定义实现的技能说明 |
 
 ## 数据模型（MVP）

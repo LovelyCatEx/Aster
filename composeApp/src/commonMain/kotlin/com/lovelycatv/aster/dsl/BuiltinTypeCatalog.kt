@@ -7,7 +7,10 @@ object BuiltinTypeCatalog {
 
     val definitions: Map<String, String> = mapOf(
         BuiltinTypeIds.LOGIN to "files/schema/login.aster",
+        BuiltinTypeIds.TOTP to "files/schema/totp.aster",
         BuiltinTypeIds.BANK_CARD to "files/schema/bank_card.aster",
+        BuiltinTypeIds.NOTE to "files/schema/note.aster",
+        BuiltinTypeIds.IDENTITY to "files/schema/identity.aster",
     )
 
     suspend fun read(typeId: String): String {

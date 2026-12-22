@@ -9,6 +9,7 @@ data class SchemaFieldDefinition(
     val protected: Boolean = false,
     val required: Boolean = false,
     val requiredWhen: SchemaCondition? = null,
+    val visibleWhen: SchemaCondition? = null,
     val generator: SchemaGenerator? = null,
     val referenceTypeId: String? = null,
 )

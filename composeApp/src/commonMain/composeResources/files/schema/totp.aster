@@ -1,0 +1,15 @@
+type("aster.totp", "验证器") version 1 {
+    field("issuer", text(), "发行方") {
+        required()
+    };
+    field("account", text(), "账号") {
+        required()
+    };
+    field("secret", password(), "密钥") {
+        required()
+    };
+    field("algorithm", enum("sha1" to "SHA1", "sha256" to "SHA256", "sha512" to "SHA512"), "算法");
+    field("digits", enum("6" to "6 位", "8" to "8 位"), "位数");
+    field("period", number(), "周期（秒）");
+    field("notes", multiline(), "备注")
+}

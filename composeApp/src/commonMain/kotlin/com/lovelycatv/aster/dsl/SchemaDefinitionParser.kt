@@ -48,17 +48,38 @@ object SchemaDefinitionParser {
             ?: error("type 声明缺少类型标识")
         val displayName = call.arguments.getOrNull(1)?.expression?.let(::expressionString) ?: typeId
         val block = call.block ?: error("type 声明缺少定义块")
-        val fields = block.statement().mapNotNull { statement ->
-            val statementCall = statement.call()?.let(::parseCall) ?: return@mapNotNull null
-            if (statementCall.name != "field") return@mapNotNull null
-            parseField(statementCall)
+        val fields = mutableListOf<SchemaFieldDefinition>()
+        val requirements = mutableListOf<SchemaRequirement>()
+        block.statement().forEach { statement ->
+            val statementCall = statement.call()?.let(::parseCall) ?: return@forEach
+            when (statementCall.name) {
+                "field" -> fields += parseField(statementCall)
+                "require" -> parseRequirement(statementCall)?.let { requirement ->
+                    requirements += requirement
+                }
+            }
         }
         return SchemaTypeDefinition(
             typeId = typeId,
             displayName = displayName,
             version = call.version ?: 1,
             fields = fields,
+            requirements = requirements,
         )
+    }
+
+    private fun parseRequirement(call: ParsedCall): SchemaRequirement? {
+        val requirementCall = call.arguments.firstOrNull()?.expression?.let(::callFromExpression)
+            ?: return null
+        return when (requirementCall.name) {
+            "atLeastOne" -> {
+                val fieldKeys = requirementCall.arguments.mapNotNull { argument ->
+                    expressionIdentifier(argument.expression)
+                }
+                if (fieldKeys.isEmpty()) null else SchemaRequirement.AtLeastOne(fieldKeys)
+            }
+            else -> null
+        }
     }
 
     private fun parseField(call: ParsedCall): SchemaFieldDefinition {
@@ -71,8 +92,9 @@ object SchemaDefinitionParser {
         var format: String? = null
         var options = emptyList<SchemaEnumOption>()
         var referenceTypeId: String? = null
+        var protected = typeCall.name == "password"
         when (typeCall.name) {
-            "text" -> {
+            "text", "password" -> {
                 kind = SchemaFieldKind.TEXT
                 format = namedStringArgument(typeCall, "format")
             }
@@ -84,6 +106,8 @@ object SchemaDefinitionParser {
                 kind = SchemaFieldKind.DATE
                 format = namedStringArgument(typeCall, "format")
             }
+            "number" -> kind = SchemaFieldKind.NUMBER
+            "boolean" -> kind = SchemaFieldKind.BOOLEAN
             "enum" -> {
                 kind = SchemaFieldKind.ENUM
                 options = typeCall.arguments.mapNotNull { argument ->
@@ -95,9 +119,9 @@ object SchemaDefinitionParser {
                 referenceTypeId = typeCall.arguments.firstOrNull()?.expression?.let(::expressionString)
             }
         }
-        var protected = false
         var required = false
         var requiredWhen: SchemaCondition? = null
+        var visibleWhen: SchemaCondition? = null
         var generator: SchemaGenerator? = null
         call.block?.statement()?.forEach { statement ->
             val modifier = statement.call()?.let(::parseCall) ?: return@forEach
@@ -106,6 +130,9 @@ object SchemaDefinitionParser {
                 "required" -> required = true
                 "requiredWhen" -> {
                     requiredWhen = modifier.arguments.firstOrNull()?.expression?.let(::parseCondition)
+                }
+                "visibleWhen" -> {
+                    visibleWhen = modifier.arguments.firstOrNull()?.expression?.let(::parseCondition)
                 }
                 "generator" -> {
                     val generatorCall = modifier.arguments.firstOrNull()?.expression?.let(::callFromExpression)
@@ -127,6 +154,7 @@ object SchemaDefinitionParser {
             protected = protected,
             required = required,
             requiredWhen = requiredWhen,
+            visibleWhen = visibleWhen,
             generator = generator,
             referenceTypeId = referenceTypeId,
         )
@@ -245,6 +273,12 @@ object SchemaDefinitionParser {
         val literalValue = atom.primary() as? LiteralValueContext ?: return null
         val token = literalValue.literal().STRING() ?: return null
         return unquote(token.text)
+    }
+
+    private fun expressionIdentifier(expression: AsterSchemaParser.ExpressionContext): String? {
+        val atom = expression as? AtomContext ?: return null
+        val identifierValue = atom.primary() as? IdentifierValueContext ?: return null
+        return identifierValue.identifier().text
     }
 
     private fun expressionInt(expression: AsterSchemaParser.ExpressionContext): Int? {

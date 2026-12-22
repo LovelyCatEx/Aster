@@ -7,6 +7,8 @@ enum class SchemaFieldKind {
     URL,
     MULTILINE,
     DATE,
+    NUMBER,
+    BOOLEAN,
     ENUM,
     REFERENCE,
     UNKNOWN,

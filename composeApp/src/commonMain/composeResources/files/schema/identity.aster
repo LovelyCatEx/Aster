@@ -1,0 +1,15 @@
+type("aster.identity", "身份信息") version 1 {
+    field("full_name", text(), "姓名") {
+        required()
+    };
+    field("email", email(), "邮箱");
+    field("phone", phone(), "手机号");
+    field("birthday", date(format = "yyyy-MM-dd"), "生日");
+    field("gender", enum("male" to "男", "female" to "女", "other" to "其他"), "性别");
+    field("address", multiline(), "地址");
+    field("id_number", text(), "证件号码") {
+        protected()
+    };
+    field("notes", multiline(), "备注");
+    require(atLeastOne(email, phone))
+}

@@ -1,5 +1,6 @@
 package com.lovelycatv.aster.ui.page.vault
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,10 +20,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,20 +41,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.lovelycatv.aster.common.PhoneCountry
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import com.lovelycatv.aster.dsl.SchemaDefinitionParser
 import com.lovelycatv.aster.dsl.SchemaFieldDefinition
 import com.lovelycatv.aster.dsl.SchemaFieldKind
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.ui.component.icon.CardIcon
+import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.RefreshIcon
@@ -67,9 +79,21 @@ internal fun SchemaEditorScreen(
     val colors = MaterialTheme.colorScheme
     var title by remember(schema.typeId) { mutableStateOf("") }
     var values by remember(schema.typeId) { mutableStateOf(emptyMap<String, String>()) }
-    val requiredSatisfied = schema.fields.all { field ->
+    val visibleFields = schema.fields.filter { field ->
+        field.visibleWhen?.isSatisfied(values) ?: true
+    }
+    val visibleKeys = visibleFields.mapTo(mutableSetOf()) { field -> field.key }
+    val visibleValues = values.filterKeys { key -> key in visibleKeys }
+    val requiredSatisfied = visibleFields.all { field ->
+        if (field.kind == SchemaFieldKind.BOOLEAN) return@all true
         val required = field.required || field.requiredWhen?.isSatisfied(values) == true
         !required || values[field.key].orEmpty().isNotBlank()
+    }
+    val requirementsSatisfied = schema.requirements.all { requirement ->
+        requirement.isSatisfied(visibleValues)
+    }
+    val valuesValid = visibleFields.all { field ->
+        isFieldValueValid(field, values[field.key].orEmpty())
     }
 
     Column(
@@ -100,7 +124,7 @@ internal fun SchemaEditorScreen(
                 onValueChange = { title = it },
                 placeholder = schema.displayName,
             )
-            schema.fields.forEach { field ->
+            visibleFields.forEach { field ->
                 key(field.key) {
                     SchemaFieldInput(
                         field = field,
@@ -112,11 +136,11 @@ internal fun SchemaEditorScreen(
         }
         EditorSaveActions(
             buttonText = "保存${schema.displayName}",
-            enabled = title.isNotBlank() && requiredSatisfied,
+            enabled = title.isNotBlank() && requiredSatisfied && requirementsSatisfied && valuesValid,
             onSave = {
                 val fields = buildMap {
-                    schema.fields.forEach { field ->
-                        val raw = values[field.key].orEmpty()
+                    visibleFields.forEach { field ->
+                        val raw = values[field.key] ?: if (field.kind == SchemaFieldKind.BOOLEAN) "false" else ""
                         if (raw.isBlank()) return@forEach
                         val stored = storedFieldValue(field, raw)
                         if (stored.isNotBlank()) put(field.key, stored)
@@ -136,8 +160,158 @@ private fun SchemaFieldInput(
 ) {
     when (field.kind) {
         SchemaFieldKind.ENUM -> SchemaEnumInput(field, value, onValueChange)
+        SchemaFieldKind.BOOLEAN -> SchemaBooleanInput(field, value, onValueChange)
+        SchemaFieldKind.PHONE -> SchemaPhoneInput(field, value, onValueChange)
         SchemaFieldKind.REFERENCE -> SchemaReferenceInput(field)
         else -> SchemaTextInput(field, value, onValueChange)
+    }
+}
+
+@Composable
+private fun SchemaPhoneInput(
+    field: SchemaFieldDefinition,
+    value: String,
+    onValueChange: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    var expanded by remember(field.key) { mutableStateOf(false) }
+    var selectedIso by remember(field.key) {
+        mutableStateOf((PhoneCountry.forE164(value) ?: PhoneCountry.default()).iso)
+    }
+    val selectedCountry = PhoneCountry.all.firstOrNull { country -> country.iso == selectedIso }
+        ?: PhoneCountry.default()
+    val localDigits = if (value.startsWith("+")) {
+        value.removePrefix(selectedCountry.dialCode).filter(Char::isDigit)
+    } else {
+        value.filter(Char::isDigit)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(AsterSpacing.sm)) {
+        Text(
+            text = field.label,
+            style = typography.labelMedium,
+            color = colors.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
+        ) {
+            Box {
+                Surface(
+                    onClick = { expanded = true },
+                    modifier = Modifier
+                        .width(150.dp)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(AsterRadius.sm),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outlineVariant),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = AsterSpacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
+                    ) {
+                        Text(
+                            text = "${selectedCountry.name} ${selectedCountry.dialCode}",
+                            style = typography.bodyMedium,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ChevronRightIcon(
+                            iconSize = AsterSizes.sm,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.rotate(90f),
+                        )
+                    }
+                }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier.heightIn(max = 320.dp),
+                ) {
+                    PhoneCountry.all.forEach { country ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "${country.name} (${country.dialCode})",
+                                    style = typography.bodyMedium,
+                                    color = colors.onSurface,
+                                )
+                            },
+                            onClick = {
+                                selectedIso = country.iso
+                                expanded = false
+                                onValueChange(
+                                    if (localDigits.isEmpty()) "" else country.dialCode + localDigits,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = localDigits,
+                onValueChange = { input ->
+                    val maxLocalDigits = 15 - selectedCountry.dialCode.count(Char::isDigit)
+                    val digits = input.filter(Char::isDigit).take(maxLocalDigits)
+                    onValueChange(if (digits.isEmpty()) "" else selectedCountry.dialCode + digits)
+                },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                placeholder = {
+                    Text(
+                        text = "13800138000",
+                        style = typography.bodyLarge,
+                        color = colors.onSurfaceVariant,
+                    )
+                },
+                textStyle = typography.bodyLarge.copy(color = colors.onSurface),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = RoundedCornerShape(AsterRadius.sm),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = colors.primary,
+                    unfocusedBorderColor = colors.outlineVariant,
+                    focusedContainerColor = colors.surface,
+                    unfocusedContainerColor = colors.surface,
+                    cursorColor = colors.primary,
+                    focusedTextColor = colors.onSurface,
+                    unfocusedTextColor = colors.onSurface,
+                    focusedPlaceholderColor = colors.onSurfaceVariant,
+                    unfocusedPlaceholderColor = colors.onSurfaceVariant,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SchemaBooleanInput(
+    field: SchemaFieldDefinition,
+    value: String,
+    onValueChange: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = field.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = value == "true",
+            onCheckedChange = { checked ->
+                onValueChange(if (checked) "true" else "false")
+            },
+        )
     }
 }
 
@@ -161,35 +335,38 @@ private fun SchemaTextInput(
     val colors = MaterialTheme.colorScheme
     var revealed by remember(field.key) { mutableStateOf(false) }
     val isCardNumber = field.format?.contains('#') == true
-    val isExpiry = field.kind == SchemaFieldKind.DATE && field.format == "MM/yy"
+    val dateFormat = field.format ?: ""
+    val isDateWithFormat = field.kind == SchemaFieldKind.DATE && dateFormat.isNotEmpty()
+    val dateLength = if (isDateWithFormat) dateDigitsLength(dateFormat) else 8
     val keyboardOptions = when (field.kind) {
         SchemaFieldKind.EMAIL -> KeyboardOptions(keyboardType = KeyboardType.Email)
         SchemaFieldKind.PHONE -> KeyboardOptions(keyboardType = KeyboardType.Phone)
         SchemaFieldKind.URL -> KeyboardOptions(keyboardType = KeyboardType.Uri)
-        SchemaFieldKind.DATE -> KeyboardOptions(keyboardType = KeyboardType.Number)
+        SchemaFieldKind.DATE, SchemaFieldKind.NUMBER -> KeyboardOptions(keyboardType = KeyboardType.Number)
         else -> KeyboardOptions.Default
     }
     val placeholder = when (field.kind) {
         SchemaFieldKind.EMAIL -> "name@example.com"
         SchemaFieldKind.PHONE -> "+1 555 000 0000"
         SchemaFieldKind.URL -> "https://example.com"
-        SchemaFieldKind.DATE -> field.format ?: "MM/YY"
+        SchemaFieldKind.DATE -> field.format ?: ""
+        SchemaFieldKind.NUMBER -> "0"
         else -> ""
     }
     val transformation = when {
         isCardNumber -> CardNumberTransformation(revealed = revealed)
-        isExpiry -> ExpiryTransformation()
+        isDateWithFormat -> DateMaskTransformation(dateFormat)
         field.protected && !revealed -> PasswordVisualTransformation()
         else -> VisualTransformation.None
     }
     val filteredChange: (String) -> Unit = { input ->
         val next = when {
             isCardNumber -> input.filter(Char::isDigit).take(field.format.orEmpty().count { it == '#' })
-            isExpiry -> input.filter(Char::isDigit).take(4)
+            field.kind == SchemaFieldKind.DATE -> input.filter(Char::isDigit).take(dateLength)
+            field.kind == SchemaFieldKind.NUMBER -> input.filter(Char::isDigit)
             field.kind == SchemaFieldKind.PHONE -> input.filter { char ->
                 char.isDigit() || char in "+-() "
             }
-            field.kind == SchemaFieldKind.DATE -> input.filter(Char::isDigit).take(8)
             else -> input
         }
         onValueChange(next)
@@ -343,13 +520,50 @@ private fun PasswordStrengthRow(
     }
 }
 
+private fun isFieldValueValid(
+    field: SchemaFieldDefinition,
+    value: String,
+): Boolean {
+    if (value.isBlank()) return true
+    return when {
+        field.kind == SchemaFieldKind.DATE && field.format != null -> {
+            value.filter(Char::isDigit).length == dateDigitsLength(field.format)
+        }
+        field.kind == SchemaFieldKind.NUMBER -> value.all(Char::isDigit)
+        field.kind == SchemaFieldKind.PHONE -> {
+            value.startsWith("+") &&
+                value.drop(1).all(Char::isDigit) &&
+                value.drop(1).length in 3..15
+        }
+        else -> true
+    }
+}
+
+private fun dateDigitsLength(format: String): Int = format.count { char -> char.isLetter() }
+
+private fun formatWithDateMask(format: String, digits: String): String {
+    val builder = StringBuilder()
+    var digitIndex = 0
+    format.forEach { token ->
+        if (digitIndex >= digits.length) return@forEach
+        if (token.isLetter()) {
+            builder.append(digits[digitIndex])
+            digitIndex += 1
+        } else {
+            builder.append(token)
+        }
+    }
+    return builder.toString()
+}
+
 private fun storedFieldValue(
     field: SchemaFieldDefinition,
     raw: String,
 ): String = when {
-    field.kind == SchemaFieldKind.DATE && field.format == "MM/yy" && raw.length == 4 -> {
-        "${raw.take(2)}/${raw.drop(2)}"
+    field.kind == SchemaFieldKind.DATE && field.format != null -> {
+        formatWithDateMask(field.format, raw.filter(Char::isDigit))
     }
+    field.kind == SchemaFieldKind.BOOLEAN -> raw
     field.protected -> raw
     else -> raw.trim()
 }
@@ -375,15 +589,13 @@ private class CardNumberTransformation(private val revealed: Boolean) : VisualTr
     }
 }
 
-private class ExpiryTransformation : VisualTransformation {
+private class DateMaskTransformation(private val format: String) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val digits = text.text.filter(Char::isDigit)
-        val shown = when {
-            digits.isEmpty() -> ""
-            digits.length <= 2 -> digits
-            else -> "${digits.take(2)} / ${digits.drop(2)}"
-        }
-        return TransformedText(AnnotatedString(shown), OffsetMapping.Identity)
+        return TransformedText(
+            AnnotatedString(formatWithDateMask(format, digits)),
+            OffsetMapping.Identity,
+        )
     }
 }
 

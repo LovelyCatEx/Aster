@@ -3,6 +3,7 @@ package com.lovelycatv.aster.db.service
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.lovelycatv.aster.db.AsterDatabase
+import com.lovelycatv.aster.dsl.BuiltinTypeCatalog
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -23,7 +24,7 @@ class TypeDefinitionServiceTest {
             val service = TypeDefinitionService(dao)
             service.syncBuiltinDefinitions(now = 10L)
             val initial = dao.all()
-            assertEquals(2, initial.size)
+            assertEquals(BuiltinTypeCatalog.definitions.size, initial.size)
             val loginBefore = dao.byId(BuiltinTypeIds.LOGIN)
             assertNotNull(loginBefore)
             assertEquals(10L, loginBefore.updatedAt)

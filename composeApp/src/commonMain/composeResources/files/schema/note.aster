@@ -1,0 +1,7 @@
+type("aster.note", "安全笔记") version 1 {
+    field("content", multiline(), "内容") {
+        required()
+    };
+    field("tags", text(), "标签");
+    field("notes", multiline(), "备注")
+}
