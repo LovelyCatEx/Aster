@@ -73,6 +73,8 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.koin.compose)
             implementation(libs.koin.core)
+            implementation(libs.kotlincrypto.hmac.sha1)
+            implementation(libs.kotlincrypto.hmac.sha2)
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.viewmodel.navigation3)

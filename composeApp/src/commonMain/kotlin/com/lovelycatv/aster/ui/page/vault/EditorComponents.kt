@@ -83,6 +83,7 @@ internal fun EditorField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
+    error: String? = null,
 ) {
     OutlinedTextField(
         value = value,
@@ -94,6 +95,10 @@ internal fun EditorField(
         } else {
             null
         },
+        supportingText = error?.let { message ->
+            { Text(text = message) }
+        },
+        isError = error != null,
         singleLine = singleLine,
         minLines = minLines,
         readOnly = readOnly,

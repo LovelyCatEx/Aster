@@ -26,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -50,6 +54,7 @@ import com.lovelycatv.aster.resources.vault_home_items_protected
 import com.lovelycatv.aster.resources.vault_home_no_items
 import com.lovelycatv.aster.resources.vault_home_recently_used
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
+import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.resources.vault_tab_favorites
 import com.lovelycatv.aster.resources.vault_tab_favorites_description
 import com.lovelycatv.aster.resources.vault_tab_security
@@ -82,6 +87,7 @@ internal fun VaultScreen(
 ) {
     val pagerState = rememberPagerState(pageCount = { VaultTabCount })
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
     val favoritesTitle = stringResource(Res.string.vault_tab_favorites)
@@ -90,8 +96,10 @@ internal fun VaultScreen(
     val titles = listOf(state.vaultName, favoritesTitle, securityTitle, settingsTitle)
     // 切换语言后重建界面子树以重新解析字符串资源，分页与筛选状态保留在重建范围之外
     key(AppLocale.current) {
+        val copiedMessage = stringResource(Res.string.vault_otp_copied)
         Scaffold(
             modifier = modifier,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 AsterTopAppBar(
                     title = titles[pagerState.currentPage],
@@ -127,6 +135,12 @@ internal fun VaultScreen(
                         selectedCategoryTypeId = selectedCategoryTypeId,
                         onSelectCategory = { selectedCategoryTypeId = it },
                         onItemClick = onItemClick,
+                        onOtpCopied = {
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(copiedMessage)
+                            }
+                        },
                     )
 
                     1 -> VaultPlaceholderPage(
@@ -154,6 +168,7 @@ private fun VaultHomePage(
     selectedCategoryTypeId: String?,
     onSelectCategory: (String?) -> Unit,
     onItemClick: (String) -> Unit,
+    onOtpCopied: () -> Unit,
 ) {
     val visibleItems = state.items.filter { item ->
         val matchesCategory = selectedCategoryTypeId == null || item.typeId == selectedCategoryTypeId
@@ -180,7 +195,7 @@ private fun VaultHomePage(
             selectedTypeId = selectedCategoryTypeId,
             onSelect = onSelectCategory,
         )
-        VaultItemList(items = visibleItems, onItemClick = onItemClick)
+        VaultItemList(items = visibleItems, onItemClick = onItemClick, onOtpCopied = onOtpCopied)
     }
 }
 
@@ -259,6 +274,7 @@ private fun VaultCategoryChips(
 private fun VaultItemList(
     items: List<VaultItemUi>,
     onItemClick: (String) -> Unit,
+    onOtpCopied: () -> Unit,
 ) {
     val typography = MaterialTheme.typography
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -287,7 +303,11 @@ private fun VaultItemList(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     items.forEachIndexed { index, item ->
-                        VaultItemRow(item = item, onClick = { onItemClick(item.id) })
+                        VaultItemRow(
+                            item = item,
+                            onClick = { onItemClick(item.id) },
+                            onOtpCopied = onOtpCopied,
+                        )
                         if (index != items.lastIndex) {
                             HorizontalDivider()
                         }
@@ -302,9 +322,11 @@ private fun VaultItemList(
 private fun VaultItemRow(
     item: VaultItemUi,
     onClick: () -> Unit,
+    onOtpCopied: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val clipboard = LocalClipboardManager.current
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = {
@@ -353,7 +375,14 @@ private fun VaultItemRow(
         },
         trailingContent = {
             if (item.otpCode != null) {
-                CopyIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
+                IconButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(item.otpCode.filter { it.isDigit() }))
+                        onOtpCopied()
+                    },
+                ) {
+                    CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                }
             } else {
                 ChevronRightIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
             }

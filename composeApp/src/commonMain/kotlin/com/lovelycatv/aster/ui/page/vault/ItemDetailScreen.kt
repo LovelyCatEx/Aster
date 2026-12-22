@@ -11,21 +11,29 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.db.entity.ItemEntity
@@ -38,19 +46,29 @@ import com.lovelycatv.aster.dsl.SchemaFieldKind
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
+import com.lovelycatv.aster.otp.TotpCode
+import com.lovelycatv.aster.otp.TotpGenerator
+import com.lovelycatv.aster.otp.TotpSpec
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_detail_boolean_false
 import com.lovelycatv.aster.resources.vault_detail_boolean_true
 import com.lovelycatv.aster.resources.vault_detail_edit
 import com.lovelycatv.aster.resources.vault_detail_edit_button
 import com.lovelycatv.aster.resources.vault_detail_empty
+import com.lovelycatv.aster.resources.vault_detail_otp_label
+import com.lovelycatv.aster.resources.vault_detail_otp_unavailable
 import com.lovelycatv.aster.resources.vault_detail_title
+import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.CardIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
+import com.lovelycatv.aster.ui.component.icon.CopyIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
+import com.lovelycatv.aster.util.currentTimeMillis
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -63,6 +81,9 @@ internal fun ItemDetailScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val locale = currentI18nLocale()
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val copiedMessage = stringResource(Res.string.vault_otp_copied)
     val schemaTitle = resolveSchemaText(schema.displayName, locale)
     val values = remember(detail.fields) {
         detail.fields.associate { field -> field.fieldKey to field.value }
@@ -70,8 +91,21 @@ internal fun ItemDetailScreen(
     val fields = schema.fields
         .filter { field -> field.visibleWhen?.isSatisfied(values) ?: true }
         .map { field -> field.resolveDetailLabels(locale) }
+    val totpSpec = remember(detail) {
+        if (detail.item.typeId == BuiltinTypeIds.TOTP) TotpSpec.fromValues(values) else null
+    }
+    var nowSeconds by remember { mutableStateOf(currentTimeMillis() / 1000) }
+    LaunchedEffect(totpSpec) {
+        if (totpSpec != null) {
+            while (true) {
+                nowSeconds = currentTimeMillis() / 1000
+                delay(1000)
+            }
+        }
+    }
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AsterTopAppBar(
                 title = stringResource(Res.string.vault_detail_title),
@@ -120,8 +154,97 @@ internal fun ItemDetailScreen(
                     }
                 },
             )
+            totpSpec?.let { spec ->
+                val totp = TotpGenerator.generate(spec, nowSeconds)
+                if (totp != null) {
+                    OtpCodeCard(
+                        spec = spec,
+                        totp = totp,
+                        onCopied = {
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(copiedMessage)
+                            }
+                        },
+                    )
+                } else {
+                    OtpUnavailableCard()
+                }
+            }
             DetailFieldCard(fields = fields, values = values)
         }
+    }
+}
+
+@Composable
+private fun OtpCodeCard(
+    spec: TotpSpec,
+    totp: TotpCode,
+    onCopied: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val clipboard = LocalClipboardManager.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.vault_detail_otp_label),
+                style = typography.labelMedium,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = formatOtpCode(totp.code),
+                    style = typography.displaySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "${totp.remainingSeconds}s",
+                    style = typography.labelLarge,
+                )
+                IconButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(totp.code))
+                        onCopied()
+                    },
+                ) {
+                    CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                }
+            }
+            LinearProgressIndicator(
+                progress = { totp.remainingSeconds.toFloat() / spec.period.coerceAtLeast(1) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OtpUnavailableCard() {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = colors.errorContainer,
+            contentColor = colors.onErrorContainer,
+        ),
+    ) {
+        Text(
+            text = stringResource(Res.string.vault_detail_otp_unavailable),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(16.dp),
+        )
     }
 }
 

@@ -20,11 +20,11 @@
 | `composeApp/src/commonMain/antlr/` | `AsterSchema.g4` 类型定义 DSL 语法 |
 | `composeApp/src/commonMain/composeResources/files/schema/` | 内置类型的 DSL 定义资源（`*.aster`） |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/dsl/` | DSL 内置类型目录与加载入口 |
-| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/theme/` | 主题与设计 token：`AsterTheme`、`AsterDimens`、`AsterTypography`、`AsterOpacity` |
+| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/theme/` | 主题：`AsterTheme`，完整 Material 3 色彩角色与默认 shapes、typography |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/component/` | 跨页面通用组件与 `icon/` 下的自绘图标 |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/page/` | 业务页面，一页一目录（如 `page/vault/`） |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/di/` | Koin 模块，统一注册数据库与数据服务 |
-| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/common/` | 跨模块共享的通用领域模型与静态数据 |
+| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/common/` | 跨模块共享的通用数据模型、静态数据与通用算法工具 |
 | `.claude/skills/figma-design/` | 从 Figma 读取设计稿并按项目定义实现的技能说明 |
 
 ## 数据模型（MVP）
@@ -40,6 +40,13 @@
 
 ## 规则
 
+### 包结构
+
+- 与业务无关的通用算法与工具一律放 `common/`，业务包只承载该域的概念与逻辑；通用实现落入业务包会导致其他业务域无法复用并产生重复副本。
+- 依赖方向只能是业务包引用 `common/`，`common/` 不得引用任何业务包。
+- 同一能力只保留一份实现并置于公共包，其他位置直接复用，不复制、不按业务域另起实现。
+- 新增包前先判定其内容是否与业务域绑定；不绑定的内容放入 `common/`，不新建业务包。
+
 ### 数据层
 
 `db` 包必须有 `entity`、`dao`、`service` 三个子包：
@@ -54,7 +61,7 @@
 
 `ui` 包按三层组织，依赖方向只能是 `page → component → theme`，禁止反向：
 
-- `ui/theme/`：只放主题与设计 token（`AsterTheme`、`AsterDimens`、`AsterTypography`、`AsterOpacity`），不依赖其它界面层。
+- `ui/theme/`：只放主题配置（`AsterTheme`：完整 Material 3 色彩角色、默认 `Shapes` 与 `Typography`），不依赖其它界面层，不新建 token 对象。
 - `ui/component/`：跨页面复用的通用组件，命名描述 UI 语义，不使用业务或页面词汇，不放业务数据；自绘图标集中在 `ui/component/icon/`。
 - `ui/page/<page>/`：业务页面，一页一目录。`XxxScreen.kt` 承载页面组装与页面私有的区块组件（如头部、卡片、列表、底部栏），同一页面的组件可按内聚写入同一文件或少量文件，不强制一组件一文件；页面私有的展示模型与示例数据放同目录；被第二个页面使用时才上提到 `component`。
 - 预览只加在页面主入口与独立主视图（如 `App`、`XxxScreen`、底部抽屉），页面内部私有组件、通用组件与图标不单独写预览；预览函数命名为 `XxxPreview`，与主入口同文件并包裹 `AsterTheme`，无参主入口直接标注 `@Preview` 即可。
@@ -66,14 +73,16 @@
 - 仅当标准组件无法满足明确的定制需求时，方可使用其下层基础组件，并在注释中说明定制点。
 - 标识符命名须与当前实现一致，实现更换后同步更名。
 
-设计 token 使用规则：
+Material 3 样式规则：
 
-- 颜色只使用 `MaterialTheme.colorScheme` 标准角色，透明度使用 `AsterOpacity` 档位。
-- 字体只使用 `MaterialTheme.typography` 槽位，字重与字距使用 `AsterFontWeight`、`AsterLetterSpacing`。
-- 间距使用 `AsterSpacing`，图标尺寸使用 `AsterSizes`，圆角使用 `AsterRadius`。
-- 控件骨架尺寸（高度、宽度等结构值）允许直接写 `dp`，不建 token。
+- 界面按 Material 3 默认样式实现：间距、尺寸、圆角、字重与字距使用组件默认值，不引入自定义 token 体系；确需指定时直接写 `dp` 或 `sp`。
+- 颜色只使用 `MaterialTheme.colorScheme` 标准角色，容器层级用 `surfaceContainerLowest` 至 `surfaceContainerHighest` 表达，不写色值。
+- 字体只使用 `MaterialTheme.typography` 槽位，形状只使用 `MaterialTheme.shapes` 槽位。
+- 页面骨架用 `Scaffold` 承载 `TopAppBar` 与 `NavigationBar`，内容区按 `paddingValues` 留白。
+- 顶栏统一使用 `ui/component/AsterTopAppBar.kt` 的 `AsterTopAppBar`，保持 Material 3 `TopAppBar` 默认容器色与高度，不改成透明或与页面同色。
+- 列表、卡片、对话框分别用 `ListItem`、`Card`、`AlertDialog` 等标准组件，不自绘指示条、分割线与手写高度，行为由组件默认样式表达。
 - 禁止把设计稿画板尺寸写死为窗口尺寸或容器上限，界面按实际空间自适应。
-- 图标使用 `ui/component/icon/` 的 Canvas 自绘，或按 24×24 网格新增自绘，颜色由调用方传入。
+- 图标使用 `ui/component/icon/` 的 Canvas 自绘，按 24×24 网格绘制，默认 24dp，颜色由调用方传入。
 - 从 Figma 读取设计稿按 `.claude/skills/figma-design/SKILL.md` 执行，项目已有定义是基准。
 
 ### 界面文案

@@ -91,6 +91,7 @@ class VaultHomeUiMapperTest {
                     definition(BuiltinTypeIds.BANK_CARD, "{{schema.aster.bank_card.name}}"),
                 ),
                 texts = texts,
+                nowSeconds = 59L,
             )
 
             assertEquals("默认保险库", state.vaultName)

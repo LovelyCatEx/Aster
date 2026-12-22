@@ -55,6 +55,10 @@ import com.lovelycatv.aster.dsl.SchemaFieldKind
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
+import com.lovelycatv.aster.otp.OtpAuthUriParser
+import com.lovelycatv.aster.otp.TotpAlgorithm
+import com.lovelycatv.aster.otp.TotpSecret
+import com.lovelycatv.aster.otp.TotpSpec
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_editor_edit_item
 import com.lovelycatv.aster.resources.vault_editor_generate_password
@@ -66,6 +70,7 @@ import com.lovelycatv.aster.resources.vault_editor_strength_fair
 import com.lovelycatv.aster.resources.vault_editor_strength_medium
 import com.lovelycatv.aster.resources.vault_editor_strength_strong
 import com.lovelycatv.aster.resources.vault_editor_strength_weak
+import com.lovelycatv.aster.resources.vault_editor_totp_secret_invalid
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.CardIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
@@ -93,7 +98,9 @@ internal fun SchemaEditorScreen(
     val schemaTitle = resolveSchemaText(schema.displayName, locale)
     val stateKey = schema.typeId to itemId
     var title by remember(stateKey) { mutableStateOf(initialTitle) }
-    var values by remember(stateKey) { mutableStateOf(initialFields) }
+    var values by remember(stateKey) {
+        mutableStateOf(applyTotpDefaults(schema.typeId, initialFields))
+    }
     val visibleFields = schema.fields
         .filter { field -> field.visibleWhen?.isSatisfied(values) ?: true }
         .map { field -> field.resolveLabels(locale) }
@@ -109,6 +116,15 @@ internal fun SchemaEditorScreen(
     }
     val valuesValid = visibleFields.all { field ->
         isFieldValueValid(field, values[field.key].orEmpty())
+    }
+    val totpSecret = values["secret"].orEmpty()
+    val totpSecretInvalid = schema.typeId == BuiltinTypeIds.TOTP &&
+        totpSecret.isNotBlank() &&
+        !TotpSecret.isValid(totpSecret)
+    val totpSecretError = if (totpSecretInvalid) {
+        stringResource(Res.string.vault_editor_totp_secret_invalid)
+    } else {
+        null
     }
 
     Scaffold(
@@ -133,7 +149,8 @@ internal fun SchemaEditorScreen(
         bottomBar = {
             EditorSaveActions(
                 buttonText = stringResource(Res.string.vault_editor_save_button, schemaTitle),
-                enabled = title.isNotBlank() && requiredSatisfied && requirementsSatisfied && valuesValid,
+                enabled = title.isNotBlank() && requiredSatisfied && requirementsSatisfied &&
+                    valuesValid && !totpSecretInvalid,
                 onSave = {
                     val fields = buildMap {
                         visibleFields.forEach { field ->
@@ -181,7 +198,14 @@ internal fun SchemaEditorScreen(
                     SchemaFieldInput(
                         field = field,
                         value = values[field.key].orEmpty(),
-                        onValueChange = { value -> values = values + (field.key to value) },
+                        onValueChange = { value ->
+                            values = applyFieldValue(schema.typeId, field.key, value, values)
+                        },
+                        error = if (schema.typeId == BuiltinTypeIds.TOTP && field.key == "secret") {
+                            totpSecretError
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -194,13 +218,14 @@ private fun SchemaFieldInput(
     field: SchemaFieldDefinition,
     value: String,
     onValueChange: (String) -> Unit,
+    error: String? = null,
 ) {
     when (field.kind) {
         SchemaFieldKind.ENUM -> SchemaEnumInput(field, value, onValueChange)
         SchemaFieldKind.BOOLEAN -> SchemaBooleanInput(field, value, onValueChange)
         SchemaFieldKind.PHONE -> SchemaPhoneInput(field, value, onValueChange)
         SchemaFieldKind.REFERENCE -> SchemaReferenceInput(field)
-        else -> SchemaTextInput(field, value, onValueChange)
+        else -> SchemaTextInput(field, value, onValueChange, error)
     }
 }
 
@@ -323,6 +348,7 @@ private fun SchemaTextInput(
     field: SchemaFieldDefinition,
     value: String,
     onValueChange: (String) -> Unit,
+    error: String? = null,
 ) {
     var revealed by remember(field.key) { mutableStateOf(false) }
     val isCardNumber = field.format?.contains('#') == true
@@ -384,6 +410,7 @@ private fun SchemaTextInput(
             keyboardOptions = keyboardOptions,
             visualTransformation = transformation,
             trailing = trailing,
+            error = error,
         )
     }
 
@@ -476,6 +503,40 @@ private fun PasswordStrengthRow(
             Spacer(modifier = Modifier.size(4.dp))
             Text(text = stringResource(Res.string.vault_editor_generate_password))
         }
+    }
+}
+
+// 验证器条目新建时预置算法、位数与周期，与 TotpSpec 默认值一致
+private fun applyTotpDefaults(
+    typeId: String,
+    values: Map<String, String>,
+): Map<String, String> {
+    if (typeId != BuiltinTypeIds.TOTP) return values
+    return buildMap {
+        putAll(values)
+        if (values["algorithm"].isNullOrBlank()) put("algorithm", TotpAlgorithm.SHA1.name.lowercase())
+        if (values["digits"].isNullOrBlank()) put("digits", TotpSpec.DEFAULT_DIGITS.toString())
+        if (values["period"].isNullOrBlank()) put("period", TotpSpec.DEFAULT_PERIOD.toString())
+    }
+}
+
+// 粘贴 otpauth:// URI 时解析并回填关联字段，其余输入按原值写入
+private fun applyFieldValue(
+    typeId: String,
+    fieldKey: String,
+    value: String,
+    values: Map<String, String>,
+): Map<String, String> {
+    if (typeId != BuiltinTypeIds.TOTP || fieldKey != "secret") return values + (fieldKey to value)
+    val uri = OtpAuthUriParser.parse(value) ?: return values + (fieldKey to value)
+    return buildMap {
+        putAll(values)
+        put("secret", uri.secret)
+        uri.issuer?.let { put("issuer", it) }
+        uri.account?.let { put("account", it) }
+        uri.algorithm?.let { put("algorithm", it) }
+        uri.digits?.let { put("digits", it.toString()) }
+        uri.period?.let { put("period", it.toString()) }
     }
 }
 

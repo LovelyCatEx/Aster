@@ -33,6 +33,10 @@ internal data class VaultHomeUiState(
     val items: List<VaultItemUi>,
 )
 
+// 按位数中分便于读数，复制仍取原始数字
+internal fun formatOtpCode(code: String): String =
+    code.chunked((code.length + 1) / 2).joinToString(" ")
+
 // 仅供 @Preview 使用，运行期状态由 Room 数据生成
 internal val previewVaultHomeState = VaultHomeUiState(
     vaultId = "vault_default",

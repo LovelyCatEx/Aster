@@ -5,6 +5,7 @@
     <string name="vault_home_all_items">All items</string>
     <string name="vault_home_recently_used">Recently used</string>
     <string name="vault_home_no_items">No items yet</string>
+    <string name="vault_otp_copied">Verification code copied</string>
 
     <string name="vault_tab_vault">Vault</string>
     <string name="vault_tab_favorites">Favorites</string>
@@ -25,6 +26,7 @@
     <string name="vault_editor_generate_password">Generate password</string>
     <string name="vault_editor_save_button">Save %1$s</string>
     <string name="vault_editor_reference_placeholder">Reference %1$s</string>
+    <string name="vault_editor_totp_secret_invalid">Secret must be Base32 or a valid otpauth link.</string>
 
     <string name="vault_detail_title">ITEM DETAIL</string>
     <string name="vault_detail_edit">Edit</string>
@@ -32,6 +34,8 @@
     <string name="vault_detail_empty">No details yet</string>
     <string name="vault_detail_boolean_true">Yes</string>
     <string name="vault_detail_boolean_false">No</string>
+    <string name="vault_detail_otp_label">Verification code</string>
+    <string name="vault_detail_otp_unavailable">Verification code unavailable: the secret is not valid Base32.</string>
 
     <string name="vault_host_category_all">All</string>
     <string name="vault_host_one_time_password">One-time password</string>

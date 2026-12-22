@@ -27,12 +27,16 @@ import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
+import com.lovelycatv.aster.otp.TotpCode
+import com.lovelycatv.aster.otp.TotpGenerator
+import com.lovelycatv.aster.otp.TotpSpec
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_host_category_all
 import com.lovelycatv.aster.resources.vault_host_network_other
 import com.lovelycatv.aster.resources.vault_host_network_unionpay
 import com.lovelycatv.aster.resources.vault_host_one_time_password
 import com.lovelycatv.aster.util.currentTimeMillis
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -70,6 +74,7 @@ internal fun rememberVaultHomeState(
     var vaultName by remember { mutableStateOf("") }
     var definitions by remember { mutableStateOf(emptyList<SchemaTypeDefinition>()) }
     var details by remember { mutableStateOf(emptyList<ItemDetail>()) }
+    var nowSeconds by remember { mutableStateOf(currentTimeMillis() / 1000) }
     LaunchedEffect(vaultService, itemService, typeDefinitionService) {
         val vault = vaultService.ensureDefaultVault(currentTimeMillis())
         vaultId = vault.id
@@ -78,9 +83,15 @@ internal fun rememberVaultHomeState(
         definitions = typeDefinitionService.listDefinitions()
         itemService.observeItemDetails(vault.id).collect { items -> details = items }
     }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowSeconds = currentTimeMillis() / 1000
+            delay(1000)
+        }
+    }
     val texts = rememberVaultHomeTexts()
-    return remember(vaultId, vaultName, details, definitions, texts) {
-        VaultHomeUiMapper.map(vaultId, vaultName, details, definitions, texts)
+    return remember(vaultId, vaultName, details, definitions, texts, nowSeconds) {
+        VaultHomeUiMapper.map(vaultId, vaultName, details, definitions, texts, nowSeconds)
     }
 }
 
@@ -99,6 +110,7 @@ internal object VaultHomeUiMapper {
         details: List<ItemDetail>,
         definitions: List<SchemaTypeDefinition>,
         texts: VaultHomeTexts,
+        nowSeconds: Long,
     ): VaultHomeUiState =
         VaultHomeUiState(
             vaultId = vaultId,
@@ -117,14 +129,24 @@ internal object VaultHomeUiMapper {
                 }
             },
             items = details.map { detail ->
+                val otp = totp(detail, nowSeconds)
                 VaultItemUi(
                     id = detail.item.id,
                     title = detail.item.title,
                     subtitle = formatSubtitle(detail, texts),
                     typeId = detail.item.typeId,
+                    otpCode = otp?.let { generate -> formatOtpCode(generate.code) },
+                    otpSeconds = otp?.let { generate -> "${generate.remainingSeconds}s" },
                 )
             },
         )
+
+    private fun totp(detail: ItemDetail, nowSeconds: Long): TotpCode? {
+        if (detail.item.typeId != BuiltinTypeIds.TOTP) return null
+        val fields = detail.fields.associate { it.fieldKey to it.value }
+        val spec = TotpSpec.fromValues(fields) ?: return null
+        return TotpGenerator.generate(spec, nowSeconds)
+    }
 
     private fun formatSubtitle(detail: ItemDetail, texts: VaultHomeTexts): String {
         val fields = detail.fields.associate { it.fieldKey to it.value }
