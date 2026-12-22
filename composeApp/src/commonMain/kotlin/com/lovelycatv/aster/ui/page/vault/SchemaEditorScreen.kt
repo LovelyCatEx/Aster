@@ -60,8 +60,10 @@ import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_editor_edit_item
 import com.lovelycatv.aster.resources.vault_editor_generate_password
 import com.lovelycatv.aster.resources.vault_editor_item_name
+import com.lovelycatv.aster.resources.vault_editor_new_item
 import com.lovelycatv.aster.resources.vault_editor_reference_placeholder
 import com.lovelycatv.aster.resources.vault_editor_save_button
 import com.lovelycatv.aster.resources.vault_editor_strength_fair
@@ -87,12 +89,16 @@ internal fun SchemaEditorScreen(
     onCancel: () -> Unit,
     onSave: (title: String, fields: Map<String, String>) -> Unit,
     modifier: Modifier = Modifier,
+    itemId: String? = null,
+    initialTitle: String = "",
+    initialFields: Map<String, String> = emptyMap(),
 ) {
     val colors = MaterialTheme.colorScheme
     val locale = currentI18nLocale()
     val schemaTitle = resolveSchemaText(schema.displayName, locale)
-    var title by remember(schema.typeId) { mutableStateOf("") }
-    var values by remember(schema.typeId) { mutableStateOf(emptyMap<String, String>()) }
+    val stateKey = schema.typeId to itemId
+    var title by remember(stateKey) { mutableStateOf(initialTitle) }
+    var values by remember(stateKey) { mutableStateOf(initialFields) }
     val visibleFields = schema.fields
         .filter { field -> field.visibleWhen?.isSatisfied(values) ?: true }
         .map { field -> field.resolveLabels(locale) }
@@ -113,7 +119,12 @@ internal fun SchemaEditorScreen(
     Column(
         modifier = modifier.background(colors.background),
     ) {
-        EditorToolbar(onCancel = onCancel)
+        EditorToolbar(
+            onCancel = onCancel,
+            label = stringResource(
+                if (itemId == null) Res.string.vault_editor_new_item else Res.string.vault_editor_edit_item,
+            ),
+        )
         EditorHeading(
             title = schemaTitle,
             icon = {

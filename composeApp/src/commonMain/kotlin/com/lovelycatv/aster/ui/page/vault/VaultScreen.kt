@@ -96,6 +96,7 @@ internal fun VaultScreen(
     state: VaultHomeUiState,
     modifier: Modifier = Modifier,
     onAddClick: () -> Unit = {},
+    onItemClick: (String) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val pagerState = rememberPagerState(pageCount = { VaultTabCount })
@@ -123,6 +124,7 @@ internal fun VaultScreen(
                         selectedCategoryTypeId = selectedCategoryTypeId,
                         onSelectCategory = { selectedCategoryTypeId = it },
                         onAddClick = onAddClick,
+                        onItemClick = onItemClick,
                     )
 
                     1 -> VaultPlaceholderPage(
@@ -158,6 +160,7 @@ private fun VaultHomePage(
     selectedCategoryTypeId: String?,
     onSelectCategory: (String?) -> Unit,
     onAddClick: () -> Unit,
+    onItemClick: (String) -> Unit,
 ) {
     val visibleItems = state.items.filter { item ->
         val matchesCategory = selectedCategoryTypeId == null || item.typeId == selectedCategoryTypeId
@@ -180,6 +183,7 @@ private fun VaultHomePage(
             selectedCategoryTypeId = selectedCategoryTypeId,
             onSelectCategory = onSelectCategory,
             items = visibleItems,
+            onItemClick = onItemClick,
         )
     }
 }
@@ -333,6 +337,7 @@ private fun VaultItemsSection(
     selectedCategoryTypeId: String?,
     onSelectCategory: (String?) -> Unit,
     items: List<VaultItemUi>,
+    onItemClick: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -350,7 +355,7 @@ private fun VaultItemsSection(
             selectedTypeId = selectedCategoryTypeId,
             onSelect = onSelectCategory,
         )
-        VaultItemList(items = items)
+        VaultItemList(items = items, onItemClick = onItemClick)
         VaultPrivacyNote()
         Spacer(modifier = Modifier.height(AsterSpacing.sm))
     }
@@ -418,7 +423,10 @@ private fun VaultCategoryChips(
 }
 
 @Composable
-private fun VaultItemList(items: List<VaultItemUi>) {
+private fun VaultItemList(
+    items: List<VaultItemUi>,
+    onItemClick: (String) -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     Column(verticalArrangement = Arrangement.spacedBy(AsterSpacing.md)) {
@@ -464,7 +472,7 @@ private fun VaultItemList(items: List<VaultItemUi>) {
             } else {
                 Column {
                     items.forEachIndexed { index, item ->
-                        VaultItemRow(item)
+                        VaultItemRow(item = item, onClick = { onItemClick(item.id) })
                         if (index != items.lastIndex) {
                             HorizontalDivider(
                                 color = colors.outlineVariant,

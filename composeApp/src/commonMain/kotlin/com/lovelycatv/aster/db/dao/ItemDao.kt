@@ -14,4 +14,10 @@ interface ItemDao {
 
     @Query("SELECT * FROM item WHERE vault_id = :vaultId ORDER BY updated_at DESC")
     fun observeByVault(vaultId: String): Flow<List<ItemEntity>>
+
+    @Query("SELECT * FROM item WHERE id = :itemId")
+    fun observeById(itemId: String): Flow<ItemEntity?>
+
+    @Query("UPDATE item SET title = :title, updated_at = :updatedAt WHERE id = :itemId")
+    suspend fun updateTitle(itemId: String, title: String, updatedAt: Long)
 }

@@ -18,6 +18,7 @@
 
     <string name="vault_editor_cancel">Cancel</string>
     <string name="vault_editor_new_item">NEW ITEM</string>
+    <string name="vault_editor_edit_item">EDIT ITEM</string>
     <string name="vault_editor_save_to">Save to</string>
     <string name="vault_editor_footer">Encrypted. Private. Only yours.</string>
     <string name="vault_editor_item_name">Item name</string>
@@ -28,6 +29,13 @@
     <string name="vault_editor_generate_password">Generate password</string>
     <string name="vault_editor_save_button">Save %1$s</string>
     <string name="vault_editor_reference_placeholder">Reference %1$s</string>
+
+    <string name="vault_detail_title">ITEM DETAIL</string>
+    <string name="vault_detail_edit">Edit</string>
+    <string name="vault_detail_edit_button">Edit %1$s</string>
+    <string name="vault_detail_empty">No details yet</string>
+    <string name="vault_detail_boolean_true">Yes</string>
+    <string name="vault_detail_boolean_false">No</string>
 
     <string name="vault_host_category_all">All</string>
     <string name="vault_host_one_time_password">One-time password</string>

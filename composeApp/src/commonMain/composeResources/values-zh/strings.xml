@@ -18,6 +18,7 @@
 
     <string name="vault_editor_cancel">取消</string>
     <string name="vault_editor_new_item">新建条目</string>
+    <string name="vault_editor_edit_item">编辑条目</string>
     <string name="vault_editor_save_to">保存到</string>
     <string name="vault_editor_footer">已加密，私密，仅你所有。</string>
     <string name="vault_editor_item_name">条目名称</string>
@@ -28,6 +29,13 @@
     <string name="vault_editor_generate_password">生成密码</string>
     <string name="vault_editor_save_button">保存%1$s</string>
     <string name="vault_editor_reference_placeholder">引用 %1$s</string>
+
+    <string name="vault_detail_title">条目详情</string>
+    <string name="vault_detail_edit">编辑</string>
+    <string name="vault_detail_edit_button">编辑%1$s</string>
+    <string name="vault_detail_empty">暂无详情</string>
+    <string name="vault_detail_boolean_true">是</string>
+    <string name="vault_detail_boolean_false">否</string>
 
     <string name="vault_host_category_all">全部</string>
     <string name="vault_host_one_time_password">一次性密码</string>

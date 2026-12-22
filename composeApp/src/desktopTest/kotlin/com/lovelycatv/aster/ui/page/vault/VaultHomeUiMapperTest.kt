@@ -109,6 +109,7 @@ class VaultHomeUiMapperTest {
                 ),
                 state.categories.map { it.label },
             )
+            assertEquals(listOf("item-login", "item-card"), state.items.map { it.id })
             assertEquals(listOf("Personal email", "Everyday card"), state.items.map { it.title })
             assertEquals("alex@example.com", state.items[0].subtitle)
             assertEquals("Visa  ••••  4829", state.items[1].subtitle)
@@ -144,6 +145,40 @@ class VaultHomeUiMapperTest {
             assertEquals("GitHub", details[0].item.title)
             assertEquals(setOf("username", "password"), details[0].fields.map { it.fieldKey }.toSet())
             assertEquals("octocat", details[0].fields.first { it.fieldKey == "username" }.value)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun updateItemReplacesFieldsAndKeepsItemIdentity() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
+        try {
+            val service = ItemService(database)
+            service.createItem(
+                vaultId = "vault_default",
+                typeId = BuiltinTypeIds.LOGIN,
+                title = "GitHub",
+                fields = mapOf("username" to "octocat", "password" to "secret"),
+                now = 10L,
+            )
+            val itemId = service.observeItemDetails("vault_default").first().single().item.id
+
+            service.updateItem(
+                itemId = itemId,
+                title = "GitHub work",
+                fields = mapOf("username" to "octocat-work", "notes" to ""),
+                now = 20L,
+            )
+
+            val detail = service.observeItemDetail(itemId).first()
+            assertEquals("GitHub work", detail?.item?.title)
+            assertEquals(20L, detail?.item?.updatedAt)
+            assertEquals(setOf("username"), detail?.fields?.map { it.fieldKey }?.toSet())
+            assertEquals("octocat-work", detail?.fields?.single()?.value)
         } finally {
             database.close()
         }

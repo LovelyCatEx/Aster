@@ -17,6 +17,7 @@ internal data class VaultHomeTexts(
 )
 
 internal data class VaultItemUi(
+    val id: String,
     val title: String,
     val subtitle: String,
     val typeId: String,
@@ -47,11 +48,13 @@ internal val previewVaultHomeState = VaultHomeUiState(
     ),
     items = listOf(
         VaultItemUi(
+            id = "item-login",
             title = "Personal email",
             subtitle = "alex@example.com",
             typeId = BuiltinTypeIds.LOGIN,
         ),
         VaultItemUi(
+            id = "item-totp",
             title = "Work account",
             subtitle = "One-time password",
             typeId = BuiltinTypeIds.TOTP,
@@ -59,11 +62,13 @@ internal val previewVaultHomeState = VaultHomeUiState(
             otpSeconds = "18s",
         ),
         VaultItemUi(
+            id = "item-card",
             title = "Everyday card",
             subtitle = "Visa  ••••  4829",
             typeId = BuiltinTypeIds.BANK_CARD,
         ),
         VaultItemUi(
+            id = "item-note",
             title = "Recovery codes",
             subtitle = "Secure note · 8 backup codes",
             typeId = BuiltinTypeIds.NOTE,

@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_editor_cancel
 import com.lovelycatv.aster.resources.vault_editor_footer
-import com.lovelycatv.aster.resources.vault_editor_new_item
 import com.lovelycatv.aster.resources.vault_editor_save_to
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
@@ -48,6 +47,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun EditorToolbar(
     onCancel: () -> Unit,
+    label: String,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -72,7 +72,7 @@ internal fun EditorToolbar(
             )
         }
         Text(
-            text = stringResource(Res.string.vault_editor_new_item),
+            text = label,
             style = typography.labelSmall.copy(
                 fontWeight = AsterFontWeight.semiBold,
                 letterSpacing = AsterLetterSpacing.wide,

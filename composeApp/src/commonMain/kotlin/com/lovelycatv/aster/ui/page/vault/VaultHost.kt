@@ -45,12 +45,16 @@ import org.jetbrains.compose.resources.stringResource
 internal data object VaultRoute : NavKey
 
 @Serializable
-internal data class EditorRoute(val typeId: String) : NavKey
+internal data class DetailRoute(val itemId: String) : NavKey
+
+@Serializable
+internal data class EditorRoute(val typeId: String, val itemId: String? = null) : NavKey
 
 private val vaultNavConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(NavKey::class) {
             subclass(VaultRoute::class)
+            subclass(DetailRoute::class)
             subclass(EditorRoute::class)
         }
     }
@@ -114,6 +118,7 @@ internal object VaultHomeUiMapper {
             },
             items = details.map { detail ->
                 VaultItemUi(
+                    id = detail.item.id,
                     title = detail.item.title,
                     subtitle = formatSubtitle(detail, texts),
                     typeId = detail.item.typeId,
@@ -193,6 +198,7 @@ internal fun VaultHost(
                     VaultScreen(
                         state = homeState,
                         onAddClick = { showAddSheet = true },
+                        onItemClick = { itemId -> backStack.add(DetailRoute(itemId)) },
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (showAddSheet) {
@@ -208,29 +214,56 @@ internal fun VaultHost(
                 }
             }
 
+            entry<DetailRoute> { route ->
+                val detail = rememberItemDetail(itemService, route.itemId)
+                val schema = rememberSchemaDefinition(typeDefinitionService, detail?.item?.typeId)
+                if (detail == null || schema == null) {
+                    LoadingBox()
+                } else {
+                    ItemDetailScreen(
+                        detail = detail,
+                        schema = schema,
+                        onBack = { backStack.removeLastOrNull() },
+                        onEdit = { backStack.add(EditorRoute(schema.typeId, route.itemId)) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
             entry<EditorRoute> { route ->
                 val schema = rememberSchemaDefinition(typeDefinitionService, route.typeId)
-                if (schema == null) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
+                val detail = rememberItemDetail(itemService, route.itemId)
+                if (schema == null || (route.itemId != null && detail == null)) {
+                    LoadingBox()
                 } else {
                     SchemaEditorScreen(
                         schema = schema,
                         vaultName = homeState.vaultName,
+                        itemId = route.itemId,
+                        initialTitle = detail?.item?.title.orEmpty(),
+                        initialFields = detail?.fields
+                            ?.associate { field -> field.fieldKey to field.value }
+                            .orEmpty(),
                         onCancel = { backStack.removeLastOrNull() },
                         onSave = { title, fields ->
                             scope.launch {
-                                itemService.createItem(
-                                    vaultId = homeState.vaultId,
-                                    typeId = route.typeId,
-                                    title = title,
-                                    fields = fields,
-                                    now = currentTimeMillis(),
-                                )
+                                val now = currentTimeMillis()
+                                if (route.itemId == null) {
+                                    itemService.createItem(
+                                        vaultId = homeState.vaultId,
+                                        typeId = route.typeId,
+                                        title = title,
+                                        fields = fields,
+                                        now = now,
+                                    )
+                                } else {
+                                    itemService.updateItem(
+                                        itemId = route.itemId,
+                                        title = title,
+                                        fields = fields,
+                                        now = now,
+                                    )
+                                }
                                 backStack.removeLastOrNull()
                             }
                         },
@@ -243,15 +276,43 @@ internal fun VaultHost(
 }
 
 @Composable
+private fun LoadingBox() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
 private fun rememberSchemaDefinition(
     typeDefinitionService: TypeDefinitionService,
-    typeId: String,
+    typeId: String?,
 ): SchemaTypeDefinition? {
     var definition by remember(typeDefinitionService, typeId) {
         mutableStateOf<SchemaTypeDefinition?>(null)
     }
     LaunchedEffect(typeDefinitionService, typeId) {
-        definition = typeDefinitionService.getDefinition(typeId)
+        definition = typeId?.let { typeDefinitionService.getDefinition(it) }
     }
     return definition
+}
+
+@Composable
+private fun rememberItemDetail(
+    itemService: ItemService,
+    itemId: String?,
+): ItemDetail? {
+    var detail by remember(itemService, itemId) {
+        mutableStateOf<ItemDetail?>(null)
+    }
+    LaunchedEffect(itemService, itemId) {
+        if (itemId == null) {
+            detail = null
+        } else {
+            itemService.observeItemDetail(itemId).collect { detail = it }
+        }
+    }
+    return detail
 }

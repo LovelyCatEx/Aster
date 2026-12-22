@@ -33,6 +33,18 @@ class ItemService(private val database: AsterDatabase) {
             }
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeItemDetail(itemId: String): Flow<ItemDetail?> =
+        itemDao.observeById(itemId).flatMapLatest { item ->
+            if (item == null) {
+                flowOf(null)
+            } else {
+                itemFieldDao.observeByItemId(itemId).map { fields ->
+                    ItemDetail(item = item, fields = fields)
+                }
+            }
+        }
+
     suspend fun createItem(
         vaultId: String,
         typeId: String,
@@ -61,6 +73,29 @@ class ItemService(private val database: AsterDatabase) {
                 updatedAt = now,
             ),
         )
+        if (fieldEntities.isNotEmpty()) {
+            itemFieldDao.insertAll(fieldEntities)
+        }
+    }
+
+    suspend fun updateItem(
+        itemId: String,
+        title: String,
+        fields: Map<String, String>,
+        now: Long,
+    ) {
+        itemDao.updateTitle(itemId = itemId, title = title.trim(), updatedAt = now)
+        itemFieldDao.deleteByItemId(itemId)
+        val fieldEntities = fields
+            .filterValues { it.isNotBlank() }
+            .map { (fieldKey, value) ->
+                ItemFieldEntity(
+                    id = newId("field", now),
+                    itemId = itemId,
+                    fieldKey = fieldKey,
+                    value = value,
+                )
+            }
         if (fieldEntities.isNotEmpty()) {
             itemFieldDao.insertAll(fieldEntities)
         }
