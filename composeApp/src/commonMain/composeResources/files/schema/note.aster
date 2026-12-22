@@ -1,7 +1,7 @@
-type("aster.note", "安全笔记") version 1 {
-    field("content", multiline(), "内容") {
+type("aster.note", "{{schema.aster.note.name}}") version 1 {
+    field("content", multiline(), "{{schema.aster.note.field.content.label}}") {
         required()
     };
-    field("tags", text(), "标签");
-    field("notes", multiline(), "备注")
+    field("tags", text(), "{{schema.aster.note.field.tags.label}}");
+    field("notes", multiline(), "{{schema.aster.note.field.notes.label}}")
 }

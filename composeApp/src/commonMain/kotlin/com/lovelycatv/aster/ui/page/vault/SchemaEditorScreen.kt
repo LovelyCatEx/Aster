@@ -57,6 +57,17 @@ import com.lovelycatv.aster.dsl.SchemaDefinitionParser
 import com.lovelycatv.aster.dsl.SchemaFieldDefinition
 import com.lovelycatv.aster.dsl.SchemaFieldKind
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
+import com.lovelycatv.aster.i18n.currentI18nLocale
+import com.lovelycatv.aster.i18n.resolveSchemaText
+import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_editor_generate_password
+import com.lovelycatv.aster.resources.vault_editor_item_name
+import com.lovelycatv.aster.resources.vault_editor_reference_placeholder
+import com.lovelycatv.aster.resources.vault_editor_save_button
+import com.lovelycatv.aster.resources.vault_editor_strength_fair
+import com.lovelycatv.aster.resources.vault_editor_strength_medium
+import com.lovelycatv.aster.resources.vault_editor_strength_strong
+import com.lovelycatv.aster.resources.vault_editor_strength_weak
 import com.lovelycatv.aster.ui.component.icon.CardIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
@@ -67,6 +78,7 @@ import com.lovelycatv.aster.ui.theme.AsterSizes
 import com.lovelycatv.aster.ui.theme.AsterSpacing
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlin.random.Random
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SchemaEditorScreen(
@@ -77,11 +89,13 @@ internal fun SchemaEditorScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val locale = currentI18nLocale()
+    val schemaTitle = resolveSchemaText(schema.displayName, locale)
     var title by remember(schema.typeId) { mutableStateOf("") }
     var values by remember(schema.typeId) { mutableStateOf(emptyMap<String, String>()) }
-    val visibleFields = schema.fields.filter { field ->
-        field.visibleWhen?.isSatisfied(values) ?: true
-    }
+    val visibleFields = schema.fields
+        .filter { field -> field.visibleWhen?.isSatisfied(values) ?: true }
+        .map { field -> field.resolveLabels(locale) }
     val visibleKeys = visibleFields.mapTo(mutableSetOf()) { field -> field.key }
     val visibleValues = values.filterKeys { key -> key in visibleKeys }
     val requiredSatisfied = visibleFields.all { field ->
@@ -102,7 +116,7 @@ internal fun SchemaEditorScreen(
         VaultStatusBar()
         EditorToolbar(onCancel = onCancel)
         EditorHeading(
-            title = schema.displayName,
+            title = schemaTitle,
             icon = {
                 when (schema.typeId) {
                     BuiltinTypeIds.BANK_CARD -> CardIcon(iconSize = AsterSizes.lg, tint = colors.onPrimary)
@@ -119,10 +133,10 @@ internal fun SchemaEditorScreen(
         ) {
             EditorVaultDestination(vaultName = vaultName)
             EditorField(
-                label = "Item name",
+                label = stringResource(Res.string.vault_editor_item_name),
                 value = title,
                 onValueChange = { title = it },
-                placeholder = schema.displayName,
+                placeholder = schemaTitle,
             )
             visibleFields.forEach { field ->
                 key(field.key) {
@@ -135,7 +149,7 @@ internal fun SchemaEditorScreen(
             }
         }
         EditorSaveActions(
-            buttonText = "保存${schema.displayName}",
+            buttonText = stringResource(Res.string.vault_editor_save_button, schemaTitle),
             enabled = title.isNotBlank() && requiredSatisfied && requirementsSatisfied && valuesValid,
             onSave = {
                 val fields = buildMap {
@@ -322,7 +336,9 @@ private fun SchemaReferenceInput(field: SchemaFieldDefinition) {
         value = "",
         onValueChange = {},
         readOnly = true,
-        placeholder = field.referenceTypeId?.let { typeId -> "引用 $typeId" }.orEmpty(),
+        placeholder = field.referenceTypeId
+            ?.let { typeId -> stringResource(Res.string.vault_editor_reference_placeholder, typeId) }
+            .orEmpty(),
     )
 }
 
@@ -477,10 +493,10 @@ private fun PasswordStrengthRow(
         else -> 0
     }
     val strengthLabel = when (strength) {
-        4 -> "Strong"
-        3 -> "Medium"
-        2 -> "Fair"
-        else -> "Weak"
+        4 -> stringResource(Res.string.vault_editor_strength_strong)
+        3 -> stringResource(Res.string.vault_editor_strength_medium)
+        2 -> stringResource(Res.string.vault_editor_strength_fair)
+        else -> stringResource(Res.string.vault_editor_strength_weak)
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -512,13 +528,18 @@ private fun PasswordStrengthRow(
             RefreshIcon(iconSize = AsterSizes.sm, tint = colors.onBackground)
             Spacer(modifier = Modifier.width(AsterSpacing.xs))
             Text(
-                text = "Generate password",
+                text = stringResource(Res.string.vault_editor_generate_password),
                 style = typography.labelMedium,
                 color = colors.onBackground,
             )
         }
     }
 }
+
+private fun SchemaFieldDefinition.resolveLabels(locale: String): SchemaFieldDefinition = copy(
+    label = resolveSchemaText(label, locale),
+    options = options.map { option -> option.copy(label = resolveSchemaText(option.label, locale)) },
+)
 
 private fun isFieldValueValid(
     field: SchemaFieldDefinition,

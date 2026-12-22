@@ -28,6 +28,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.dsl.SchemaDefinitionParser
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
+import com.lovelycatv.aster.i18n.currentI18nLocale
+import com.lovelycatv.aster.i18n.resolveSchemaText
+import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.add_item_footer
+import com.lovelycatv.aster.resources.add_item_subtitle
+import com.lovelycatv.aster.resources.add_item_title
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
@@ -36,6 +42,7 @@ import com.lovelycatv.aster.ui.theme.AsterRadius
 import com.lovelycatv.aster.ui.theme.AsterSizes
 import com.lovelycatv.aster.ui.theme.AsterSpacing
 import com.lovelycatv.aster.ui.theme.AsterTheme
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,12 +89,12 @@ internal fun AddItemSheet(
                     verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
                 ) {
                     Text(
-                        text = "Add an item",
+                        text = stringResource(Res.string.add_item_title),
                         style = typography.headlineLarge,
                         color = colors.onBackground,
                     )
                     Text(
-                        text = "Choose what you'd like to keep safe.",
+                        text = stringResource(Res.string.add_item_subtitle),
                         style = typography.bodyLarge,
                         color = colors.onSurfaceVariant,
                     )
@@ -117,7 +124,7 @@ internal fun AddItemSheet(
             ) {
                 HiddenIcon(iconSize = AsterSizes.xs, tint = colors.onSurfaceVariant)
                 Text(
-                    text = "Only you can access what you save.",
+                    text = stringResource(Res.string.add_item_footer),
                     style = typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -145,9 +152,10 @@ private fun AddItemOptionRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val locale = currentI18nLocale()
     val summary = type.fields
         .take(3)
-        .joinToString(" · ") { field -> field.label }
+        .joinToString(" · ") { field -> resolveSchemaText(field.label, locale) }
         .let { labels ->
             if (type.fields.size > 3) "$labels…" else labels
         }
@@ -178,7 +186,7 @@ private fun AddItemOptionRow(
                 verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
             ) {
                 Text(
-                    text = type.displayName,
+                    text = resolveSchemaText(type.displayName, locale),
                     style = typography.headlineMedium,
                     color = colors.onSurface,
                 )

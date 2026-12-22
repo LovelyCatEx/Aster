@@ -28,6 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_editor_cancel
+import com.lovelycatv.aster.resources.vault_editor_footer
+import com.lovelycatv.aster.resources.vault_editor_new_item
+import com.lovelycatv.aster.resources.vault_editor_save_to
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
@@ -38,6 +43,7 @@ import com.lovelycatv.aster.ui.theme.AsterOpacity
 import com.lovelycatv.aster.ui.theme.AsterRadius
 import com.lovelycatv.aster.ui.theme.AsterSizes
 import com.lovelycatv.aster.ui.theme.AsterSpacing
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun EditorToolbar(
@@ -60,13 +66,13 @@ internal fun EditorToolbar(
             modifier = Modifier.height(40.dp),
         ) {
             Text(
-                text = "Cancel",
+                text = stringResource(Res.string.vault_editor_cancel),
                 style = typography.titleMedium,
                 color = colors.onBackground,
             )
         }
         Text(
-            text = "NEW ITEM",
+            text = stringResource(Res.string.vault_editor_new_item),
             style = typography.labelSmall.copy(
                 fontWeight = AsterFontWeight.semiBold,
                 letterSpacing = AsterLetterSpacing.wide,
@@ -214,7 +220,7 @@ internal fun EditorVaultDestination(
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "Save to",
+                text = stringResource(Res.string.vault_editor_save_to),
                 style = typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
@@ -265,7 +271,7 @@ internal fun EditorSaveActions(
         ) {
             HiddenIcon(iconSize = AsterSizes.xs, tint = colors.onSurfaceVariant)
             Text(
-                text = "Encrypted. Private. Only yours.",
+                text = stringResource(Res.string.vault_editor_footer),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )

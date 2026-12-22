@@ -1,15 +1,15 @@
-type("aster.totp", "验证器") version 1 {
-    field("issuer", text(), "发行方") {
+type("aster.totp", "{{schema.aster.totp.name}}") version 1 {
+    field("issuer", text(), "{{schema.aster.totp.field.issuer.label}}") {
         required()
     };
-    field("account", text(), "账号") {
+    field("account", text(), "{{schema.aster.totp.field.account.label}}") {
         required()
     };
-    field("secret", password(), "密钥") {
+    field("secret", password(), "{{schema.aster.totp.field.secret.label}}") {
         required()
     };
-    field("algorithm", enum("sha1" to "SHA1", "sha256" to "SHA256", "sha512" to "SHA512"), "算法");
-    field("digits", enum("6" to "6 位", "8" to "8 位"), "位数");
-    field("period", number(), "周期（秒）");
-    field("notes", multiline(), "备注")
+    field("algorithm", enum("sha1" to "SHA1", "sha256" to "SHA256", "sha512" to "SHA512"), "{{schema.aster.totp.field.algorithm.label}}");
+    field("digits", enum("6" to "{{schema.aster.totp.field.digits.option.6}}", "8" to "{{schema.aster.totp.field.digits.option.8}}"), "{{schema.aster.totp.field.digits.label}}");
+    field("period", number(), "{{schema.aster.totp.field.period.label}}");
+    field("notes", multiline(), "{{schema.aster.totp.field.notes.label}}")
 }

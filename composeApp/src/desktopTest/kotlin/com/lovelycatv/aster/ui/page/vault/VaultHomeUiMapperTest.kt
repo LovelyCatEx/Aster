@@ -22,6 +22,13 @@ class VaultHomeUiMapperTest {
         fields = emptyList(),
     )
 
+    private val texts = VaultHomeTexts(
+        categoryAll = "All",
+        oneTimePassword = "One-time password",
+        networkUnionPay = "UnionPay",
+        networkOther = "Other",
+    )
+
     @Test
     fun mapsDatabaseItemsToHomeState() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
@@ -79,10 +86,11 @@ class VaultHomeUiMapperTest {
                 vaultName = "默认保险库",
                 details = details,
                 definitions = listOf(
-                    definition(BuiltinTypeIds.LOGIN, "登录凭证"),
-                    definition(BuiltinTypeIds.TOTP, "验证器"),
-                    definition(BuiltinTypeIds.BANK_CARD, "银行卡"),
+                    definition(BuiltinTypeIds.LOGIN, "{{schema.aster.login.name}}"),
+                    definition(BuiltinTypeIds.TOTP, "{{schema.aster.totp.name}}"),
+                    definition(BuiltinTypeIds.BANK_CARD, "{{schema.aster.bank_card.name}}"),
                 ),
+                texts = texts,
             )
 
             assertEquals("默认保险库", state.vaultName)
@@ -92,7 +100,15 @@ class VaultHomeUiMapperTest {
                 listOf(null, BuiltinTypeIds.LOGIN, BuiltinTypeIds.TOTP, BuiltinTypeIds.BANK_CARD),
                 state.categories.map { it.typeId },
             )
-            assertEquals(listOf("All", "登录凭证", "验证器", "银行卡"), state.categories.map { it.label })
+            assertEquals(
+                listOf(
+                    "All",
+                    "{{schema.aster.login.name}}",
+                    "{{schema.aster.totp.name}}",
+                    "{{schema.aster.bank_card.name}}",
+                ),
+                state.categories.map { it.label },
+            )
             assertEquals(listOf("Personal email", "Everyday card"), state.items.map { it.title })
             assertEquals("alex@example.com", state.items[0].subtitle)
             assertEquals("Visa  ••••  4829", state.items[1].subtitle)

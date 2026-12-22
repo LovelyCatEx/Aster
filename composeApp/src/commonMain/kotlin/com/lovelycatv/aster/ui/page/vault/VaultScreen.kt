@@ -44,6 +44,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.lovelycatv.aster.i18n.currentI18nLocale
+import com.lovelycatv.aster.i18n.resolveSchemaText
+import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.add_item_footer
+import com.lovelycatv.aster.resources.add_item_subtitle
+import com.lovelycatv.aster.resources.add_item_title
+import com.lovelycatv.aster.resources.vault_home_all_items
+import com.lovelycatv.aster.resources.vault_home_encrypted
+import com.lovelycatv.aster.resources.vault_home_items_protected
+import com.lovelycatv.aster.resources.vault_home_no_items
+import com.lovelycatv.aster.resources.vault_home_personal_space
+import com.lovelycatv.aster.resources.vault_home_privacy_note
+import com.lovelycatv.aster.resources.vault_home_recently_used
+import com.lovelycatv.aster.resources.vault_home_search_placeholder
+import com.lovelycatv.aster.resources.vault_home_tagline
+import com.lovelycatv.aster.resources.vault_tab_favorites
+import com.lovelycatv.aster.resources.vault_tab_favorites_description
+import com.lovelycatv.aster.resources.vault_tab_security
+import com.lovelycatv.aster.resources.vault_tab_security_description
+import com.lovelycatv.aster.resources.vault_tab_settings
+import com.lovelycatv.aster.resources.vault_tab_settings_description
+import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.component.icon.AddIcon
 import com.lovelycatv.aster.ui.component.icon.BatteryIcon
@@ -68,6 +90,7 @@ import com.lovelycatv.aster.ui.theme.AsterSizes
 import com.lovelycatv.aster.ui.theme.AsterSpacing
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun VaultScreen(
@@ -103,18 +126,18 @@ internal fun VaultScreen(
                 )
 
                 1 -> VaultPlaceholderPage(
-                    title = "Favorites",
-                    description = "Items you mark as favorites appear here.",
+                    title = stringResource(Res.string.vault_tab_favorites),
+                    description = stringResource(Res.string.vault_tab_favorites_description),
                 )
 
                 2 -> VaultPlaceholderPage(
-                    title = "Security",
-                    description = "Manage your vault security and sessions here.",
+                    title = stringResource(Res.string.vault_tab_security),
+                    description = stringResource(Res.string.vault_tab_security_description),
                 )
 
                 else -> VaultPlaceholderPage(
-                    title = "Settings",
-                    description = "App preferences and vault options.",
+                    title = stringResource(Res.string.vault_tab_settings),
+                    description = stringResource(Res.string.vault_tab_settings_description),
                 )
             }
         }
@@ -242,7 +265,7 @@ private fun VaultHeader(
             verticalArrangement = Arrangement.spacedBy(AsterSpacing.xs),
         ) {
             Text(
-                text = "PERSONAL SPACE",
+                text = stringResource(Res.string.vault_home_personal_space),
                 style = typography.labelSmall.copy(
                     fontWeight = AsterFontWeight.semiBold,
                     letterSpacing = AsterLetterSpacing.wide,
@@ -292,7 +315,7 @@ private fun VaultSecurityCard(totalCount: Int) {
                     checked = true,
                 )
                 Text(
-                    text = "Your essentials. Only yours.",
+                    text = stringResource(Res.string.vault_home_tagline),
                     style = typography.titleMedium,
                     color = colors.onPrimary.copy(alpha = AsterOpacity.high),
                 )
@@ -307,7 +330,7 @@ private fun VaultSecurityCard(totalCount: Int) {
                     color = colors.onPrimary,
                 )
                 Text(
-                    text = "items protected",
+                    text = stringResource(Res.string.vault_home_items_protected),
                     style = typography.bodyMedium,
                     color = colors.onPrimary.copy(alpha = AsterOpacity.faint),
                     modifier = Modifier.weight(1f),
@@ -321,7 +344,7 @@ private fun VaultSecurityCard(totalCount: Int) {
                         tint = colors.onPrimary.copy(alpha = AsterOpacity.medium),
                     )
                     Text(
-                        text = "Encrypted",
+                        text = stringResource(Res.string.vault_home_encrypted),
                         style = typography.labelSmall,
                         color = colors.onPrimary.copy(alpha = AsterOpacity.medium),
                     )
@@ -347,7 +370,7 @@ private fun VaultItemsSection(
         verticalArrangement = Arrangement.spacedBy(AsterSpacing.lg),
     ) {
         AsterSearchField(
-            placeholder = "Search your vault",
+            placeholder = stringResource(Res.string.vault_home_search_placeholder),
             value = query,
             onValueChange = onQueryChange,
         )
@@ -370,6 +393,7 @@ private fun VaultCategoryChips(
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val locale = currentI18nLocale()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -390,7 +414,7 @@ private fun VaultCategoryChips(
                         horizontalArrangement = Arrangement.spacedBy(AsterSpacing.sm),
                     ) {
                         Text(
-                            text = category.label,
+                            text = resolveSchemaText(category.label, locale),
                             style = typography.labelMedium,
                             color = if (selected) colors.onPrimary else colors.secondary,
                         )
@@ -434,13 +458,13 @@ private fun VaultItemList(items: List<VaultItemUi>) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "All items",
+                text = stringResource(Res.string.vault_home_all_items),
                 style = typography.headlineMedium,
                 color = colors.onBackground,
             )
             Spacer(modifier = Modifier.width(AsterSpacing.sm))
             Text(
-                text = "Recently used",
+                text = stringResource(Res.string.vault_home_recently_used),
                 style = typography.labelMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
@@ -461,7 +485,7 @@ private fun VaultItemList(items: List<VaultItemUi>) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "No items yet",
+                        text = stringResource(Res.string.vault_home_no_items),
                         style = typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
@@ -571,7 +595,7 @@ private fun VaultPrivacyNote() {
         HiddenIcon(iconSize = AsterSizes.xs, tint = colors.onSurfaceVariant)
         Spacer(modifier = Modifier.width(AsterSpacing.sm))
         Text(
-            text = "Secrets stay hidden until you need them.",
+            text = stringResource(Res.string.vault_home_privacy_note),
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
         )
@@ -585,11 +609,15 @@ private fun VaultBottomBar(
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val vaultLabel = stringResource(Res.string.vault_tab_vault)
+    val favoritesLabel = stringResource(Res.string.vault_tab_favorites)
+    val securityLabel = stringResource(Res.string.vault_tab_security)
+    val settingsLabel = stringResource(Res.string.vault_tab_settings)
     val items = listOf(
-        "Vault" to @Composable { tint: Color -> NavVaultIcon(iconSize = AsterSizes.lg, tint = tint) },
-        "Favorites" to @Composable { tint: Color -> NavFavoritesIcon(iconSize = AsterSizes.lg, tint = tint) },
-        "Security" to @Composable { tint: Color -> ShieldIcon(iconSize = AsterSizes.lg, tint = tint) },
-        "Settings" to @Composable { tint: Color -> NavSettingsIcon(iconSize = AsterSizes.lg, tint = tint) },
+        vaultLabel to @Composable { tint: Color -> NavVaultIcon(iconSize = AsterSizes.lg, tint = tint) },
+        favoritesLabel to @Composable { tint: Color -> NavFavoritesIcon(iconSize = AsterSizes.lg, tint = tint) },
+        securityLabel to @Composable { tint: Color -> ShieldIcon(iconSize = AsterSizes.lg, tint = tint) },
+        settingsLabel to @Composable { tint: Color -> NavSettingsIcon(iconSize = AsterSizes.lg, tint = tint) },
     )
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)

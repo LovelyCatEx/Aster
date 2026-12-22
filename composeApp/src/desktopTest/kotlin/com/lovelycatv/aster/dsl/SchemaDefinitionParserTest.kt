@@ -13,7 +13,7 @@ class SchemaDefinitionParserTest {
         val schema = SchemaDefinitionParser.parse(BuiltinTypeCatalog.read(BuiltinTypeIds.LOGIN))
 
         assertEquals(BuiltinTypeIds.LOGIN, schema.typeId)
-        assertEquals("登录凭证", schema.displayName)
+        assertEquals("{{schema.aster.login.name}}", schema.displayName)
         assertEquals(1, schema.version)
 
         val username = schema.fields.first { it.key == "username" }
@@ -52,14 +52,14 @@ class SchemaDefinitionParserTest {
         val schema = SchemaDefinitionParser.parse(BuiltinTypeCatalog.read(BuiltinTypeIds.BANK_CARD))
 
         assertEquals(BuiltinTypeIds.BANK_CARD, schema.typeId)
-        assertEquals("银行卡", schema.displayName)
+        assertEquals("{{schema.aster.bank_card.name}}", schema.displayName)
 
         val cardKind = schema.fields.first { it.key == "card_kind" }
         assertEquals(SchemaFieldKind.ENUM, cardKind.kind)
         assertEquals(
             listOf(
-                SchemaEnumOption("debit", "储蓄卡"),
-                SchemaEnumOption("credit", "信用卡"),
+                SchemaEnumOption("debit", "{{schema.aster.bank_card.field.card_kind.option.debit}}"),
+                SchemaEnumOption("credit", "{{schema.aster.bank_card.field.card_kind.option.credit}}"),
             ),
             cardKind.options,
         )

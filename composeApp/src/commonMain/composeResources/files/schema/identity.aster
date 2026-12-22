@@ -1,15 +1,15 @@
-type("aster.identity", "身份信息") version 1 {
-    field("full_name", text(), "姓名") {
+type("aster.identity", "{{schema.aster.identity.name}}") version 1 {
+    field("full_name", text(), "{{schema.aster.identity.field.full_name.label}}") {
         required()
     };
-    field("email", email(), "邮箱");
-    field("phone", phone(), "手机号");
-    field("birthday", date(format = "yyyy-MM-dd"), "生日");
-    field("gender", enum("male" to "男", "female" to "女", "other" to "其他"), "性别");
-    field("address", multiline(), "地址");
-    field("id_number", text(), "证件号码") {
+    field("email", email(), "{{schema.aster.identity.field.email.label}}");
+    field("phone", phone(), "{{schema.aster.identity.field.phone.label}}");
+    field("birthday", date(format = "yyyy-MM-dd"), "{{schema.aster.identity.field.birthday.label}}");
+    field("gender", enum("male" to "{{schema.aster.identity.field.gender.option.male}}", "female" to "{{schema.aster.identity.field.gender.option.female}}", "other" to "{{schema.aster.identity.field.gender.option.other}}"), "{{schema.aster.identity.field.gender.label}}");
+    field("address", multiline(), "{{schema.aster.identity.field.address.label}}");
+    field("id_number", text(), "{{schema.aster.identity.field.id_number.label}}") {
         protected()
     };
-    field("notes", multiline(), "备注");
+    field("notes", multiline(), "{{schema.aster.identity.field.notes.label}}");
     require(atLeastOne(email, phone))
 }

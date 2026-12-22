@@ -27,6 +27,11 @@ import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
+import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_host_category_all
+import com.lovelycatv.aster.resources.vault_host_network_other
+import com.lovelycatv.aster.resources.vault_host_network_unionpay
+import com.lovelycatv.aster.resources.vault_host_one_time_password
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -34,6 +39,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
+import org.jetbrains.compose.resources.stringResource
 
 @Serializable
 internal data object VaultRoute : NavKey
@@ -56,29 +62,31 @@ internal fun rememberVaultHomeState(
     itemService: ItemService,
     typeDefinitionService: TypeDefinitionService,
 ): VaultHomeUiState {
-    var state by remember {
-        mutableStateOf(
-            VaultHomeUiState(
-                vaultId = "",
-                vaultName = "",
-                totalCount = 0,
-                categories = emptyList(),
-                items = emptyList(),
-            ),
-        )
-    }
+    var vaultId by remember { mutableStateOf("") }
+    var vaultName by remember { mutableStateOf("") }
+    var definitions by remember { mutableStateOf(emptyList<SchemaTypeDefinition>()) }
+    var details by remember { mutableStateOf(emptyList<ItemDetail>()) }
     LaunchedEffect(vaultService, itemService, typeDefinitionService) {
         val vault = vaultService.ensureDefaultVault(currentTimeMillis())
+        vaultId = vault.id
+        vaultName = vault.name
         // 先取类型定义再订阅条目，避免分类 chip 在首帧缺项
-        val definitions = typeDefinitionService.listDefinitions()
-        itemService.observeItemDetails(vault.id).collect { details ->
-            state = VaultHomeUiMapper.map(vault.id, vault.name, details, definitions)
-        }
+        definitions = typeDefinitionService.listDefinitions()
+        itemService.observeItemDetails(vault.id).collect { items -> details = items }
     }
-    return state
+    val texts = rememberVaultHomeTexts()
+    return remember(vaultId, vaultName, details, definitions, texts) {
+        VaultHomeUiMapper.map(vaultId, vaultName, details, definitions, texts)
+    }
 }
 
-private const val ALL_CATEGORY_LABEL = "All"
+@Composable
+private fun rememberVaultHomeTexts(): VaultHomeTexts = VaultHomeTexts(
+    categoryAll = stringResource(Res.string.vault_host_category_all),
+    oneTimePassword = stringResource(Res.string.vault_host_one_time_password),
+    networkUnionPay = stringResource(Res.string.vault_host_network_unionpay),
+    networkOther = stringResource(Res.string.vault_host_network_other),
+)
 
 internal object VaultHomeUiMapper {
     fun map(
@@ -86,13 +94,14 @@ internal object VaultHomeUiMapper {
         vaultName: String,
         details: List<ItemDetail>,
         definitions: List<SchemaTypeDefinition>,
+        texts: VaultHomeTexts,
     ): VaultHomeUiState =
         VaultHomeUiState(
             vaultId = vaultId,
             vaultName = vaultName,
             totalCount = details.size,
             categories = buildList {
-                add(VaultCategoryUi(label = ALL_CATEGORY_LABEL, count = details.size, typeId = null))
+                add(VaultCategoryUi(label = texts.categoryAll, count = details.size, typeId = null))
                 definitions.forEach { definition ->
                     add(
                         VaultCategoryUi(
@@ -106,31 +115,31 @@ internal object VaultHomeUiMapper {
             items = details.map { detail ->
                 VaultItemUi(
                     title = detail.item.title,
-                    subtitle = formatSubtitle(detail),
+                    subtitle = formatSubtitle(detail, texts),
                     typeId = detail.item.typeId,
                 )
             },
         )
 
-    private fun formatSubtitle(detail: ItemDetail): String {
+    private fun formatSubtitle(detail: ItemDetail, texts: VaultHomeTexts): String {
         val fields = detail.fields.associate { it.fieldKey to it.value }
         return when (detail.item.typeId) {
             BuiltinTypeIds.LOGIN -> listOf("username", "email", "phone")
                 .firstNotNullOfOrNull { key -> fields[key]?.takeIf { it.isNotBlank() } }
                 .orEmpty()
 
-            BuiltinTypeIds.BANK_CARD -> formatBankCard(fields)
+            BuiltinTypeIds.BANK_CARD -> formatBankCard(fields, texts)
             BuiltinTypeIds.TOTP -> listOf("issuer", "account")
                 .mapNotNull { key -> fields[key]?.takeIf { it.isNotBlank() } }
                 .joinToString(" · ")
-                .ifBlank { "One-time password" }
+                .ifBlank { texts.oneTimePassword }
 
             else -> fields.values.firstOrNull { it.isNotBlank() }.orEmpty()
         }
     }
 
-    private fun formatBankCard(fields: Map<String, String>): String {
-        val network = fields["network"]?.takeIf { it.isNotBlank() }?.let(::networkLabel)
+    private fun formatBankCard(fields: Map<String, String>, texts: VaultHomeTexts): String {
+        val network = fields["network"]?.takeIf { it.isNotBlank() }?.let { networkLabel(it, texts) }
         val last4 = fields["card_number"]
             ?.filter { it.isDigit() }
             ?.takeLast(4)
@@ -143,11 +152,11 @@ internal object VaultHomeUiMapper {
         }
     }
 
-    private fun networkLabel(value: String): String = when (value) {
-        "unionpay" -> "银联"
+    private fun networkLabel(value: String, texts: VaultHomeTexts): String = when (value) {
+        "unionpay" -> texts.networkUnionPay
         "visa" -> "Visa"
         "mastercard" -> "Mastercard"
-        "other" -> "其他"
+        "other" -> texts.networkOther
         else -> value
     }
 }

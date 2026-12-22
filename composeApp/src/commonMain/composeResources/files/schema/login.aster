@@ -1,17 +1,17 @@
-type("aster.login", "登录凭证") version 1 {
-    field("username", text(), "用户名") {
+type("aster.login", "{{schema.aster.login.name}}") version 1 {
+    field("username", text(), "{{schema.aster.login.field.username.label}}") {
         required()
     };
-    field("email", email(), "邮箱");
-    field("phone", phone(), "手机号");
-    field("password", text(), "密码") {
+    field("email", email(), "{{schema.aster.login.field.email.label}}");
+    field("phone", phone(), "{{schema.aster.login.field.phone.label}}");
+    field("password", text(), "{{schema.aster.login.field.password.label}}") {
         protected();
         required();
         generator(password(length = 20))
     };
-    field("host", url(), "网址");
-    field("totp", reference("aster.totp"), "绑定验证器");
-    field("notes", multiline(), "备注");
+    field("host", url(), "{{schema.aster.login.field.host.label}}");
+    field("totp", reference("aster.totp"), "{{schema.aster.login.field.totp.label}}");
+    field("notes", multiline(), "{{schema.aster.login.field.notes.label}}");
     require(atLeastOne(username, email, phone));
     provides(autofill) {
         username = coalesce(username, email, phone);

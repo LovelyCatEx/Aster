@@ -14,6 +14,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
+import com.lovelycatv.aster.i18n.I18nCatalogs
 import com.lovelycatv.aster.ui.page.vault.VaultHost
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
@@ -28,6 +29,7 @@ fun App() {
     val typeDefinitionService: TypeDefinitionService = koinInject()
     var definitionsReady by remember { mutableStateOf(false) }
     LaunchedEffect(typeDefinitionService) {
+        I18nCatalogs.preload()
         typeDefinitionService.syncBuiltinDefinitions(currentTimeMillis())
         definitionsReady = true
     }

@@ -1,0 +1,41 @@
+<resources>
+    <string name="vault_home_personal_space">个人空间</string>
+    <string name="vault_home_tagline">重要信息，仅你可见。</string>
+    <string name="vault_home_items_protected">项已保护</string>
+    <string name="vault_home_encrypted">已加密</string>
+    <string name="vault_home_search_placeholder">搜索你的保险库</string>
+    <string name="vault_home_all_items">全部条目</string>
+    <string name="vault_home_recently_used">最近使用</string>
+    <string name="vault_home_no_items">暂无条目</string>
+    <string name="vault_home_privacy_note">机密仅在你需要时显示。</string>
+
+    <string name="vault_tab_vault">保险库</string>
+    <string name="vault_tab_favorites">收藏</string>
+    <string name="vault_tab_security">安全</string>
+    <string name="vault_tab_settings">设置</string>
+    <string name="vault_tab_favorites_description">标记为收藏的条目将显示在此。</string>
+    <string name="vault_tab_security_description">在此管理保险库安全与会话。</string>
+    <string name="vault_tab_settings_description">应用偏好与保险库选项。</string>
+
+    <string name="vault_editor_cancel">取消</string>
+    <string name="vault_editor_new_item">新建条目</string>
+    <string name="vault_editor_save_to">保存到</string>
+    <string name="vault_editor_footer">已加密，私密，仅你所有。</string>
+    <string name="vault_editor_item_name">条目名称</string>
+    <string name="vault_editor_strength_weak">弱</string>
+    <string name="vault_editor_strength_fair">一般</string>
+    <string name="vault_editor_strength_medium">中等</string>
+    <string name="vault_editor_strength_strong">强</string>
+    <string name="vault_editor_generate_password">生成密码</string>
+    <string name="vault_editor_save_button">保存%1$s</string>
+    <string name="vault_editor_reference_placeholder">引用 %1$s</string>
+
+    <string name="vault_host_category_all">全部</string>
+    <string name="vault_host_one_time_password">一次性密码</string>
+    <string name="vault_host_network_unionpay">银联</string>
+    <string name="vault_host_network_other">其他</string>
+
+    <string name="add_item_title">添加条目</string>
+    <string name="add_item_subtitle">选择要妥善保管的内容。</string>
+    <string name="add_item_footer">只有你能访问已保存的内容。</string>
+</resources>

@@ -8,6 +8,14 @@ internal data class VaultCategoryUi(
     val typeId: String?,
 )
 
+// 由界面层解析后的文案，mapper 不依赖 Compose 资源
+internal data class VaultHomeTexts(
+    val categoryAll: String,
+    val oneTimePassword: String,
+    val networkUnionPay: String,
+    val networkOther: String,
+)
+
 internal data class VaultItemUi(
     val title: String,
     val subtitle: String,
