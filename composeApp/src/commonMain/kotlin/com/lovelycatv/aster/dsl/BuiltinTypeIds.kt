@@ -1,0 +1,7 @@
+package com.lovelycatv.aster.dsl
+
+object BuiltinTypeIds {
+    const val LOGIN = "aster.login"
+    const val BANK_CARD = "aster.bank_card"
+    const val TOTP = "aster.totp"
+}

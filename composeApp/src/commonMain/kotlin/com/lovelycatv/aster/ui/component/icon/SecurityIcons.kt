@@ -82,21 +82,18 @@ fun KeyIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
     }
 }
 
-@Preview
 @Composable
-private fun SecurityIconsPreview() {
-    AsterTheme {
-        val tint = MaterialTheme.colorScheme.onSurface
-        Row(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(AsterSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.md),
-        ) {
-            ShieldIcon(iconSize = AsterSizes.lg, tint = tint, checked = true)
-            LockIcon(iconSize = AsterSizes.lg, tint = tint)
-            KeyIcon(iconSize = AsterSizes.lg, tint = tint)
-        }
+fun CardIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(3.5f * u, 6f * u),
+            size = Size(17f * u, 12f * u),
+            cornerRadius = CornerRadius(2.5f * u, 2.5f * u),
+            style = s,
+        )
+        drawLine(tint, Offset(3.5f * u, 10f * u), Offset(20.5f * u, 10f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(7f * u, 14.5f * u), Offset(11f * u, 14.5f * u), s.width, StrokeCap.Round)
     }
 }

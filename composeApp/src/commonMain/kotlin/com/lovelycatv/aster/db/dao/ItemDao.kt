@@ -1,0 +1,17 @@
+package com.lovelycatv.aster.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import com.lovelycatv.aster.db.entity.ItemEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ItemDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: ItemEntity)
+
+    @Query("SELECT * FROM item WHERE vault_id = :vaultId ORDER BY updated_at DESC")
+    fun observeByVault(vaultId: String): Flow<List<ItemEntity>>
+}

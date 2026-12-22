@@ -117,26 +117,29 @@ fun HiddenIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
     }
 }
 
-@Preview
 @Composable
-private fun ActionIconsPreview() {
-    AsterTheme {
-        val tint = MaterialTheme.colorScheme.onSurface
-        Row(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(AsterSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.md),
-        ) {
-            AddIcon(iconSize = AsterSizes.lg, tint = tint)
-            SearchIcon(iconSize = AsterSizes.lg, tint = tint)
-            FilterIcon(iconSize = AsterSizes.lg, tint = tint)
-            SortIcon(iconSize = AsterSizes.lg, tint = tint)
-            ChevronRightIcon(iconSize = AsterSizes.lg, tint = tint)
-            CopyIcon(iconSize = AsterSizes.lg, tint = tint)
-            ClockIcon(iconSize = AsterSizes.lg, tint = tint)
-            HiddenIcon(iconSize = AsterSizes.lg, tint = tint)
-        }
+fun CloseIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 2f)
+        drawLine(tint, Offset(6f * u, 6f * u), Offset(18f * u, 18f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(18f * u, 6f * u), Offset(6f * u, 18f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun RefreshIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        drawArc(
+            color = tint,
+            startAngle = 45f,
+            sweepAngle = 280f,
+            useCenter = false,
+            topLeft = Offset(5f * u, 5f * u),
+            size = Size(14f * u, 14f * u),
+            style = s,
+        )
+        drawLine(tint, Offset(16.5f * u, 4.5f * u), Offset(19f * u, 8.5f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(19f * u, 8.5f * u), Offset(14.5f * u, 9f * u), s.width, StrokeCap.Round)
     }
 }

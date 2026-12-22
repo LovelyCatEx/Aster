@@ -78,22 +78,3 @@ fun NavSettingsIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
         }
     }
 }
-
-@Preview
-@Composable
-private fun NavigationIconsPreview() {
-    AsterTheme {
-        val tint = MaterialTheme.colorScheme.onSurface
-        Row(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(AsterSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.md),
-        ) {
-            NavVaultIcon(iconSize = AsterSizes.lg, tint = tint)
-            NavFavoritesIcon(iconSize = AsterSizes.lg, tint = tint)
-            NavSettingsIcon(iconSize = AsterSizes.lg, tint = tint)
-        }
-    }
-}

@@ -1,0 +1,21 @@
+type("aster.bank_card", "银行卡") version 1 {
+    field("card_kind", enum("debit" to "储蓄卡", "credit" to "信用卡"), "卡种") {
+        required()
+    };
+    field(
+        "network",
+        enum("unionpay" to "银联", "visa" to "Visa", "mastercard" to "Mastercard", "other" to "其他"),
+        "卡组织"
+    );
+    field("cardholder", text(), "持卡人");
+    field("card_number", text(format = "#### #### #### ####"), "卡号") {
+        protected();
+        required()
+    };
+    field("cvv", text(), "安全码") {
+        protected();
+        requiredWhen(card_kind == credit && network in [visa, mastercard])
+    };
+    field("expiry", date(format = "MM/yy"), "有效期");
+    field("notes", multiline(), "备注")
+}

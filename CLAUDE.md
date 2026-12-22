@@ -18,6 +18,8 @@
 | `androidApp/` | Android 应用入口（`AsterApplication`、`MainActivity`） |
 | `iosApp/` | iOS 的 Xcode 工程与 SwiftUI 壳 |
 | `composeApp/src/commonMain/antlr/` | `AsterSchema.g4` 类型定义 DSL 语法 |
+| `composeApp/src/commonMain/composeResources/files/schema/` | 内置类型的 DSL 定义资源（`*.aster`） |
+| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/dsl/` | DSL 内置类型目录与加载入口 |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/theme/` | 主题与设计 token：`AsterTheme`、`AsterDimens`、`AsterTypography`、`AsterOpacity` |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/component/` | 跨页面通用组件与 `icon/` 下的自绘图标 |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/page/` | 业务页面，一页一目录（如 `page/vault/`） |
@@ -56,8 +58,8 @@
 
 - `ui/theme/`：只放主题与设计 token（`AsterTheme`、`AsterDimens`、`AsterTypography`、`AsterOpacity`），不依赖其它界面层。
 - `ui/component/`：跨页面复用的通用组件，命名描述 UI 语义，不使用业务或页面词汇，不放业务数据；自绘图标集中在 `ui/component/icon/`。
-- `ui/page/<page>/`：业务页面，一页一目录。`XxxScreen.kt` 只做组装；页面私有的子组件、展示模型、示例数据放同目录；被第二个页面使用时才上提到 `component`。
-- 预览函数以 `@Preview` 标注，命名为 `XxxPreview`，与被预览组件同文件，包裹 `AsterTheme` 并补足背景；能预览的组件、页面区块、图标组都提供预览，不单独建预览文件，无参组件直接标注 `@Preview` 即可。
+- `ui/page/<page>/`：业务页面，一页一目录。`XxxScreen.kt` 承载页面组装与页面私有的区块组件（如头部、卡片、列表、底部栏），同一页面的组件可按内聚写入同一文件或少量文件，不强制一组件一文件；页面私有的展示模型与示例数据放同目录；被第二个页面使用时才上提到 `component`。
+- 预览只加在页面主入口与独立主视图（如 `App`、`XxxScreen`、底部抽屉），页面内部私有组件、通用组件与图标不单独写预览；预览函数命名为 `XxxPreview`，与主入口同文件并包裹 `AsterTheme`，无参主入口直接标注 `@Preview` 即可。
 - 组件文件与组件同名。
 
 设计 token 使用规则：
@@ -76,3 +78,8 @@
 - 不自行启动或停止应用与服务进程。
 - 文档与代码注释使用专业、简洁的书面语，注释说明原因，不复述代码。
 - 上级通用规范见 `../CLAUDE.md` 与 `../.claude/rules/`。
+
+### 提交信息
+
+- 提交信息使用英文，格式固定为 `<type>(<scope>): <subject>`，一行一句；`type` 仅取 `feat` / `fix` / `refactor` / `test` / `ci` 之一。
+- 不自行执行任何 git 命令，只给出提交信息由用户自行提交。

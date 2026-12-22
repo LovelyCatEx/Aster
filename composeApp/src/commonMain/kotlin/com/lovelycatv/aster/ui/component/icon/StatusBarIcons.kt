@@ -85,22 +85,3 @@ fun BatteryIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
         )
     }
 }
-
-@Preview
-@Composable
-private fun StatusBarIconsPreview() {
-    AsterTheme {
-        val tint = MaterialTheme.colorScheme.onSurface
-        Row(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(AsterSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AsterSpacing.md),
-        ) {
-            CellularIcon(iconSize = AsterSizes.md, tint = tint)
-            WifiIcon(iconSize = AsterSizes.md, tint = tint)
-            BatteryIcon(iconSize = AsterSizes.lg, tint = tint)
-        }
-    }
-}

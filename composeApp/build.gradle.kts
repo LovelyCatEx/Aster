@@ -57,6 +57,7 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(libs.antlr.kotlin.runtime)
+            implementation(libs.compose.components.resources)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
@@ -91,6 +92,10 @@ dependencies {
     add("kspIosSimulatorArm64", libs.room.compiler)
     // Android Studio 预览渲染需要 ui-tooling 运行时
     androidRuntimeClasspath(libs.compose.ui.tooling)
+}
+
+compose.resources {
+    packageOfResClass = "com.lovelycatv.aster.resources"
 }
 
 compose.desktop {
