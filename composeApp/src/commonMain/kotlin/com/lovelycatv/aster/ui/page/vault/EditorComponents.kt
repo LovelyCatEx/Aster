@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
@@ -81,7 +82,7 @@ internal fun EditorToolbar(
 @Composable
 internal fun EditorHeading(
     title: String,
-    description: String,
+    description: String = "",
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
 ) {
@@ -113,11 +114,13 @@ internal fun EditorHeading(
                 style = typography.headlineLarge,
                 color = colors.onBackground,
             )
-            Text(
-                text = description,
-                style = typography.bodySmall,
-                color = colors.onSurfaceVariant,
-            )
+            if (description.isNotEmpty()) {
+                Text(
+                    text = description,
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -129,6 +132,10 @@ internal fun EditorField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "",
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    readOnly: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -147,7 +154,10 @@ internal fun EditorField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
+            singleLine = singleLine,
+            minLines = minLines,
+            readOnly = readOnly,
+            keyboardOptions = keyboardOptions,
             placeholder = if (placeholder.isNotEmpty()) {
                 {
                     Text(

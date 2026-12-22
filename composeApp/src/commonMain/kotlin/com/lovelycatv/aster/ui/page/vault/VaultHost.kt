@@ -6,6 +6,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -22,7 +24,10 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import com.lovelycatv.aster.db.service.ItemDetail
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.VaultService
+import com.lovelycatv.aster.dsl.BuiltinTypeCatalog
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
+import com.lovelycatv.aster.dsl.SchemaDefinitionParser
+import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -35,17 +40,13 @@ import kotlinx.serialization.modules.subclass
 internal data object VaultRoute : NavKey
 
 @Serializable
-internal data object LoginEditorRoute : NavKey
-
-@Serializable
-internal data object BankCardEditorRoute : NavKey
+internal data class EditorRoute(val typeId: String) : NavKey
 
 private val vaultNavConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(NavKey::class) {
             subclass(VaultRoute::class)
-            subclass(LoginEditorRoute::class)
-            subclass(BankCardEditorRoute::class)
+            subclass(EditorRoute::class)
         }
     }
 }
@@ -177,56 +178,54 @@ internal fun VaultHost(
                             onDismiss = { showAddSheet = false },
                             onSelectType = { typeId ->
                                 showAddSheet = false
-                                when (typeId) {
-                                    BuiltinTypeIds.LOGIN -> backStack.add(LoginEditorRoute)
-                                    BuiltinTypeIds.BANK_CARD -> backStack.add(BankCardEditorRoute)
-                                    else -> Unit
-                                }
+                                backStack.add(EditorRoute(typeId))
                             },
                         )
                     }
                 }
             }
 
-            entry<LoginEditorRoute> {
-                LoginEditorScreen(
-                    vaultName = homeState.vaultName,
-                    onCancel = { backStack.removeLastOrNull() },
-                    onSave = { title, fields ->
-                        scope.launch {
-                            itemService.createItem(
-                                vaultId = homeState.vaultId,
-                                typeId = BuiltinTypeIds.LOGIN,
-                                title = title,
-                                fields = fields,
-                                now = currentTimeMillis(),
-                            )
-                            backStack.removeLastOrNull()
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            entry<BankCardEditorRoute> {
-                BankCardEditorScreen(
-                    vaultName = homeState.vaultName,
-                    onCancel = { backStack.removeLastOrNull() },
-                    onSave = { title, fields ->
-                        scope.launch {
-                            itemService.createItem(
-                                vaultId = homeState.vaultId,
-                                typeId = BuiltinTypeIds.BANK_CARD,
-                                title = title,
-                                fields = fields,
-                                now = currentTimeMillis(),
-                            )
-                            backStack.removeLastOrNull()
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
+            entry<EditorRoute> { route ->
+                val schema = rememberSchemaDefinition(route.typeId)
+                if (schema == null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    SchemaEditorScreen(
+                        schema = schema,
+                        vaultName = homeState.vaultName,
+                        onCancel = { backStack.removeLastOrNull() },
+                        onSave = { title, fields ->
+                            scope.launch {
+                                itemService.createItem(
+                                    vaultId = homeState.vaultId,
+                                    typeId = route.typeId,
+                                    title = title,
+                                    fields = fields,
+                                    now = currentTimeMillis(),
+                                )
+                                backStack.removeLastOrNull()
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         },
     )
+}
+
+@Composable
+private fun rememberSchemaDefinition(typeId: String): SchemaTypeDefinition? {
+    var definition by remember(typeId) { mutableStateOf<SchemaTypeDefinition?>(null) }
+    LaunchedEffect(typeId) {
+        definition = runCatching {
+            SchemaDefinitionParser.parse(BuiltinTypeCatalog.read(typeId))
+        }.getOrNull()
+    }
+    return definition
 }

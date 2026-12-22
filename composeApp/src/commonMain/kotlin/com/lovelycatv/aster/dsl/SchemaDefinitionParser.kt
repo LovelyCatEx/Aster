@@ -1,0 +1,321 @@
+package com.lovelycatv.aster.dsl
+
+import com.lovelycatv.aster.schema.generated.AsterSchemaLexer
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.AtomContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.CallBlockOnlyContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.CallValueContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.CallWithArgsContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.ComparisonContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.ConjunctionContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.DisjunctionContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.IdentifierValueContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.InfixCallContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.ListValueContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.LiteralValueContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.NamedArgumentContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.NotContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.ParenthesizedContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.PositionalArgumentContext
+import org.antlr.v4.kotlinruntime.BaseErrorListener
+import org.antlr.v4.kotlinruntime.CharStreams
+import org.antlr.v4.kotlinruntime.CommonTokenStream
+import org.antlr.v4.kotlinruntime.RecognitionException
+import org.antlr.v4.kotlinruntime.Recognizer
+
+object SchemaDefinitionParser {
+    fun parse(dsl: String): SchemaTypeDefinition {
+        val lexer = AsterSchemaLexer(CharStreams.fromString(dsl))
+        val errors = SyntaxErrorCollector()
+        lexer.removeErrorListeners()
+        lexer.addErrorListener(errors)
+        val parser = AsterSchemaParser(CommonTokenStream(lexer))
+        parser.removeErrorListeners()
+        parser.addErrorListener(errors)
+        val program = parser.program()
+        check(errors.messages.isEmpty()) {
+            "类型定义解析失败: ${errors.messages.joinToString()}"
+        }
+        val typeCall = program.statement()
+            .mapNotNull { statement -> statement.call()?.let(::parseCall) }
+            .firstOrNull { call -> call.name == "type" }
+            ?: error("类型定义缺少 type 声明")
+        return parseType(typeCall)
+    }
+
+    private fun parseType(call: ParsedCall): SchemaTypeDefinition {
+        val typeId = call.arguments.getOrNull(0)?.expression?.let(::expressionString)
+            ?: error("type 声明缺少类型标识")
+        val displayName = call.arguments.getOrNull(1)?.expression?.let(::expressionString) ?: typeId
+        val block = call.block ?: error("type 声明缺少定义块")
+        val fields = block.statement().mapNotNull { statement ->
+            val statementCall = statement.call()?.let(::parseCall) ?: return@mapNotNull null
+            if (statementCall.name != "field") return@mapNotNull null
+            parseField(statementCall)
+        }
+        return SchemaTypeDefinition(
+            typeId = typeId,
+            displayName = displayName,
+            version = call.version ?: 1,
+            fields = fields,
+        )
+    }
+
+    private fun parseField(call: ParsedCall): SchemaFieldDefinition {
+        val key = call.arguments.getOrNull(0)?.expression?.let(::expressionString)
+            ?: error("field 声明缺少字段标识")
+        val typeCall = call.arguments.getOrNull(1)?.expression?.let(::callFromExpression)
+            ?: error("字段 $key 缺少类型声明")
+        val label = call.arguments.getOrNull(2)?.expression?.let(::expressionString) ?: key
+        var kind = SchemaFieldKind.UNKNOWN
+        var format: String? = null
+        var options = emptyList<SchemaEnumOption>()
+        var referenceTypeId: String? = null
+        when (typeCall.name) {
+            "text" -> {
+                kind = SchemaFieldKind.TEXT
+                format = namedStringArgument(typeCall, "format")
+            }
+            "email" -> kind = SchemaFieldKind.EMAIL
+            "phone" -> kind = SchemaFieldKind.PHONE
+            "url" -> kind = SchemaFieldKind.URL
+            "multiline" -> kind = SchemaFieldKind.MULTILINE
+            "date" -> {
+                kind = SchemaFieldKind.DATE
+                format = namedStringArgument(typeCall, "format")
+            }
+            "enum" -> {
+                kind = SchemaFieldKind.ENUM
+                options = typeCall.arguments.mapNotNull { argument ->
+                    parseEnumOption(argument.expression)
+                }
+            }
+            "reference" -> {
+                kind = SchemaFieldKind.REFERENCE
+                referenceTypeId = typeCall.arguments.firstOrNull()?.expression?.let(::expressionString)
+            }
+        }
+        var protected = false
+        var required = false
+        var requiredWhen: SchemaCondition? = null
+        var generator: SchemaGenerator? = null
+        call.block?.statement()?.forEach { statement ->
+            val modifier = statement.call()?.let(::parseCall) ?: return@forEach
+            when (modifier.name) {
+                "protected" -> protected = true
+                "required" -> required = true
+                "requiredWhen" -> {
+                    requiredWhen = modifier.arguments.firstOrNull()?.expression?.let(::parseCondition)
+                }
+                "generator" -> {
+                    val generatorCall = modifier.arguments.firstOrNull()?.expression?.let(::callFromExpression)
+                    if (generatorCall != null) {
+                        generator = SchemaGenerator(
+                            name = generatorCall.name,
+                            length = namedIntArgument(generatorCall, "length"),
+                        )
+                    }
+                }
+            }
+        }
+        return SchemaFieldDefinition(
+            key = key,
+            label = label,
+            kind = kind,
+            format = format,
+            options = options,
+            protected = protected,
+            required = required,
+            requiredWhen = requiredWhen,
+            generator = generator,
+            referenceTypeId = referenceTypeId,
+        )
+    }
+
+    private fun parseEnumOption(expression: AsterSchemaParser.ExpressionContext): SchemaEnumOption? {
+        val infix = expression as? InfixCallContext ?: return null
+        if (infix.IDENT().text != "to") return null
+        val value = expressionString(requireNotNull(infix.expression(0))) ?: return null
+        val label = expressionString(requireNotNull(infix.expression(1))) ?: value
+        return SchemaEnumOption(value = value, label = label)
+    }
+
+    private fun parseCondition(expression: AsterSchemaParser.ExpressionContext): SchemaCondition = when (expression) {
+        is ConjunctionContext -> SchemaCondition.And(
+            left = parseCondition(requireNotNull(expression.expression(0))),
+            right = parseCondition(requireNotNull(expression.expression(1))),
+        )
+        is DisjunctionContext -> SchemaCondition.Or(
+            left = parseCondition(requireNotNull(expression.expression(0))),
+            right = parseCondition(requireNotNull(expression.expression(1))),
+        )
+        is NotContext -> SchemaCondition.Not(parseCondition(expression.expression()))
+        is ComparisonContext -> {
+            val operator = when {
+                expression.EQ() != null -> SchemaComparisonOperator.EQUAL
+                expression.NEQ() != null -> SchemaComparisonOperator.NOT_EQUAL
+                expression.LT() != null -> SchemaComparisonOperator.LESS
+                expression.LE() != null -> SchemaComparisonOperator.LESS_OR_EQUAL
+                expression.GT() != null -> SchemaComparisonOperator.GREATER
+                expression.GE() != null -> SchemaComparisonOperator.GREATER_OR_EQUAL
+                else -> null
+            }
+            val left = parseCondition(requireNotNull(expression.expression(0)))
+            val right = parseCondition(requireNotNull(expression.expression(1)))
+            if (operator == null) {
+                SchemaCondition.Unknown("unsupported comparison")
+            } else {
+                SchemaCondition.Compare(operator, left, right)
+            }
+        }
+        is InfixCallContext -> {
+            val operator = expression.IDENT().text
+            if (operator == "in") {
+                SchemaCondition.In(
+                    value = parseCondition(requireNotNull(expression.expression(0))),
+                    candidates = parseCondition(requireNotNull(expression.expression(1))),
+                )
+            } else {
+                SchemaCondition.Unknown("unsupported infix operator: $operator")
+            }
+        }
+        is AtomContext -> parsePrimaryCondition(expression.primary())
+        else -> SchemaCondition.Unknown("unsupported condition expression")
+    }
+
+    private fun parsePrimaryCondition(primary: AsterSchemaParser.PrimaryContext): SchemaCondition = when (primary) {
+        is ParenthesizedContext -> parseCondition(primary.expression())
+        is IdentifierValueContext -> SchemaCondition.Identifier(primary.identifier().text)
+        is LiteralValueContext -> SchemaCondition.Literal(parseLiteral(primary.literal()))
+        is ListValueContext -> SchemaCondition.ListValue(
+            primary.listLiteral().expression().map(::parseCondition),
+        )
+        is CallValueContext -> SchemaCondition.Unknown("unsupported condition call")
+        else -> SchemaCondition.Unknown("unsupported condition primary")
+    }
+
+    private data class ParsedArgument(
+        val name: String?,
+        val expression: AsterSchemaParser.ExpressionContext,
+    )
+
+    private data class ParsedCall(
+        val name: String,
+        val arguments: List<ParsedArgument>,
+        val block: AsterSchemaParser.BlockContext?,
+        val version: Int?,
+    )
+
+    private fun parseCall(context: AsterSchemaParser.CallContext): ParsedCall = when (context) {
+        is CallWithArgsContext -> ParsedCall(
+            name = context.IDENT().text,
+            arguments = context.arguments()?.argument()?.map(::parseArgument).orEmpty(),
+            block = context.block(),
+            version = context.versionClause()?.INT()?.text?.toIntOrNull(),
+        )
+        is CallBlockOnlyContext -> ParsedCall(
+            name = context.IDENT().text,
+            arguments = emptyList(),
+            block = context.block(),
+            version = null,
+        )
+        else -> error("不支持调用形式: ${context.text}")
+    }
+
+    private fun parseArgument(argument: AsterSchemaParser.ArgumentContext): ParsedArgument = when (argument) {
+        is NamedArgumentContext -> ParsedArgument(
+            name = argument.IDENT().text,
+            expression = argument.expression(),
+        )
+        is PositionalArgumentContext -> ParsedArgument(
+            name = null,
+            expression = argument.expression(),
+        )
+        else -> error("不支持参数形式: ${argument.text}")
+    }
+
+    private fun callFromExpression(expression: AsterSchemaParser.ExpressionContext): ParsedCall? {
+        val atom = expression as? AtomContext ?: return null
+        val callValue = atom.primary() as? CallValueContext ?: return null
+        return parseCall(callValue.call())
+    }
+
+    private fun expressionString(expression: AsterSchemaParser.ExpressionContext): String? {
+        val atom = expression as? AtomContext ?: return null
+        val literalValue = atom.primary() as? LiteralValueContext ?: return null
+        val token = literalValue.literal().STRING() ?: return null
+        return unquote(token.text)
+    }
+
+    private fun expressionInt(expression: AsterSchemaParser.ExpressionContext): Int? {
+        val atom = expression as? AtomContext ?: return null
+        val literalValue = atom.primary() as? LiteralValueContext ?: return null
+        return literalValue.literal().INT()?.text?.toIntOrNull()
+    }
+
+    private fun namedStringArgument(call: ParsedCall, name: String): String? =
+        call.arguments.firstOrNull { argument -> argument.name == name }?.expression?.let(::expressionString)
+
+    private fun namedIntArgument(call: ParsedCall, name: String): Int? =
+        call.arguments.firstOrNull { argument -> argument.name == name }?.expression?.let(::expressionInt)
+
+    private fun parseLiteral(literal: AsterSchemaParser.LiteralContext): String {
+        val stringNode = literal.STRING()
+        val intNode = literal.INT()
+        val decimalNode = literal.DECIMAL()
+        return when {
+            stringNode != null -> unquote(stringNode.text)
+            intNode != null -> intNode.text
+            decimalNode != null -> decimalNode.text
+            literal.TRUE() != null -> "true"
+            literal.FALSE() != null -> "false"
+            else -> ""
+        }
+    }
+
+    private fun unquote(tokenText: String): String {
+        val raw = tokenText.removeSurrounding("\"")
+        return buildString {
+            var index = 0
+            while (index < raw.length) {
+                val char = raw[index]
+                if (char == '\\' && index + 1 < raw.length) {
+                    when (val escaped = raw[index + 1]) {
+                        'n' -> append('\n')
+                        't' -> append('\t')
+                        'r' -> append('\r')
+                        'b' -> append('\b')
+                        'f' -> append('\u000C')
+                        '"' -> append('"')
+                        '\\' -> append('\\')
+                        'u' -> {
+                            val hex = raw.substring(index + 2, minOf(index + 6, raw.length))
+                            hex.toIntOrNull(16)?.toChar()?.let(::append)
+                            index += 4
+                        }
+                        else -> append(escaped)
+                    }
+                    index += 2
+                } else {
+                    append(char)
+                    index += 1
+                }
+            }
+        }
+    }
+
+    private class SyntaxErrorCollector : BaseErrorListener() {
+        val messages = mutableListOf<String>()
+
+        override fun syntaxError(
+            recognizer: Recognizer<*, *>,
+            offendingSymbol: Any?,
+            line: Int,
+            charPositionInLine: Int,
+            msg: String,
+            e: RecognitionException?,
+        ) {
+            messages += "$line:$charPositionInLine $msg"
+        }
+    }
+}
