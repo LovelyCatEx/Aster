@@ -7,6 +7,7 @@ import com.lovelycatv.aster.db.entity.ItemEntity
 import com.lovelycatv.aster.db.entity.ItemFieldEntity
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
+import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -14,6 +15,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class VaultHomeUiMapperTest {
+    private fun definition(typeId: String, displayName: String) = SchemaTypeDefinition(
+        typeId = typeId,
+        displayName = displayName,
+        version = 1,
+        fields = emptyList(),
+    )
+
     @Test
     fun mapsDatabaseItemsToHomeState() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
@@ -66,11 +74,25 @@ class VaultHomeUiMapperTest {
 
             val service = ItemService(database)
             val details = service.observeItemDetails("vault_default").first()
-            val state = VaultHomeUiMapper.map("vault_default", "默认保险库", details)
+            val state = VaultHomeUiMapper.map(
+                vaultId = "vault_default",
+                vaultName = "默认保险库",
+                details = details,
+                definitions = listOf(
+                    definition(BuiltinTypeIds.LOGIN, "登录凭证"),
+                    definition(BuiltinTypeIds.TOTP, "验证器"),
+                    definition(BuiltinTypeIds.BANK_CARD, "银行卡"),
+                ),
+            )
 
             assertEquals("默认保险库", state.vaultName)
             assertEquals(2, state.totalCount)
             assertEquals(listOf(2, 1, 0, 1), state.categories.map { it.count })
+            assertEquals(
+                listOf(null, BuiltinTypeIds.LOGIN, BuiltinTypeIds.TOTP, BuiltinTypeIds.BANK_CARD),
+                state.categories.map { it.typeId },
+            )
+            assertEquals(listOf("All", "登录凭证", "验证器", "银行卡"), state.categories.map { it.label })
             assertEquals(listOf("Personal email", "Everyday card"), state.items.map { it.title })
             assertEquals("alex@example.com", state.items[0].subtitle)
             assertEquals("Visa  ••••  4829", state.items[1].subtitle)

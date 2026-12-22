@@ -54,6 +54,7 @@ private val vaultNavConfiguration = SavedStateConfiguration {
 internal fun rememberVaultHomeState(
     vaultService: VaultService,
     itemService: ItemService,
+    typeDefinitionService: TypeDefinitionService,
 ): VaultHomeUiState {
     var state by remember {
         mutableStateOf(
@@ -66,35 +67,41 @@ internal fun rememberVaultHomeState(
             ),
         )
     }
-    LaunchedEffect(vaultService, itemService) {
+    LaunchedEffect(vaultService, itemService, typeDefinitionService) {
         val vault = vaultService.ensureDefaultVault(currentTimeMillis())
+        // 先取类型定义再订阅条目，避免分类 chip 在首帧缺项
+        val definitions = typeDefinitionService.listDefinitions()
         itemService.observeItemDetails(vault.id).collect { details ->
-            state = VaultHomeUiMapper.map(vault.id, vault.name, details)
+            state = VaultHomeUiMapper.map(vault.id, vault.name, details, definitions)
         }
     }
     return state
 }
 
-internal object VaultHomeUiMapper {
-    private val categoryDefs = listOf(
-        "All" to null,
-        "Logins" to BuiltinTypeIds.LOGIN,
-        "Codes" to BuiltinTypeIds.TOTP,
-        "Cards" to BuiltinTypeIds.BANK_CARD,
-    )
+private const val ALL_CATEGORY_LABEL = "All"
 
-    fun map(vaultId: String, vaultName: String, details: List<ItemDetail>): VaultHomeUiState =
+internal object VaultHomeUiMapper {
+    fun map(
+        vaultId: String,
+        vaultName: String,
+        details: List<ItemDetail>,
+        definitions: List<SchemaTypeDefinition>,
+    ): VaultHomeUiState =
         VaultHomeUiState(
             vaultId = vaultId,
             vaultName = vaultName,
             totalCount = details.size,
-            categories = categoryDefs.map { (label, typeId) ->
-                val count = if (typeId == null) {
-                    details.size
-                } else {
-                    details.count { it.item.typeId == typeId }
+            categories = buildList {
+                add(VaultCategoryUi(label = ALL_CATEGORY_LABEL, count = details.size, typeId = null))
+                definitions.forEach { definition ->
+                    add(
+                        VaultCategoryUi(
+                            label = definition.displayName,
+                            count = details.count { it.item.typeId == definition.typeId },
+                            typeId = definition.typeId,
+                        ),
+                    )
                 }
-                VaultCategoryUi(label = label, count = count, typeId = typeId)
             },
             items = details.map { detail ->
                 VaultItemUi(
@@ -152,7 +159,7 @@ internal fun VaultHost(
     typeDefinitionService: TypeDefinitionService,
     modifier: Modifier = Modifier,
 ) {
-    val homeState = rememberVaultHomeState(vaultService, itemService)
+    val homeState = rememberVaultHomeState(vaultService, itemService, typeDefinitionService)
     var showAddSheet by remember { mutableStateOf(false) }
     var typeDefinitions by remember(typeDefinitionService) {
         mutableStateOf(emptyList<SchemaTypeDefinition>())

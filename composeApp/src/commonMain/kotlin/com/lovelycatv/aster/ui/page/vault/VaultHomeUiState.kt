@@ -31,9 +31,11 @@ internal val previewVaultHomeState = VaultHomeUiState(
     totalCount = 24,
     categories = listOf(
         VaultCategoryUi("All", 24, typeId = null),
-        VaultCategoryUi("Logins", 12, typeId = BuiltinTypeIds.LOGIN),
-        VaultCategoryUi("Codes", 6, typeId = BuiltinTypeIds.TOTP),
-        VaultCategoryUi("Cards", 4, typeId = BuiltinTypeIds.BANK_CARD),
+        VaultCategoryUi("登录凭证", 12, typeId = BuiltinTypeIds.LOGIN),
+        VaultCategoryUi("验证器", 6, typeId = BuiltinTypeIds.TOTP),
+        VaultCategoryUi("银行卡", 4, typeId = BuiltinTypeIds.BANK_CARD),
+        VaultCategoryUi("安全笔记", 2, typeId = BuiltinTypeIds.NOTE),
+        VaultCategoryUi("身份信息", 0, typeId = BuiltinTypeIds.IDENTITY),
     ),
     items = listOf(
         VaultItemUi(
