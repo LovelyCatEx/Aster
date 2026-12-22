@@ -1,5 +1,9 @@
 package com.lovelycatv.aster.ui.page.vault
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -10,6 +14,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import androidx.savedstate.serialization.SavedStateConfiguration
 import com.lovelycatv.aster.db.service.ItemDetail
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.VaultService
@@ -17,6 +26,29 @@ import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
+import kotlinx.serialization.modules.subclass
+
+@Serializable
+internal data object VaultRoute : NavKey
+
+@Serializable
+internal data object LoginEditorRoute : NavKey
+
+@Serializable
+internal data object BankCardEditorRoute : NavKey
+
+private val vaultNavConfiguration = SavedStateConfiguration {
+    serializersModule = SerializersModule {
+        polymorphic(NavKey::class) {
+            subclass(VaultRoute::class)
+            subclass(LoginEditorRoute::class)
+            subclass(BankCardEditorRoute::class)
+        }
+    }
+}
 
 @Composable
 internal fun rememberVaultHomeState(
@@ -56,7 +88,7 @@ internal object VaultHomeUiMapper {
             vaultId = vaultId,
             vaultName = vaultName,
             totalCount = details.size,
-            categories = categoryDefs.mapIndexed { index, (label, typeId) ->
+            categories = categoryDefs.map { (label, typeId) ->
                 val count = if (typeId == null) {
                     details.size
                 } else {
@@ -121,63 +153,80 @@ internal fun VaultHost(
 ) {
     val homeState = rememberVaultHomeState(vaultService, itemService)
     var showAddSheet by remember { mutableStateOf(false) }
-    var editingTypeId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val backStack = rememberNavBackStack(
+        configuration = vaultNavConfiguration,
+        VaultRoute,
+    )
 
-    when (editingTypeId) {
-        BuiltinTypeIds.LOGIN -> LoginEditorScreen(
-            vaultName = homeState.vaultName,
-            onCancel = { editingTypeId = null },
-            onSave = { title, fields ->
-                scope.launch {
-                    itemService.createItem(
-                        vaultId = homeState.vaultId,
-                        typeId = BuiltinTypeIds.LOGIN,
-                        title = title,
-                        fields = fields,
-                        now = currentTimeMillis(),
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+        popTransitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+        entryProvider = entryProvider<NavKey> {
+            entry<VaultRoute> {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    VaultScreen(
+                        state = homeState,
+                        onAddClick = { showAddSheet = true },
+                        modifier = Modifier.fillMaxSize(),
                     )
-                    editingTypeId = null
+                    if (showAddSheet) {
+                        AddItemSheet(
+                            onDismiss = { showAddSheet = false },
+                            onSelectType = { typeId ->
+                                showAddSheet = false
+                                when (typeId) {
+                                    BuiltinTypeIds.LOGIN -> backStack.add(LoginEditorRoute)
+                                    BuiltinTypeIds.BANK_CARD -> backStack.add(BankCardEditorRoute)
+                                    else -> Unit
+                                }
+                            },
+                        )
+                    }
                 }
-            },
-            modifier = modifier,
-        )
+            }
 
-        BuiltinTypeIds.BANK_CARD -> BankCardEditorScreen(
-            vaultName = homeState.vaultName,
-            onCancel = { editingTypeId = null },
-            onSave = { title, fields ->
-                scope.launch {
-                    itemService.createItem(
-                        vaultId = homeState.vaultId,
-                        typeId = BuiltinTypeIds.BANK_CARD,
-                        title = title,
-                        fields = fields,
-                        now = currentTimeMillis(),
-                    )
-                    editingTypeId = null
-                }
-            },
-            modifier = modifier,
-        )
-
-        else -> Box(modifier = modifier.fillMaxSize()) {
-            VaultScreen(
-                state = homeState,
-                onAddClick = { showAddSheet = true },
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (showAddSheet) {
-                AddItemSheet(
-                    onDismiss = { showAddSheet = false },
-                    onSelectType = { typeId ->
-                        showAddSheet = false
-                        if (typeId == BuiltinTypeIds.LOGIN || typeId == BuiltinTypeIds.BANK_CARD) {
-                            editingTypeId = typeId
+            entry<LoginEditorRoute> {
+                LoginEditorScreen(
+                    vaultName = homeState.vaultName,
+                    onCancel = { backStack.removeLastOrNull() },
+                    onSave = { title, fields ->
+                        scope.launch {
+                            itemService.createItem(
+                                vaultId = homeState.vaultId,
+                                typeId = BuiltinTypeIds.LOGIN,
+                                title = title,
+                                fields = fields,
+                                now = currentTimeMillis(),
+                            )
+                            backStack.removeLastOrNull()
                         }
                     },
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
-        }
-    }
+
+            entry<BankCardEditorRoute> {
+                BankCardEditorScreen(
+                    vaultName = homeState.vaultName,
+                    onCancel = { backStack.removeLastOrNull() },
+                    onSave = { title, fields ->
+                        scope.launch {
+                            itemService.createItem(
+                                vaultId = homeState.vaultId,
+                                typeId = BuiltinTypeIds.BANK_CARD,
+                                title = title,
+                                fields = fields,
+                                now = currentTimeMillis(),
+                            )
+                            backStack.removeLastOrNull()
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        },
+    )
 }

@@ -81,5 +81,5 @@
 
 ### 提交信息
 
-- 提交信息使用英文，格式固定为 `<type>(<scope>): <subject>`，一行一句；`type` 仅取 `feat` / `fix` / `refactor` / `test` / `ci` 之一。
+- 提交信息使用英文，格式固定为 `<type>(<scope>): <subject>`，一行一句；`type` 仅取 `feat` / `fix` / `refactor` / `test` / `ci` 之一，`scope` 明确到改动所属的模块或功能范围，不得使用项目名或省略。
 - 不自行执行任何 git 命令，只给出提交信息由用户自行提交。
