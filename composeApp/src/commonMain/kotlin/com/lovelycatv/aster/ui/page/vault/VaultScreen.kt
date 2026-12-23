@@ -1,28 +1,20 @@
 package com.lovelycatv.aster.ui.page.vault
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -30,7 +22,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,9 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.i18n.AppLocale
@@ -57,7 +45,6 @@ import com.lovelycatv.aster.resources.vault_action_favorite_add
 import com.lovelycatv.aster.resources.vault_action_favorite_remove
 import com.lovelycatv.aster.resources.vault_detail_delete_message
 import com.lovelycatv.aster.resources.vault_detail_delete_title
-import com.lovelycatv.aster.resources.vault_favorites_empty
 import com.lovelycatv.aster.resources.vault_home_all_items
 import com.lovelycatv.aster.resources.vault_home_items_protected
 import com.lovelycatv.aster.resources.vault_home_no_items
@@ -66,7 +53,6 @@ import com.lovelycatv.aster.resources.vault_home_search_placeholder
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.resources.vault_tab_favorites
 import com.lovelycatv.aster.resources.vault_tab_security
-import com.lovelycatv.aster.resources.vault_tab_security_description
 import com.lovelycatv.aster.resources.vault_tab_settings
 import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.component.AsterConfirmDialog
@@ -74,11 +60,7 @@ import com.lovelycatv.aster.ui.component.AsterDialogOption
 import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
-import com.lovelycatv.aster.ui.component.AsterTypeIcon
 import com.lovelycatv.aster.ui.component.icon.AddIcon
-import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
-import com.lovelycatv.aster.ui.component.icon.ClockIcon
-import com.lovelycatv.aster.ui.component.icon.CopyIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
@@ -86,6 +68,8 @@ import com.lovelycatv.aster.ui.component.icon.ShieldIcon
 import com.lovelycatv.aster.ui.component.icon.SortIcon
 import com.lovelycatv.aster.ui.component.icon.StarIcon
 import com.lovelycatv.aster.ui.component.icon.TrashIcon
+import com.lovelycatv.aster.ui.page.favorites.FavoritesScreen
+import com.lovelycatv.aster.ui.page.security.SecurityScreen
 import com.lovelycatv.aster.ui.page.settings.SettingsHost
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlinx.coroutines.launch
@@ -163,16 +147,14 @@ internal fun VaultScreen(
                         onItemLongClick = onItemLongClick,
                     )
 
-                    1 -> VaultFavoritesPage(
+                    1 -> FavoritesScreen(
                         items = state.items.filter { item -> item.favorite },
                         onItemClick = onItemClick,
                         onOtpCopied = showOtpCopied,
                         onItemLongClick = onItemLongClick,
                     )
 
-                    2 -> VaultPlaceholderPage(
-                        description = stringResource(Res.string.vault_tab_security_description),
-                    )
+                    2 -> SecurityScreen()
 
                     else -> SettingsHost(itemCount = state.totalCount)
                 }
@@ -251,57 +233,6 @@ private fun VaultHomePage(
             onItemClick = onItemClick,
             onOtpCopied = onOtpCopied,
             onItemLongClick = onItemLongClick,
-        )
-    }
-}
-
-@Composable
-private fun VaultFavoritesPage(
-    items: List<VaultItemUi>,
-    onItemClick: (String) -> Unit,
-    onOtpCopied: () -> Unit,
-    onItemLongClick: (VaultItemUi) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-    ) {
-        if (items.isEmpty()) {
-            Text(
-                text = stringResource(Res.string.vault_favorites_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp),
-            )
-        } else {
-            VaultItemCard(
-                items = items,
-                onItemClick = onItemClick,
-                onOtpCopied = onOtpCopied,
-                onItemLongClick = onItemLongClick,
-            )
-        }
-    }
-}
-
-@Composable
-private fun VaultPlaceholderPage(description: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
         )
     }
 }
@@ -391,7 +322,7 @@ private fun VaultItemList(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            VaultItemCard(
+            VaultItemCardList(
                 items = items,
                 onItemClick = onItemClick,
                 onOtpCopied = onOtpCopied,
@@ -399,121 +330,6 @@ private fun VaultItemList(
             )
         }
     }
-}
-
-@Composable
-internal fun VaultItemCard(
-    items: List<VaultItemUi>,
-    onItemClick: (String) -> Unit,
-    onOtpCopied: () -> Unit,
-    onItemLongClick: ((VaultItemUi) -> Unit)? = null,
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column {
-            items.forEachIndexed { index, item ->
-                VaultItemRow(
-                    item = item,
-                    onClick = { onItemClick(item.id) },
-                    onOtpCopied = onOtpCopied,
-                    onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
-                )
-                if (index != items.lastIndex) {
-                    HorizontalDivider()
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun VaultItemRow(
-    item: VaultItemUi,
-    onClick: () -> Unit,
-    onOtpCopied: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    val clipboard = LocalClipboardManager.current
-    ListItem(
-        modifier = if (onLongClick != null) {
-            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
-        } else {
-            Modifier.clickable(onClick = onClick)
-        },
-        headlineContent = {
-            Text(
-                text = item.title,
-                style = typography.titleMedium,
-            )
-        },
-        supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = item.subtitle,
-                    style = typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-                if (item.otpCode != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = item.otpCode,
-                            style = typography.titleMedium,
-                        )
-                        ClockIcon(iconSize = 16.dp, tint = colors.onSurfaceVariant)
-                        Text(
-                            text = item.otpSeconds.orEmpty(),
-                            style = typography.labelSmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        },
-        leadingContent = {
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                color = colors.secondaryContainer,
-                contentColor = colors.onSecondaryContainer,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    AsterTypeIcon(
-                        name = item.icon,
-                        tint = colors.onSecondaryContainer,
-                    )
-                }
-            }
-        },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (item.favorite) {
-                    StarIcon(iconSize = 24.dp, tint = colors.primary, filled = true)
-                }
-                if (item.otpCode != null) {
-                    IconButton(
-                        onClick = {
-                            clipboard.setText(AnnotatedString(item.otpCode.filter { it.isDigit() }))
-                            onOtpCopied()
-                        },
-                    ) {
-                        CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ChevronRightIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
-                    }
-                }
-            }
-        },
-    )
 }
 
 @Composable

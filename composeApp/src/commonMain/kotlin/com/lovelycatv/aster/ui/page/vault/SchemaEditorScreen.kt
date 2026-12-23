@@ -41,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.KeyboardType
@@ -413,7 +412,7 @@ private fun ReferencePickerDialog(
                 Text(text = stringResource(Res.string.vault_editor_reference_empty))
             } else {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    VaultItemCard(
+                    VaultItemCardList(
                         items = items,
                         onItemClick = { id ->
                             items.firstOrNull { item -> item.id == id }?.let(onSelect)
