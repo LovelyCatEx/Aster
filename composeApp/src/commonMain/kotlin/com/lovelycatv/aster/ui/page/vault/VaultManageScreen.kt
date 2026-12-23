@@ -32,7 +32,6 @@ import com.lovelycatv.aster.db.service.VaultCreationResult
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_action_delete
-import com.lovelycatv.aster.resources.vault_creating_progress
 import com.lovelycatv.aster.resources.vault_manage_action_change_password
 import com.lovelycatv.aster.resources.vault_manage_action_create
 import com.lovelycatv.aster.resources.vault_manage_action_rename
@@ -275,7 +274,6 @@ private fun VaultCreateDialog(
     var confirmPassword by remember { mutableStateOf("") }
     var nameError by remember { mutableStateOf<VaultCreationResult?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
     val debouncer = remember { Debouncer() }
     val passwordEmptyMessage = stringResource(Res.string.vault_password_empty)
     val passwordMismatchMessage = stringResource(Res.string.vault_password_mismatch)
@@ -327,7 +325,6 @@ private fun VaultCreateDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (busy) return@TextButton
                     scope.launch {
                         nameError = null
                         passwordError = null
@@ -345,20 +342,15 @@ private fun VaultCreateDialog(
                         // 2. 忽略 1 秒内的重复提交，避免同一次输入重复创建
                         if (!debouncer.tryAcquire()) return@launch
 
-                        // 3. 提交给服务，校验结果回显到对应输入框，成功则关闭对话框，期间展示不可关闭的进度对话框
-                        busy = true
-                        try {
-                            when (val result = onCreateVault(name, password)) {
-                                is VaultCreationResult.Created -> onDismiss()
-                                VaultCreationResult.BlankName, VaultCreationResult.DuplicateName -> {
-                                    nameError = result
-                                }
-
-                                VaultCreationResult.EmptyPassword -> passwordError = passwordEmptyMessage
-                                else -> Unit
+                        // 3. 提交给服务，校验结果回显到对应输入框，成功则关闭对话框
+                        when (val result = onCreateVault(name, password)) {
+                            is VaultCreationResult.Created -> onDismiss()
+                            VaultCreationResult.BlankName, VaultCreationResult.DuplicateName -> {
+                                nameError = result
                             }
-                        } finally {
-                            busy = false
+
+                            VaultCreationResult.EmptyPassword -> passwordError = passwordEmptyMessage
+                            else -> Unit
                         }
                     }
                 },
@@ -372,9 +364,6 @@ private fun VaultCreateDialog(
             }
         },
     )
-    if (busy) {
-        VaultProgressDialog(message = stringResource(Res.string.vault_creating_progress))
-    }
 }
 
 @Composable

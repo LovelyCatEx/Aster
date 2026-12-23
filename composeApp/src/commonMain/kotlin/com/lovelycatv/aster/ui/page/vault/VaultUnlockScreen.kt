@@ -37,7 +37,6 @@ import com.lovelycatv.aster.resources.vault_unlock_face_action
 import com.lovelycatv.aster.resources.vault_unlock_fingerprint_action
 import com.lovelycatv.aster.resources.vault_unlock_system_action
 import com.lovelycatv.aster.resources.vault_unlock_title
-import com.lovelycatv.aster.resources.vault_unlocking_progress
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.Debouncer
 import kotlinx.coroutines.launch
@@ -55,7 +54,6 @@ fun VaultUnlockScreen(
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
     var autoPrompted by remember { mutableStateOf(false) }
     val debouncer = remember { Debouncer() }
     val colors = MaterialTheme.colorScheme
@@ -71,14 +69,9 @@ fun VaultUnlockScreen(
         val biometric = systemUnlockMethod == SystemUnlockMethod.BIOMETRIC_FACE ||
             systemUnlockMethod == SystemUnlockMethod.BIOMETRIC_FINGERPRINT ||
             systemUnlockMethod == SystemUnlockMethod.BIOMETRIC
-        if (biometric && !autoPrompted && !busy && debouncer.tryAcquire()) {
+        if (biometric && !autoPrompted && debouncer.tryAcquire()) {
             autoPrompted = true
-            busy = true
-            try {
-                onSystemUnlock()
-            } finally {
-                busy = false
-            }
+            onSystemUnlock()
         }
     }
     Scaffold(modifier = modifier) { innerPadding ->
@@ -122,14 +115,9 @@ fun VaultUnlockScreen(
             Spacer(modifier = Modifier.height(16.dp))
             Button(
                 onClick = {
-                    if (!busy && debouncer.tryAcquire()) {
+                    if (debouncer.tryAcquire()) {
                         scope.launch {
-                            busy = true
-                            try {
-                                failed = !onUnlock(password)
-                            } finally {
-                                busy = false
-                            }
+                            failed = !onUnlock(password)
                         }
                     }
                 },
@@ -141,15 +129,8 @@ fun VaultUnlockScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 TextButton(
                     onClick = {
-                        if (!busy && debouncer.tryAcquire()) {
-                            scope.launch {
-                                busy = true
-                                try {
-                                    onSystemUnlock()
-                                } finally {
-                                    busy = false
-                                }
-                            }
+                        if (debouncer.tryAcquire()) {
+                            scope.launch { onSystemUnlock() }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -165,10 +146,6 @@ fun VaultUnlockScreen(
                 textAlign = TextAlign.Center,
             )
         }
-    }
-    // 解锁进行中展示不可关闭的进度对话框，避免重复提交密码
-    if (busy) {
-        VaultProgressDialog(message = stringResource(Res.string.vault_unlocking_progress))
     }
 }
 
