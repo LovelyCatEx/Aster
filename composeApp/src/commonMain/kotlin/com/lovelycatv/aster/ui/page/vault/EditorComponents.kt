@@ -32,7 +32,6 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun EditorHeading(
     title: String,
-    description: String = "",
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
 ) {
@@ -62,13 +61,6 @@ internal fun EditorHeading(
                 style = typography.headlineSmall,
                 color = colors.onSurface,
             )
-            if (description.isNotEmpty()) {
-                Text(
-                    text = description,
-                    style = typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
-            }
         }
     }
 }

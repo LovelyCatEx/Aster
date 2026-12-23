@@ -15,6 +15,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,7 +66,6 @@ import com.lovelycatv.aster.resources.vault_detail_empty
 import com.lovelycatv.aster.resources.vault_detail_otp_label
 import com.lovelycatv.aster.resources.vault_detail_otp_unavailable
 import com.lovelycatv.aster.resources.vault_detail_reference_missing
-import com.lovelycatv.aster.resources.vault_detail_title
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.ui.component.AsterConfirmDialog
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
@@ -128,7 +130,15 @@ internal fun ItemDetailScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AsterTopAppBar(
-                title = stringResource(Res.string.vault_detail_title),
+                title = detail.item.title,
+                subtitle = schemaTitle,
+                titleIcon = {
+                    AsterTypeIcon(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        name = schema.icon,
+                        tint = colors.primary
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         ChevronRightIcon(
@@ -178,13 +188,6 @@ internal fun ItemDetailScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            EditorHeading(
-                title = detail.item.title,
-                description = schemaTitle,
-                icon = {
-                    AsterTypeIcon(name = schema.icon, tint = colors.onPrimaryContainer)
-                },
-            )
             totpSpec?.let { spec ->
                 val totp = TotpGenerator.generate(spec, nowSeconds)
                 if (totp != null) {
@@ -301,7 +304,10 @@ private fun DetailFieldCard(
 ) {
     val typography = MaterialTheme.typography
     val visibleRows = fields.filter { field -> values[field.key]?.isNotBlank() == true }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
         if (visibleRows.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -366,42 +372,37 @@ private fun DetailFieldRow(
 
         else -> value
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+    ListItem(
+        modifier = Modifier.fillMaxWidth(),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        overlineContent = {
             Text(
                 text = field.label,
                 style = typography.labelMedium,
                 color = colors.onSurfaceVariant,
             )
-            Text(
-                text = displayValue,
-                style = typography.bodyLarge,
-                color = colors.onSurface,
-            )
-        }
-        if (field.protected) {
-            IconButton(onClick = { revealed = !revealed }) {
-                HiddenIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+        },
+        headlineContent = {
+            Text(text = displayValue, style = typography.bodyLarge)
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (field.protected) {
+                    IconButton(onClick = { revealed = !revealed }) {
+                        HiddenIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(if (field.protected) value else displayValue))
+                        onCopied()
+                    },
+                ) {
+                    CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                }
             }
-        }
-        IconButton(
-            onClick = {
-                clipboard.setText(AnnotatedString(if (field.protected) value else displayValue))
-                onCopied()
-            },
-        ) {
-            CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -413,22 +414,17 @@ private fun ReferenceFieldRow(
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val clipboard = LocalClipboardManager.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+    ListItem(
+        modifier = Modifier.fillMaxWidth(),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        overlineContent = {
             Text(
                 text = field.label,
                 style = typography.labelMedium,
                 color = colors.onSurfaceVariant,
             )
+        },
+        headlineContent = {
             if (referenced == null) {
                 Text(
                     text = stringResource(Res.string.vault_detail_reference_missing),
@@ -436,49 +432,57 @@ private fun ReferenceFieldRow(
                     color = colors.onSurfaceVariant,
                 )
             } else {
-                Text(
-                    text = referenced.title,
-                    style = typography.bodyLarge,
-                    color = colors.onSurface,
-                )
-                if (referenced.subtitle.isNotBlank()) {
-                    Text(
-                        text = referenced.subtitle,
-                        style = typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-                if (referenced.otpCode != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                Text(text = referenced.title, style = typography.bodyLarge)
+            }
+        },
+        supportingContent = if (referenced == null) {
+            null
+        } else {
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (referenced.subtitle.isNotBlank()) {
                         Text(
-                            text = referenced.otpCode,
-                            style = typography.titleMedium,
-                            color = colors.primary,
-                        )
-                        ClockIcon(iconSize = 16.dp, tint = colors.onSurfaceVariant)
-                        Text(
-                            text = referenced.otpSeconds.orEmpty(),
-                            style = typography.labelSmall,
+                            text = referenced.subtitle,
+                            style = typography.bodySmall,
                             color = colors.onSurfaceVariant,
                         )
                     }
+                    if (referenced.otpCode != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = referenced.otpCode,
+                                style = typography.titleMedium,
+                                color = colors.primary,
+                            )
+                            ClockIcon(iconSize = 16.dp, tint = colors.onSurfaceVariant)
+                            Text(
+                                text = referenced.otpSeconds.orEmpty(),
+                                style = typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
-        }
-        if (referenced?.otpCode != null) {
-            IconButton(
-                onClick = {
-                    clipboard.setText(AnnotatedString(referenced.otpCode.filter { it.isDigit() }))
-                    onCopied()
-                },
-            ) {
-                CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+        },
+        trailingContent = if (referenced?.otpCode == null) {
+            null
+        } else {
+            {
+                IconButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(referenced.otpCode.filter { it.isDigit() }))
+                        onCopied()
+                    },
+                ) {
+                    CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 private fun SchemaFieldDefinition.resolveDetailLabels(locale: String): SchemaFieldDefinition = copy(

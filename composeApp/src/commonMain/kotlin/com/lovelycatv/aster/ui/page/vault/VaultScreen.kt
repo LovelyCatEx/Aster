@@ -1,5 +1,6 @@
 package com.lovelycatv.aster.ui.page.vault
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,19 +11,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.i18n.AppLocale
@@ -47,7 +54,6 @@ import com.lovelycatv.aster.resources.vault_action_favorite_remove
 import com.lovelycatv.aster.resources.vault_detail_delete_message
 import com.lovelycatv.aster.resources.vault_detail_delete_title
 import com.lovelycatv.aster.resources.vault_home_all_items
-import com.lovelycatv.aster.resources.vault_home_items_protected
 import com.lovelycatv.aster.resources.vault_home_no_items
 import com.lovelycatv.aster.resources.vault_home_recently_used
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
@@ -101,7 +107,7 @@ internal fun VaultScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var actionItem by remember { mutableStateOf<VaultItemUi?>(null) }
     var pendingDelete by remember { mutableStateOf<VaultItemUi?>(null) }
-    var showVaultSwitchDialog by remember { mutableStateOf(false) }
+    var showVaultSwitchSheet by remember { mutableStateOf(false) }
     val onItemLongClick: (VaultItemUi) -> Unit = { item -> actionItem = item }
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
@@ -141,7 +147,7 @@ internal fun VaultScreen(
                 AsterTopAppBar(
                     title = titles[pagerState.currentPage],
                     onTitleClick = if (pagerState.currentPage == 0) {
-                        { showVaultSwitchDialog = true }
+                        { showVaultSwitchSheet = true }
                     } else {
                         null
                     },
@@ -203,19 +209,19 @@ internal fun VaultScreen(
                 }
             }
         }
-        if (showVaultSwitchDialog) {
-            VaultSwitchDialog(
+        if (showVaultSwitchSheet) {
+            VaultSwitchSheet(
                 vaults = state.vaults,
                 currentVaultId = state.vaultId,
                 onSelectVault = { vaultId ->
-                    showVaultSwitchDialog = false
+                    showVaultSwitchSheet = false
                     onSelectVault(vaultId)
                 },
                 onManageVaults = {
-                    showVaultSwitchDialog = false
+                    showVaultSwitchSheet = false
                     onManageVaults()
                 },
-                onDismiss = { showVaultSwitchDialog = false },
+                onDismiss = { showVaultSwitchSheet = false },
             )
         }
         actionItem?.let { item ->
@@ -250,37 +256,55 @@ internal fun VaultScreen(
 
 private const val VaultTabCount = 4
 
-private const val ManageVaultsOptionKey = "__manage_vaults__"
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VaultSwitchDialog(
+private fun VaultSwitchSheet(
     vaults: List<VaultSummaryUi>,
     currentVaultId: String,
     onSelectVault: (String) -> Unit,
     onManageVaults: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val manageLabel = stringResource(Res.string.vault_manage_entry)
-    AsterOptionDialog(
-        title = stringResource(Res.string.vault_manage_switch_title),
-        options = buildList {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.vault_manage_switch_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
             vaults.forEach { vault ->
-                add(
-                    AsterDialogOption(
-                        key = vault.id,
-                        label = vault.name,
-                        selected = vault.id == currentVaultId,
+                val selected = vault.id == currentVaultId
+                ListItem(
+                    modifier = Modifier.selectable(
+                        selected = selected,
+                        onClick = { onSelectVault(vault.id) },
+                        role = Role.RadioButton,
                     ),
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    leadingContent = {
+                        RadioButton(selected = selected, onClick = null)
+                    },
+                    headlineContent = {
+                        Text(text = vault.name)
+                    },
                 )
             }
-            add(AsterDialogOption(key = ManageVaultsOptionKey, label = manageLabel))
-        },
-        onOptionClick = { key ->
-            if (key == ManageVaultsOptionKey) onManageVaults() else onSelectVault(key)
-        },
-        onDismiss = onDismiss,
-        dismissLabel = stringResource(Res.string.vault_action_cancel),
-    )
+            ListItem(
+                modifier = Modifier.clickable(onClick = onManageVaults),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                headlineContent = {
+                    Text(text = stringResource(Res.string.vault_manage_entry))
+                },
+            )
+        }
+    }
 }
 
 @Composable
@@ -308,7 +332,6 @@ private fun VaultHomePage(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        VaultSecurityCard(totalCount = state.totalCount)
         AsterSearchField(
             placeholder = stringResource(Res.string.vault_home_search_placeholder),
             value = query,
@@ -325,33 +348,6 @@ private fun VaultHomePage(
             onOtpCopied = onOtpCopied,
             onItemLongClick = onItemLongClick,
         )
-    }
-}
-
-@Composable
-private fun VaultSecurityCard(totalCount: Int) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = totalCount.toString(),
-                style = typography.headlineLarge,
-            )
-            Text(
-                text = stringResource(Res.string.vault_home_items_protected),
-                style = typography.bodyMedium,
-            )
-        }
     }
 }
 

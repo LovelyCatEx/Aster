@@ -1,6 +1,5 @@
 <resources>
     <string name="vault_home_personal_space">PERSONAL SPACE</string>
-    <string name="vault_home_items_protected">items protected</string>
     <string name="vault_home_search_placeholder">Search vault</string>
     <string name="vault_home_all_items">All items</string>
     <string name="vault_home_recently_used">Recently used</string>
@@ -35,7 +34,6 @@
     <string name="vault_editor_totp_secret_invalid">Secret must be Base32 or a valid otpauth link.</string>
     <string name="vault_editor_reference_empty">No items of the referenced type.</string>
 
-    <string name="vault_detail_title">ITEM DETAIL</string>
     <string name="vault_detail_edit">Edit</string>
     <string name="vault_detail_edit_button">Edit %1$s</string>
     <string name="vault_detail_empty">No details yet</string>
