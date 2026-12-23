@@ -38,8 +38,8 @@ import com.lovelycatv.aster.resources.settings_autofill
 import com.lovelycatv.aster.resources.settings_autofill_enabled
 import com.lovelycatv.aster.resources.settings_backup_sync
 import com.lovelycatv.aster.resources.settings_backup_up_to_date
-import com.lovelycatv.aster.resources.settings_clear_clipboard
-import com.lovelycatv.aster.resources.settings_clear_clipboard_30_seconds
+import com.lovelycatv.aster.resources.settings_coming_soon_message
+import com.lovelycatv.aster.resources.settings_coming_soon_title
 import com.lovelycatv.aster.resources.settings_dialog_cancel
 import com.lovelycatv.aster.resources.settings_dialog_confirm
 import com.lovelycatv.aster.resources.settings_help_support
@@ -57,9 +57,9 @@ import com.lovelycatv.aster.resources.settings_privacy_policy
 import com.lovelycatv.aster.resources.settings_version_note
 import com.lovelycatv.aster.resources.settings_your_data
 import com.lovelycatv.aster.ui.component.AsterDialogOption
+import com.lovelycatv.aster.ui.component.AsterMessageDialog
 import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
-import com.lovelycatv.aster.ui.component.icon.CopyIcon
 import com.lovelycatv.aster.ui.component.icon.DocumentIcon
 import com.lovelycatv.aster.ui.component.icon.FilterIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
@@ -78,6 +78,7 @@ internal fun SettingsScreen(
 ) {
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
+    var showComingSoonDialog by remember { mutableStateOf(false) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -105,26 +106,24 @@ internal fun SettingsScreen(
                     label = stringResource(Res.string.settings_autofill),
                     value = stringResource(Res.string.settings_autofill_enabled),
                 )
-                SettingsRow(
-                    icon = { CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
-                    label = stringResource(Res.string.settings_clear_clipboard),
-                    value = stringResource(Res.string.settings_clear_clipboard_30_seconds),
-                )
             }
             SettingsSection(title = stringResource(Res.string.settings_your_data)) {
                 SettingsRow(
                     icon = { NavVaultIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_personal_vault),
                     value = stringResource(Res.string.settings_personal_vault_items, state.itemCount),
+                    onClick = { showComingSoonDialog = true },
                 )
                 SettingsRow(
                     icon = { DocumentIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_import_export),
+                    onClick = { showComingSoonDialog = true },
                 )
                 SettingsRow(
                     icon = { ShieldIcon(iconSize = 24.dp, tint = LocalContentColor.current, checked = true) },
                     label = stringResource(Res.string.settings_backup_sync),
                     value = stringResource(Res.string.settings_backup_up_to_date),
+                    onClick = { showComingSoonDialog = true },
                 )
             }
             SettingsFooter()
@@ -147,6 +146,14 @@ internal fun SettingsScreen(
                     showLanguageDialog = false
                     onSelectLanguage(tag)
                 },
+            )
+        }
+        if (showComingSoonDialog) {
+            AsterMessageDialog(
+                title = stringResource(Res.string.settings_coming_soon_title),
+                message = stringResource(Res.string.settings_coming_soon_message),
+                confirmLabel = stringResource(Res.string.settings_dialog_confirm),
+                onConfirm = { showComingSoonDialog = false },
             )
         }
     }

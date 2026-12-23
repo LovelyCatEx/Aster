@@ -156,7 +156,7 @@ internal fun VaultScreen(
 
                     2 -> SecurityScreen()
 
-                    else -> SettingsHost(itemCount = state.totalCount)
+                    else -> SettingsHost()
                 }
             }
         }
