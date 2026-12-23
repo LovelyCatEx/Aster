@@ -7,6 +7,7 @@ import com.lovelycatv.aster.autofill.isAutofillSupported
 import com.lovelycatv.aster.autofill.requestEnableAutofillService
 import com.lovelycatv.aster.db.service.PreferenceService
 import com.lovelycatv.aster.i18n.AppLocale
+import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -26,6 +27,7 @@ internal fun SettingsHost(
             itemCount = itemCount,
             languageTag = AppLocale.current,
             appearanceTag = AppThemeMode.current,
+            autoLockTag = AutoLockTimeout.current,
             autofillSupported = isAutofillSupported(),
         ),
         onSelectLanguage = { tag ->
@@ -39,6 +41,12 @@ internal fun SettingsHost(
             scope.launch {
                 preferenceService.putString(AppThemeMode.PREFERENCE_KEY, tag)
                 AppThemeMode.apply(tag)
+            }
+        },
+        onSelectAutoLock = { tag ->
+            scope.launch {
+                preferenceService.putString(AutoLockTimeout.PREFERENCE_KEY, tag)
+                AutoLockTimeout.apply(tag)
             }
         },
         onEnableAutofill = ::requestEnableAutofillService,

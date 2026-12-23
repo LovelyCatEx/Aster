@@ -32,6 +32,7 @@ import com.lovelycatv.aster.db.service.VaultCreationResult
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_action_delete
+import com.lovelycatv.aster.resources.vault_manage_action_change_password
 import com.lovelycatv.aster.resources.vault_manage_action_create
 import com.lovelycatv.aster.resources.vault_manage_action_rename
 import com.lovelycatv.aster.resources.vault_manage_create_title
@@ -46,6 +47,9 @@ import com.lovelycatv.aster.resources.vault_password_confirm_label
 import com.lovelycatv.aster.resources.vault_password_empty
 import com.lovelycatv.aster.resources.vault_password_label
 import com.lovelycatv.aster.resources.vault_password_mismatch
+import com.lovelycatv.aster.resources.vault_password_new_confirm_label
+import com.lovelycatv.aster.resources.vault_password_new_label
+import com.lovelycatv.aster.resources.vault_password_old_label
 import com.lovelycatv.aster.resources.vault_password_wrong
 import com.lovelycatv.aster.ui.component.AsterDialogOption
 import com.lovelycatv.aster.ui.component.AsterOptionDialog
@@ -64,6 +68,7 @@ internal fun VaultManageScreen(
     onSelectVault: (String) -> Unit,
     onCreateVault: suspend (String, String) -> VaultCreationResult,
     onRenameVault: suspend (String, String) -> VaultCreationResult,
+    onChangeMasterPassword: suspend (String, String, String) -> VaultCreationResult,
     onDeleteVault: suspend (String, String) -> VaultCreationResult,
     modifier: Modifier = Modifier,
 ) {
@@ -74,6 +79,7 @@ internal fun VaultManageScreen(
     var renameError by remember { mutableStateOf<VaultCreationResult?>(null) }
     var deleteTarget by remember { mutableStateOf<VaultSummaryUi?>(null) }
     var deleteError by remember { mutableStateOf<String?>(null) }
+    var changePasswordTarget by remember { mutableStateOf<VaultSummaryUi?>(null) }
     val passwordEmptyMessage = stringResource(Res.string.vault_password_empty)
     val passwordWrongMessage = stringResource(Res.string.vault_password_wrong)
     Scaffold(
@@ -129,6 +135,12 @@ internal fun VaultManageScreen(
                 )
                 add(
                     AsterDialogOption(
+                        key = "change_password",
+                        label = stringResource(Res.string.vault_manage_action_change_password),
+                    ),
+                )
+                add(
+                    AsterDialogOption(
                         key = "delete",
                         label = stringResource(Res.string.vault_action_delete),
                     ),
@@ -138,6 +150,7 @@ internal fun VaultManageScreen(
                 actionTarget = null
                 when (key) {
                     "rename" -> renameTarget = vault
+                    "change_password" -> changePasswordTarget = vault
                     "delete" -> deleteTarget = vault
                 }
             },
@@ -179,6 +192,16 @@ internal fun VaultManageScreen(
                     }
                 }
             },
+        )
+    }
+    changePasswordTarget?.let { vault ->
+        VaultChangePasswordDialog(
+            title = vault.name,
+            confirmLabel = stringResource(Res.string.vault_manage_action_change_password),
+            onChangeMasterPassword = { oldPassword, newPassword ->
+                onChangeMasterPassword(vault.id, oldPassword, newPassword)
+            },
+            onDismiss = { changePasswordTarget = null },
         )
     }
     deleteTarget?.let { vault ->
@@ -376,6 +399,109 @@ private fun VaultNameDialog(
     )
 }
 
+@Composable
+private fun VaultChangePasswordDialog(
+    title: String,
+    confirmLabel: String,
+    onChangeMasterPassword: suspend (String, String) -> VaultCreationResult,
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var oldPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var oldError by remember { mutableStateOf<String?>(null) }
+    var newError by remember { mutableStateOf<String?>(null) }
+    val passwordEmptyMessage = stringResource(Res.string.vault_password_empty)
+    val passwordMismatchMessage = stringResource(Res.string.vault_password_mismatch)
+    val passwordWrongMessage = stringResource(Res.string.vault_password_wrong)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                OutlinedTextField(
+                    value = oldPassword,
+                    onValueChange = { input ->
+                        oldPassword = input
+                        oldError = null
+                    },
+                    label = { Text(text = stringResource(Res.string.vault_password_old_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    isError = oldError != null,
+                    supportingText = oldError?.let { message ->
+                        { Text(text = message) }
+                    },
+                )
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { input ->
+                        newPassword = input
+                        newError = null
+                    },
+                    label = { Text(text = stringResource(Res.string.vault_password_new_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    isError = newError != null,
+                    supportingText = newError?.let { message ->
+                        { Text(text = message) }
+                    },
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { input ->
+                        confirmPassword = input
+                        newError = null
+                    },
+                    label = { Text(text = stringResource(Res.string.vault_password_new_confirm_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    isError = newError != null,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        oldError = null
+                        newError = null
+                        // 1. 本地校验旧密码、新密码非空且两次新密码输入一致
+                        if (oldPassword.isBlank()) {
+                            oldError = passwordEmptyMessage
+                            return@launch
+                        }
+                        if (newPassword.isBlank()) {
+                            newError = passwordEmptyMessage
+                            return@launch
+                        }
+                        if (newPassword != confirmPassword) {
+                            newError = passwordMismatchMessage
+                            return@launch
+                        }
+
+                        // 2. 提交给服务，旧密码错误回显到旧密码框，成功后关闭对话框
+                        when (val result = onChangeMasterPassword(oldPassword, newPassword)) {
+                            VaultCreationResult.PasswordChanged -> onDismiss()
+                            VaultCreationResult.WrongPassword -> oldError = passwordWrongMessage
+                            VaultCreationResult.EmptyPassword -> oldError = passwordEmptyMessage
+                            else -> Unit
+                        }
+                    }
+                },
+            ) {
+                Text(text = confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.vault_action_cancel))
+            }
+        },
+    )
+}
+
 @Preview
 @Composable
 private fun VaultManageScreenPreview() {
@@ -390,6 +516,7 @@ private fun VaultManageScreenPreview() {
             onSelectVault = {},
             onCreateVault = { _, _ -> VaultCreationResult.BlankName },
             onRenameVault = { _, _ -> VaultCreationResult.NotFound },
+            onChangeMasterPassword = { _, _, _ -> VaultCreationResult.NotFound },
             onDeleteVault = { _, _ -> VaultCreationResult.NotFound },
             modifier = Modifier.fillMaxSize(),
         )

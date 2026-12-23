@@ -148,6 +148,55 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
         return true
     }
 
+    /** 校验旧主密码后以新主密码重新包装同一数据密钥，字段密文无需重写。 */
+    suspend fun changeMasterPassword(
+        vaultId: String,
+        oldPassword: String,
+        newPassword: String,
+        now: Long,
+    ): VaultCreationResult {
+        // 1. 目标存在且两个密码均非空
+        if (vaultDao.findById(vaultId) == null) return VaultCreationResult.NotFound
+        if (oldPassword.isBlank() || newPassword.isBlank()) return VaultCreationResult.EmptyPassword
+
+        // 2. 用旧主密码解开密码包装，密码不符时拒绝修改
+        val wrapper = vaultKeyDao.find(vaultId, VaultKeyWrapperType.PASSWORD) ?: return VaultCreationResult.WrongPassword
+        val dataKey = VaultCrypto.unwrapPasswordWrapper(oldPassword, wrapper.payload)
+            ?: return VaultCreationResult.WrongPassword
+
+        // 3. 用新主密码包装同一数据密钥并更新记录
+        vaultKeyDao.updatePayload(
+            vaultId = vaultId,
+            wrapperType = VaultKeyWrapperType.PASSWORD,
+            payload = VaultCrypto.createPasswordWrapper(newPassword, dataKey),
+            updatedAt = now,
+        )
+
+        // 4. 平台密钥库可用时用同一数据密钥重建系统密钥包装
+        val keyStore = PlatformKeyStore()
+        if (keyStore.isAvailable()) {
+            keyStore.remove(vaultId)
+            val wrapped = keyStore.wrap(vaultId, dataKey)
+            if (wrapped != null) {
+                if (vaultKeyDao.find(vaultId, VaultKeyWrapperType.SYSTEM) != null) {
+                    vaultKeyDao.updatePayload(vaultId, VaultKeyWrapperType.SYSTEM, wrapped, now)
+                } else {
+                    vaultKeyDao.insert(
+                        VaultKeyEntity(
+                            id = newKeyId(now),
+                            vaultId = vaultId,
+                            wrapperType = VaultKeyWrapperType.SYSTEM,
+                            payload = wrapped,
+                            createdAt = now,
+                            updatedAt = now,
+                        ),
+                    )
+                }
+            }
+        }
+        return VaultCreationResult.PasswordChanged
+    }
+
     fun lockVault(vaultId: String) = session.lock(vaultId)
 
     fun lockAll() = session.lockAll()

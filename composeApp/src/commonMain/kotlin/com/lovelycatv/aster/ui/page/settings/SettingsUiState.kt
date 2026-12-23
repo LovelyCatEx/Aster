@@ -1,6 +1,7 @@
 package com.lovelycatv.aster.ui.page.settings
 
 import com.lovelycatv.aster.i18n.AppLocale
+import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 
 internal data class SettingsUiState(
@@ -10,6 +11,7 @@ internal data class SettingsUiState(
     val itemCount: Int,
     val languageTag: String,
     val appearanceTag: String,
+    val autoLockTag: String,
     val autofillSupported: Boolean,
 )
 
@@ -19,6 +21,7 @@ internal fun settingsUiState(
     itemCount: Int,
     languageTag: String,
     appearanceTag: String,
+    autoLockTag: String,
     autofillSupported: Boolean,
 ): SettingsUiState = SettingsUiState(
     profileName = "Alex Morgan",
@@ -27,6 +30,7 @@ internal fun settingsUiState(
     itemCount = itemCount,
     languageTag = languageTag,
     appearanceTag = appearanceTag,
+    autoLockTag = autoLockTag,
     autofillSupported = autofillSupported,
 )
 
@@ -35,5 +39,6 @@ internal val previewSettingsState = settingsUiState(
     itemCount = 24,
     languageTag = AppLocale.ENGLISH,
     appearanceTag = AppThemeMode.SYSTEM,
+    autoLockTag = AutoLockTimeout.FIVE_MINUTES,
     autofillSupported = true,
 )

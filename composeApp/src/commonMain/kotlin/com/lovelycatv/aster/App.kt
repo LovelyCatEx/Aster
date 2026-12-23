@@ -34,12 +34,15 @@ import com.lovelycatv.aster.ui.page.vault.VaultOnboardingScreen
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
 import com.lovelycatv.aster.ui.page.vault.VaultUnlockScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
+import com.lovelycatv.aster.ui.rememberAppForeground
 import com.lovelycatv.aster.ui.rememberNativeBottomInset
+import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.syncNativeTabTitles
 import com.lovelycatv.aster.ui.syncNativeTheme
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.currentTimeMillis
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
@@ -74,6 +77,7 @@ fun App(fixedTabIndex: Int? = null) {
     LaunchedEffect(preferenceService) {
         preferenceService.getString(AppLocale.PREFERENCE_KEY)?.let(AppLocale::apply)
         preferenceService.getString(AppThemeMode.PREFERENCE_KEY)?.let(AppThemeMode::apply)
+        preferenceService.getString(AutoLockTimeout.PREFERENCE_KEY)?.let(AutoLockTimeout::apply)
     }
     LaunchedEffect(AppLocale.current) {
         // 把当前语言的底部导航标签同步给平台原生导航
@@ -90,6 +94,30 @@ fun App(fixedTabIndex: Int? = null) {
         AppThemeMode.LIGHT -> false
         AppThemeMode.DARK -> true
         else -> isSystemInDarkTheme()
+    }
+    val foreground = rememberAppForeground()
+    var backgroundedAt by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(foreground) {
+        // 1. 退到后台或桌面窗口失焦时记录时刻，非「从不」时按计时锁定
+        if (!foreground) {
+            backgroundedAt = currentTimeMillis()
+            val timeout = AutoLockTimeout.timeoutMillis() ?: return@LaunchedEffect
+            if (timeout == 0L) {
+                vaultService.lockAll()
+            } else {
+                delay(timeout)
+                vaultService.lockAll()
+            }
+            return@LaunchedEffect
+        }
+
+        // 2. 回到前台时补判后台挂起期间经过的时长，避免系统暂停计时器导致未锁定
+        val since = backgroundedAt ?: return@LaunchedEffect
+        backgroundedAt = null
+        val timeout = AutoLockTimeout.timeoutMillis() ?: return@LaunchedEffect
+        if (currentTimeMillis() - since >= timeout) {
+            vaultService.lockAll()
+        }
     }
     AsterTheme(darkTheme = darkTheme) {
         val background = MaterialTheme.colorScheme.background

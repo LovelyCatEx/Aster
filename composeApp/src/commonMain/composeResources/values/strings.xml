@@ -53,6 +53,9 @@
     <string name="vault_onboarding_action_create">Create</string>
 
     <string name="vault_password_label">Master password</string>
+    <string name="vault_password_old_label">Current master password</string>
+    <string name="vault_password_new_label">New master password</string>
+    <string name="vault_password_new_confirm_label">Confirm new master password</string>
     <string name="vault_password_confirm_label">Confirm master password</string>
     <string name="vault_password_empty">Master password is required.</string>
     <string name="vault_password_mismatch">Master passwords do not match.</string>
@@ -73,6 +76,7 @@
     <string name="vault_manage_name_duplicate">A vault with this name already exists.</string>
     <string name="vault_manage_action_create">Create</string>
     <string name="vault_manage_action_rename">Rename</string>
+    <string name="vault_manage_action_change_password">Change master password</string>
     <string name="vault_manage_current">Current</string>
     <string name="vault_manage_item_count">%1$d items</string>
     <string name="vault_manage_delete_title">Delete vault?</string>
@@ -92,6 +96,13 @@
     <string name="settings_appearance_light">Light</string>
     <string name="settings_appearance_dark">Dark</string>
     <string name="settings_appearance_dialog_subtitle">Choose the theme used across the app.</string>
+    <string name="settings_auto_lock">Auto-lock</string>
+    <string name="settings_auto_lock_dialog_subtitle">Lock vaults automatically after the app stays in the background for the selected duration.</string>
+    <string name="auto_lock_immediate">Immediately</string>
+    <string name="auto_lock_1m">1 minute</string>
+    <string name="auto_lock_5m">5 minutes</string>
+    <string name="auto_lock_15m">15 minutes</string>
+    <string name="auto_lock_never">Never</string>
     <string name="settings_dialog_confirm">Confirm</string>
     <string name="settings_dialog_cancel">Cancel</string>
     <string name="settings_language">Language</string>

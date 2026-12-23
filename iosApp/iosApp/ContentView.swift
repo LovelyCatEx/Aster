@@ -19,6 +19,7 @@ struct ComposeView: UIViewControllerRepresentable {
 }
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tabTitles: [String] = ["Vault", "Favorites", "Security", "Settings"]
     @State private var selectedTab: Int = 0
     @State private var themeMode: String = "system"
@@ -26,15 +27,21 @@ struct ContentView: View {
     @State private var backgroundColor: Color = Color(red: 0xF8 / 255, green: 0xF9 / 255, blue: 1)
 
     var body: some View {
-        // 底部导航使用 iOS 原生 TabView，iOS 26 上自动呈现液态玻璃样式
-        TabView(selection: $selectedTab) {
-            tab(index: 0, systemImage: "key", selectedSystemImage: "key.fill")
-            tab(index: 1, systemImage: "star", selectedSystemImage: "star.fill")
-            tab(index: 2, systemImage: "checkmark.shield", selectedSystemImage: "checkmark.shield.fill")
-            tab(index: 3, systemImage: "gearshape", selectedSystemImage: "gearshape.fill")
+        // 离开前台时用背景色遮挡内容，避免应用切换预览泄露保险库界面
+        ZStack {
+            // 底部导航使用 iOS 原生 TabView，iOS 26 上自动呈现液态玻璃样式
+            TabView(selection: $selectedTab) {
+                tab(index: 0, systemImage: "key", selectedSystemImage: "key.fill")
+                tab(index: 1, systemImage: "star", selectedSystemImage: "star.fill")
+                tab(index: 2, systemImage: "checkmark.shield", selectedSystemImage: "checkmark.shield.fill")
+                tab(index: 3, systemImage: "gearshape", selectedSystemImage: "gearshape.fill")
+            }
+            .tint(primaryColor)
+            .preferredColorScheme(preferredScheme)
+            if scenePhase != .active {
+                backgroundColor.ignoresSafeArea()
+            }
         }
-        .tint(primaryColor)
-        .preferredColorScheme(preferredScheme)
         .background(backgroundColor.ignoresSafeArea())
         .onAppear {
             IosTabTitles.shared.onChange = { titles in

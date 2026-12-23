@@ -53,6 +53,9 @@
     <string name="vault_onboarding_action_create">创建</string>
 
     <string name="vault_password_label">主密码</string>
+    <string name="vault_password_old_label">当前主密码</string>
+    <string name="vault_password_new_label">新主密码</string>
+    <string name="vault_password_new_confirm_label">确认新主密码</string>
     <string name="vault_password_confirm_label">确认主密码</string>
     <string name="vault_password_empty">主密码不能为空</string>
     <string name="vault_password_mismatch">两次输入的主密码不一致</string>
@@ -73,6 +76,7 @@
     <string name="vault_manage_name_duplicate">名称已存在</string>
     <string name="vault_manage_action_create">新建</string>
     <string name="vault_manage_action_rename">重命名</string>
+    <string name="vault_manage_action_change_password">修改主密码</string>
     <string name="vault_manage_current">当前</string>
     <string name="vault_manage_item_count">%1$d 个条目</string>
     <string name="vault_manage_delete_title">删除保险库？</string>
@@ -92,6 +96,13 @@
     <string name="settings_appearance_light">浅色</string>
     <string name="settings_appearance_dark">深色</string>
     <string name="settings_appearance_dialog_subtitle">选择应用主题。</string>
+    <string name="settings_auto_lock">自动锁定</string>
+    <string name="settings_auto_lock_dialog_subtitle">退到后台超过所选时长后自动锁定保险库。</string>
+    <string name="auto_lock_immediate">立即</string>
+    <string name="auto_lock_1m">1 分钟</string>
+    <string name="auto_lock_5m">5 分钟</string>
+    <string name="auto_lock_15m">15 分钟</string>
+    <string name="auto_lock_never">从不</string>
     <string name="settings_dialog_confirm">确认</string>
     <string name="settings_dialog_cancel">取消</string>
     <string name="settings_language">语言</string>

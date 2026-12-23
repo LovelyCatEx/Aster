@@ -354,6 +354,9 @@ internal fun VaultHost(
                     onRenameVault = { vaultId, name ->
                         vaultService.renameVault(vaultId, name, currentTimeMillis())
                     },
+                    onChangeMasterPassword = { vaultId, oldPassword, newPassword ->
+                        vaultService.changeMasterPassword(vaultId, oldPassword, newPassword, currentTimeMillis())
+                    },
                     onDeleteVault = { vaultId, password ->
                         vaultService.deleteVault(vaultId, password)
                     },

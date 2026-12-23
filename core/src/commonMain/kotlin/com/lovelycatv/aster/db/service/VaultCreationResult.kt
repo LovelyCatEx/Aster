@@ -36,4 +36,7 @@ sealed interface VaultCreationResult {
 
     /** 主密码与保险库密钥包装不匹配。 */
     data object WrongPassword : VaultCreationResult
+
+    /** 主密码修改成功。 */
+    data object PasswordChanged : VaultCreationResult
 }

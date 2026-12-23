@@ -243,7 +243,67 @@ class VaultServiceTest {
         }
     }
 
+    @Test
+    fun changeMasterPasswordRepackagesSameDataKey() = runBlocking {
+        val database = createDatabase()
+        try {
+            val session = VaultSession()
+            val vaultService = VaultService(database, session)
+            val itemService = ItemService(database, session)
+            val created = vaultService.createVault("Personal", PASSWORD, now = 1L)
+            assertIs<VaultCreationResult.Created>(created)
+            itemService.createItem(
+                vaultId = created.vault.id,
+                typeId = BuiltinTypeIds.LOGIN,
+                title = "GitHub",
+                fields = mapOf("username" to "octocat"),
+                now = 2L,
+            )
+
+            assertEquals(
+                VaultCreationResult.EmptyPassword,
+                vaultService.changeMasterPassword(created.vault.id, "   ", NEW_PASSWORD, now = 3L),
+            )
+            assertEquals(
+                VaultCreationResult.EmptyPassword,
+                vaultService.changeMasterPassword(created.vault.id, PASSWORD, "   ", now = 3L),
+            )
+            assertEquals(
+                VaultCreationResult.WrongPassword,
+                vaultService.changeMasterPassword(created.vault.id, "wrong-password", NEW_PASSWORD, now = 3L),
+            )
+
+            val changed = vaultService.changeMasterPassword(created.vault.id, PASSWORD, NEW_PASSWORD, now = 4L)
+            assertEquals(VaultCreationResult.PasswordChanged, changed)
+
+            val newSession = VaultSession()
+            val reopened = VaultService(database, newSession)
+            assertTrue(!reopened.unlockVault(created.vault.id, PASSWORD))
+            assertTrue(reopened.unlockVault(created.vault.id, NEW_PASSWORD))
+            val details = ItemService(database, newSession).observeItemDetails(created.vault.id).first()
+            assertEquals("GitHub", details.single().item.title)
+            assertEquals("octocat", details.single().fields.single().value)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun changeMasterPasswordRejectsUnknownVault() = runBlocking {
+        val database = createDatabase()
+        try {
+            val service = VaultService(database, VaultSession())
+            assertEquals(
+                VaultCreationResult.NotFound,
+                service.changeMasterPassword("vault-missing", PASSWORD, NEW_PASSWORD, now = 1L),
+            )
+        } finally {
+            database.close()
+        }
+    }
+
     private companion object {
         const val PASSWORD = "master-password"
+        const val NEW_PASSWORD = "new-master-password"
     }
 }

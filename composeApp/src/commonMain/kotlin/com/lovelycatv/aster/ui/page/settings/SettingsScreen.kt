@@ -34,6 +34,13 @@ import com.lovelycatv.aster.resources.settings_appearance_dark
 import com.lovelycatv.aster.resources.settings_appearance_dialog_subtitle
 import com.lovelycatv.aster.resources.settings_appearance_light
 import com.lovelycatv.aster.resources.settings_appearance_system
+import com.lovelycatv.aster.resources.settings_auto_lock
+import com.lovelycatv.aster.resources.settings_auto_lock_dialog_subtitle
+import com.lovelycatv.aster.resources.auto_lock_15m
+import com.lovelycatv.aster.resources.auto_lock_1m
+import com.lovelycatv.aster.resources.auto_lock_5m
+import com.lovelycatv.aster.resources.auto_lock_immediate
+import com.lovelycatv.aster.resources.auto_lock_never
 import com.lovelycatv.aster.resources.settings_autofill
 import com.lovelycatv.aster.resources.settings_autofill_open_settings
 import com.lovelycatv.aster.resources.settings_autofill_unsupported
@@ -60,11 +67,13 @@ import com.lovelycatv.aster.ui.component.AsterDialogOption
 import com.lovelycatv.aster.ui.component.AsterMessageDialog
 import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
+import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.DocumentIcon
 import com.lovelycatv.aster.ui.component.icon.FilterIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.ShieldIcon
+import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import org.jetbrains.compose.resources.stringResource
@@ -75,11 +84,13 @@ internal fun SettingsScreen(
     modifier: Modifier = Modifier,
     onSelectLanguage: (String) -> Unit = {},
     onSelectAppearance: (String) -> Unit = {},
+    onSelectAutoLock: (String) -> Unit = {},
     onEnableAutofill: () -> Unit = {},
     onManageVaults: () -> Unit = {},
 ) {
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
+    var showAutoLockDialog by remember { mutableStateOf(false) }
     var showComingSoonDialog by remember { mutableStateOf(false) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -96,6 +107,12 @@ internal fun SettingsScreen(
                     label = stringResource(Res.string.settings_appearance),
                     value = appearanceLabel(state.appearanceTag),
                     onClick = { showAppearanceDialog = true },
+                )
+                SettingsRow(
+                    icon = { ClockIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
+                    label = stringResource(Res.string.settings_auto_lock),
+                    value = autoLockLabel(state.autoLockTag),
+                    onClick = { showAutoLockDialog = true },
                 )
                 SettingsRow(
                     icon = { DocumentIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
@@ -154,6 +171,16 @@ internal fun SettingsScreen(
                 onSelect = { tag ->
                     showLanguageDialog = false
                     onSelectLanguage(tag)
+                },
+            )
+        }
+        if (showAutoLockDialog) {
+            AutoLockDialog(
+                selectedTag = state.autoLockTag,
+                onDismiss = { showAutoLockDialog = false },
+                onSelect = { tag ->
+                    showAutoLockDialog = false
+                    onSelectAutoLock(tag)
                 },
             )
         }
@@ -317,10 +344,40 @@ private fun LanguageDialog(
 }
 
 @Composable
+private fun AutoLockDialog(
+    selectedTag: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    var pendingTag by remember { mutableStateOf(selectedTag) }
+    AsterOptionDialog(
+        title = stringResource(Res.string.settings_auto_lock),
+        description = stringResource(Res.string.settings_auto_lock_dialog_subtitle),
+        options = AutoLockTimeout.supportedTags.map { tag ->
+            AsterDialogOption(key = tag, label = autoLockLabel(tag), selected = tag == pendingTag)
+        },
+        onOptionClick = { pendingTag = it },
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(Res.string.settings_dialog_confirm),
+        onConfirm = { onSelect(pendingTag) },
+        dismissLabel = stringResource(Res.string.settings_dialog_cancel),
+    )
+}
+
+@Composable
 private fun appearanceLabel(tag: String): String = when (tag) {
     AppThemeMode.LIGHT -> stringResource(Res.string.settings_appearance_light)
     AppThemeMode.DARK -> stringResource(Res.string.settings_appearance_dark)
     else -> stringResource(Res.string.settings_appearance_system)
+}
+
+@Composable
+private fun autoLockLabel(tag: String): String = when (tag) {
+    AutoLockTimeout.IMMEDIATE -> stringResource(Res.string.auto_lock_immediate)
+    AutoLockTimeout.ONE_MINUTE -> stringResource(Res.string.auto_lock_1m)
+    AutoLockTimeout.FIVE_MINUTES -> stringResource(Res.string.auto_lock_5m)
+    AutoLockTimeout.FIFTEEN_MINUTES -> stringResource(Res.string.auto_lock_15m)
+    else -> stringResource(Res.string.auto_lock_never)
 }
 
 @Composable
