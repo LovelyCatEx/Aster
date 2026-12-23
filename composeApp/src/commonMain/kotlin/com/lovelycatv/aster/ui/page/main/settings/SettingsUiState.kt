@@ -1,4 +1,4 @@
-package com.lovelycatv.aster.ui.page.settings
+package com.lovelycatv.aster.ui.page.main.settings
 
 import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.ui.security.AutoLockTimeout

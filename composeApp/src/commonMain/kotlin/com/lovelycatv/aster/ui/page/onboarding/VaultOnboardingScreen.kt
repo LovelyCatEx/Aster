@@ -1,4 +1,4 @@
-package com.lovelycatv.aster.ui.page.vault
+package com.lovelycatv.aster.ui.page.onboarding
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +41,7 @@ import com.lovelycatv.aster.resources.vault_password_label
 import com.lovelycatv.aster.resources.vault_password_mismatch
 import com.lovelycatv.aster.resources.vault_password_recovery_hint
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
+import com.lovelycatv.aster.ui.page.vaultmanage.VaultNameErrorText
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.Debouncer
 import kotlinx.coroutines.launch

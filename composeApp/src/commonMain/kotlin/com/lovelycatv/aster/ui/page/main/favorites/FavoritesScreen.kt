@@ -1,4 +1,4 @@
-package com.lovelycatv.aster.ui.page.favorites
+package com.lovelycatv.aster.ui.page.main.favorites
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,9 +15,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_favorites_empty
-import com.lovelycatv.aster.ui.page.vault.VaultItemCardList
-import com.lovelycatv.aster.ui.page.vault.VaultItemUi
-import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
+import com.lovelycatv.aster.ui.page.main.VaultItemCardList
+import com.lovelycatv.aster.ui.page.main.VaultItemUi
+import com.lovelycatv.aster.ui.page.main.previewVaultHomeState
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import org.jetbrains.compose.resources.stringResource
 

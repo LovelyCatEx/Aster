@@ -1,4 +1,4 @@
-package com.lovelycatv.aster.ui.page.vault
+package com.lovelycatv.aster.ui.page.main
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable

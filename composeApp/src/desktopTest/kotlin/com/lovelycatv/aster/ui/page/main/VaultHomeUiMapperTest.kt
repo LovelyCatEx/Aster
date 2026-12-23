@@ -1,4 +1,4 @@
-package com.lovelycatv.aster.ui.page.vault
+package com.lovelycatv.aster.ui.page.main
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver

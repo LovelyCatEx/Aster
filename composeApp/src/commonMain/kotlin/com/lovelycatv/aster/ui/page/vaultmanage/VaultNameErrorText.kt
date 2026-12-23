@@ -1,4 +1,4 @@
-package com.lovelycatv.aster.ui.page.vault
+package com.lovelycatv.aster.ui.page.vaultmanage
 
 import androidx.compose.runtime.Composable
 import com.lovelycatv.aster.db.service.VaultCreationResult

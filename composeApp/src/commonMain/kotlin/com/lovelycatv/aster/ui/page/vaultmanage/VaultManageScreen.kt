@@ -1,4 +1,4 @@
-package com.lovelycatv.aster.ui.page.vault
+package com.lovelycatv.aster.ui.page.vaultmanage
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -56,6 +56,8 @@ import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.AddIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
+import com.lovelycatv.aster.ui.page.main.VaultSummaryUi
+import com.lovelycatv.aster.ui.page.unlock.VaultPasswordDialog
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.Debouncer
 import kotlinx.coroutines.launch

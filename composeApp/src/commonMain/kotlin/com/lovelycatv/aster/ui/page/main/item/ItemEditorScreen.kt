@@ -1,4 +1,4 @@
-package com.lovelycatv.aster.ui.page.vault
+package com.lovelycatv.aster.ui.page.main.item
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -93,13 +93,16 @@ import com.lovelycatv.aster.ui.component.icon.PersonIcon
 import com.lovelycatv.aster.ui.component.icon.QrCodeIcon
 import com.lovelycatv.aster.ui.component.icon.RefreshIcon
 import com.lovelycatv.aster.ui.component.icon.VisibleIcon
+import com.lovelycatv.aster.ui.page.main.VaultItemCardList
+import com.lovelycatv.aster.ui.page.main.VaultItemUi
+import com.lovelycatv.aster.ui.page.main.previewVaultHomeState
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlin.random.Random
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun SchemaEditorScreen(
+internal fun ItemEditorScreen(
     schema: SchemaTypeDefinition,
     vaultName: String,
     onCancel: () -> Unit,
@@ -852,7 +855,7 @@ private class MaskOffsetMapping(
 
 @Preview
 @Composable
-private fun SchemaEditorScreenPreview() {
+private fun ItemEditorScreenPreview() {
     val schema = remember {
         SchemaDefinitionParser.parse(
             """
@@ -870,7 +873,7 @@ private fun SchemaEditorScreenPreview() {
         )
     }
     AsterTheme {
-        SchemaEditorScreen(
+        ItemEditorScreen(
             schema = schema,
             vaultName = previewVaultHomeState.vaultName,
             onCancel = {},

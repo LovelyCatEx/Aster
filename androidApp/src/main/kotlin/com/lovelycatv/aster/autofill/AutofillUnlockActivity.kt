@@ -14,7 +14,7 @@ import com.lovelycatv.aster.crypto.AndroidBiometricContext
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
-import com.lovelycatv.aster.ui.page.vault.VaultUnlockScreen
+import com.lovelycatv.aster.ui.page.unlock.VaultUnlockScreen
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent

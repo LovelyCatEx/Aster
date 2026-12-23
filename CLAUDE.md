@@ -28,7 +28,7 @@
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/i18n/` | 界面语言切换与多语言文案解析 |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/theme/` | 主题：`AsterTheme`，完整 Material 3 色彩角色与默认 shapes、typography |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/component/` | 跨页面通用组件与 `icon/` 下的自绘图标 |
-| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/page/` | 业务页面，一页一目录（如 `page/vault/`） |
+| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/page/` | 业务页面：应用根 `root/`、引导 `onboarding/`、解锁 `unlock/`、主界面 `main/`、保险库管理 `vaultmanage/` |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/di/` | Koin 模块，统一注册数据库与数据服务 |
 | `androidApp/` | Android 应用入口（`AsterApplication`、`MainActivity`）与自动填充服务 `AsterAutofillService` |
 | `iosApp/` | iOS 的 Xcode 工程与 SwiftUI 壳 |
@@ -73,7 +73,8 @@
 
 - `ui/theme/`：只放主题配置（`AsterTheme`：完整 Material 3 色彩角色、默认 `Shapes` 与 `Typography`），不依赖其它界面层，不新建 token 对象。
 - `ui/component/`：跨页面复用的通用组件，命名描述 UI 语义，不使用业务或页面词汇，不放业务数据；自绘图标集中在 `ui/component/icon/`。
-- `ui/page/<page>/`：业务页面，一页一目录。`XxxScreen.kt` 承载页面组装与页面私有的区块组件（如头部、卡片、列表、底部栏），同一页面的组件可按内聚写入同一文件或少量文件，不强制一组件一文件；页面私有的展示模型与示例数据放同目录；被第二个页面使用时才上提到 `component`。
+- `ui/page/` 固定为一个根加四个页面目录。`root/` 是应用根：`AppRoot` 按类型定义就绪状态与当前库解锁状态在引导、解锁与主界面之间切换，`RootHost` 用 `NavDisplay` 承载根级路由（主界面与保险库管理），切库密码弹窗也挂在这一层。`onboarding/`（无库引导）、`unlock/`（解锁与主密码弹窗）、`main/`（主界面）、`vaultmanage/`（保险库管理）与根平级；`main/` 下的 `vault`、`favorites`、`security`、`settings` 是四个子页面，`item` 放条目详情与编辑，`MainHost` 承载主界面内部的返回栈，子页面不进入根级路由。
+- `ui/page/<page>/`：`XxxScreen.kt` 承载页面组装与页面私有的区块组件（如头部、卡片、列表、底部栏），同一页面的组件可按内聚写入同一文件或少量文件，不强制一组件一文件；页面私有的展示模型与示例数据放同目录；被第二个页面使用时才上提到 `component`。
 - 预览只加在页面主入口与独立主视图（如 `App`、`XxxScreen`、底部抽屉），页面内部私有组件、通用组件与图标不单独写预览；预览函数命名为 `XxxPreview`，与主入口同文件并包裹 `AsterTheme`，无参主入口直接标注 `@Preview` 即可。
 - 组件文件与组件同名。
 

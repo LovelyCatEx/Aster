@@ -1,4 +1,4 @@
-package com.lovelycatv.aster.ui.page.settings
+package com.lovelycatv.aster.ui.page.main.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
