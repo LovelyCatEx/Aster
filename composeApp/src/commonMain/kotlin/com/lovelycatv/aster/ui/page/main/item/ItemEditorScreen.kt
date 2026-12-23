@@ -78,8 +78,11 @@ import com.lovelycatv.aster.resources.vault_editor_strength_strong
 import com.lovelycatv.aster.resources.vault_editor_strength_weak
 import com.lovelycatv.aster.resources.vault_editor_totp_secret_invalid
 import com.lovelycatv.aster.resources.vault_otp_copied
+import com.lovelycatv.aster.resources.vault_scanner_invalid_code
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.AsterTypeIcon
+import com.lovelycatv.aster.ui.component.QrScannerDialog
+import com.lovelycatv.aster.ui.component.isQrScannerSupported
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
@@ -92,6 +95,7 @@ import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.PersonIcon
 import com.lovelycatv.aster.ui.component.icon.QrCodeIcon
 import com.lovelycatv.aster.ui.component.icon.RefreshIcon
+import com.lovelycatv.aster.ui.component.icon.ScanIcon
 import com.lovelycatv.aster.ui.component.icon.VisibleIcon
 import com.lovelycatv.aster.ui.page.main.VaultItemCardList
 import com.lovelycatv.aster.ui.page.main.VaultItemUi
@@ -118,6 +122,9 @@ internal fun ItemEditorScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val otpCopiedMessage = stringResource(Res.string.vault_otp_copied)
+    val invalidQrMessage = stringResource(Res.string.vault_scanner_invalid_code)
+    val scannerSupported = remember { isQrScannerSupported() }
+    var showScanner by remember { mutableStateOf(false) }
     val stateKey = schema.typeId to itemId
     var title by remember(stateKey) { mutableStateOf(initialTitle) }
     var values by remember(stateKey) {
@@ -223,6 +230,7 @@ internal fun ItemEditorScreen(
                     val referenceTitle = referenceItems
                         .firstOrNull { item -> item.id == values[field.key] }
                         ?.title
+                    val isTotpSecret = schema.typeId == BuiltinTypeIds.TOTP && field.key == "secret"
                     SchemaFieldInput(
                         field = if (field.isRequired(values)) {
                             field.copy(label = "${field.label} *")
@@ -233,17 +241,18 @@ internal fun ItemEditorScreen(
                         onValueChange = { value ->
                             values = applyFieldValue(schema.typeId, field.key, value, values)
                         },
-                        error = if (schema.typeId == BuiltinTypeIds.TOTP && field.key == "secret") {
-                            totpSecretError
-                        } else {
-                            null
-                        },
+                        error = if (isTotpSecret) totpSecretError else null,
                         referenceTitle = referenceTitle,
                         leading = fieldLeadingIcon(
                             field = field,
-                            isTotpSecret = schema.typeId == BuiltinTypeIds.TOTP && field.key == "secret",
+                            isTotpSecret = isTotpSecret,
                         ),
                         onPickReference = { pickerField = field },
+                        onScanQr = if (scannerSupported && isTotpSecret) {
+                            { showScanner = true }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -266,6 +275,22 @@ internal fun ItemEditorScreen(
             },
         )
     }
+    if (showScanner) {
+        QrScannerDialog(
+            onDismiss = { showScanner = false },
+            onScanned = { raw ->
+                showScanner = false
+                if (OtpAuthUriParser.parse(raw) == null) {
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(invalidQrMessage)
+                    }
+                } else {
+                    values = applyFieldValue(schema.typeId, "secret", raw, values)
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -277,13 +302,14 @@ private fun SchemaFieldInput(
     referenceTitle: String? = null,
     leading: (@Composable () -> Unit)? = null,
     onPickReference: () -> Unit = {},
+    onScanQr: (() -> Unit)? = null,
 ) {
     when (field.kind) {
         SchemaFieldKind.ENUM -> SchemaEnumInput(field, value, onValueChange)
         SchemaFieldKind.BOOLEAN -> SchemaBooleanInput(field, value, onValueChange)
         SchemaFieldKind.PHONE -> SchemaPhoneInput(field, value, onValueChange)
         SchemaFieldKind.REFERENCE -> SchemaReferenceInput(field, referenceTitle, leading, onPickReference)
-        else -> SchemaTextInput(field, value, onValueChange, error, leading)
+        else -> SchemaTextInput(field, value, onValueChange, error, leading, onScanQr)
     }
 }
 
@@ -507,6 +533,7 @@ private fun SchemaTextInput(
     onValueChange: (String) -> Unit,
     error: String? = null,
     leading: (@Composable () -> Unit)? = null,
+    onScanQr: (() -> Unit)? = null,
 ) {
     var revealed by remember(field.key) { mutableStateOf(false) }
     val isCardNumber = field.format?.contains('#') == true
@@ -547,13 +574,22 @@ private fun SchemaTextInput(
         }
         onValueChange(next)
     }
-    val trailing: (@Composable () -> Unit)? = if (field.protected) {
+    val trailing: (@Composable () -> Unit)? = if (field.protected || onScanQr != null) {
         {
-            IconButton(onClick = { revealed = !revealed }) {
-                if (revealed) {
-                    HiddenIcon(iconSize = 24.dp, tint = LocalContentColor.current)
-                } else {
-                    VisibleIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onScanQr != null) {
+                    IconButton(onClick = onScanQr) {
+                        ScanIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                    }
+                }
+                if (field.protected) {
+                    IconButton(onClick = { revealed = !revealed }) {
+                        if (revealed) {
+                            HiddenIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                        } else {
+                            VisibleIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                        }
+                    }
                 }
             }
         }

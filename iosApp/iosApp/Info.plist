@@ -6,5 +6,7 @@
         <true/>
         <key>NSFaceIDUsageDescription</key>
         <string>Unlock the vault with Face ID.</string>
+        <key>NSCameraUsageDescription</key>
+        <string>Scan QR codes to add verification codes.</string>
     </dict>
 </plist>

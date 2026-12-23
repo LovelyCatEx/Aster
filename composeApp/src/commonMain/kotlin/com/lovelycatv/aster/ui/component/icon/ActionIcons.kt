@@ -290,3 +290,24 @@ fun QrCodeIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
         }
     }
 }
+
+@Composable
+fun ScanIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        listOf(
+            listOf(4f to 9f, 4f to 5f, 8f to 5f),
+            listOf(16f to 5f, 20f to 5f, 20f to 9f),
+            listOf(20f to 15f, 20f to 19f, 16f to 19f),
+            listOf(8f to 19f, 4f to 19f, 4f to 15f),
+        ).forEach { corner ->
+            val path = Path().apply {
+                moveTo(corner[0].first * u, corner[0].second * u)
+                lineTo(corner[1].first * u, corner[1].second * u)
+                lineTo(corner[2].first * u, corner[2].second * u)
+            }
+            drawPath(path, tint, style = s)
+        }
+        drawLine(tint, Offset(7f * u, 12f * u), Offset(17f * u, 12f * u), s.width, StrokeCap.Round)
+    }
+}
