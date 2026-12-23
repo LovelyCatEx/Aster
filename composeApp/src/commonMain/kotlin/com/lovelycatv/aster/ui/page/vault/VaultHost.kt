@@ -209,7 +209,7 @@ internal object VaultHomeUiMapper {
         }
     }
 
-    private fun networkLabel(value: String, texts: VaultHomeTexts): String = when (value) {
+    private fun networkLabel(value: String, texts: VaultHomeTexts): String = when (value.lowercase()) {
         "unionpay" -> texts.networkUnionPay
         "visa" -> "Visa"
         "mastercard" -> "Mastercard"

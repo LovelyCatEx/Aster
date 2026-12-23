@@ -35,6 +35,14 @@ class BuiltinTypeCatalogTest {
                 "$typeId 解析错误: ${listener.errors.joinToString()}",
             )
         }
+
+        val enumDefinitions = BuiltinTypeCatalog.readAllEnums()
+        assertEquals(BuiltinTypeCatalog.enumDefinitions.keys, enumDefinitions.keys)
+        enumDefinitions.forEach { (enumId, dsl) ->
+            assertTrue(dsl.contains("enumId = \"$enumId\""), "内置枚举定义缺少 enum 声明 $enumId")
+            val parsed = SchemaDefinitionParser.parseEnum(dsl)
+            assertTrue(parsed.options.isNotEmpty(), "内置枚举定义无成员 $enumId")
+        }
     }
 
     private class RecordingErrorListener : BaseErrorListener() {

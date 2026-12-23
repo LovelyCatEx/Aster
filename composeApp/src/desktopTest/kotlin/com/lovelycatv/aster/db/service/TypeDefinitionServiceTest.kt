@@ -21,7 +21,11 @@ class TypeDefinitionServiceTest {
             .build()
         try {
             val dao = database.typeDefinitionDao()
-            val service = TypeDefinitionService(dao)
+            val service = TypeDefinitionService(dao, database.enumDefinitionDao())
+            EnumDefinitionService(database.enumDefinitionDao()).syncBuiltinDefinitions(
+                BuiltinTypeCatalog.readAllEnums(),
+                now = 10L,
+            )
             val builtins = BuiltinTypeCatalog.readAll()
             service.syncBuiltinDefinitions(builtins, now = 10L)
             val initial = dao.all()

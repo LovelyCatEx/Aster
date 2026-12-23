@@ -28,8 +28,40 @@ import org.antlr.v4.kotlinruntime.Recognizer
 object SchemaDefinitionParser {
     private val TYPE_ARGUMENTS = listOf("typeId", "label", "subtitle", "icon")
     private val FIELD_ARGUMENTS = listOf("key", "type", "label")
+    private val ENUM_ARGUMENTS = listOf("enumId", "label")
+    private val ENUM_VALUE_ARGUMENTS = listOf("value", "label")
 
-    fun parse(dsl: String): SchemaTypeDefinition {
+    fun parse(dsl: String, enums: Map<String, SchemaEnumDefinition> = emptyMap()): SchemaTypeDefinition {
+        val typeCall = parseCalls(dsl).firstOrNull { call -> call.name == "type" }
+            ?: error("类型定义缺少 type 声明")
+        return parseType(typeCall, enums)
+    }
+
+    fun parseEnum(dsl: String): SchemaEnumDefinition {
+        val enumCall = parseCalls(dsl).firstOrNull { call -> call.name == "enum" }
+            ?: error("枚举定义缺少 enum 声明")
+        val arguments = parseNamedArguments(enumCall, ENUM_ARGUMENTS)
+        val enumId = arguments["enumId"]?.expression?.let(::expressionString)
+            ?: error("enum 声明缺少 enumId")
+        val displayName = arguments["label"]?.expression?.let(::expressionString) ?: enumId
+        val block = enumCall.block ?: error("enum 声明缺少定义块")
+        val options = block.statement().mapNotNull { statement ->
+            val valueCall = statement.call()?.let(::parseCall) ?: return@mapNotNull null
+            if (valueCall.name != "value") return@mapNotNull null
+            val valueArguments = parseNamedArguments(valueCall, ENUM_VALUE_ARGUMENTS)
+            val value = valueArguments["value"]?.expression?.let(::expressionString) ?: return@mapNotNull null
+            val label = valueArguments["label"]?.expression?.let(::expressionString) ?: value
+            SchemaEnumOption(value = value, label = label)
+        }
+        return SchemaEnumDefinition(
+            enumId = enumId,
+            displayName = displayName,
+            version = enumCall.version ?: 1,
+            options = options,
+        )
+    }
+
+    private fun parseCalls(dsl: String): List<ParsedCall> {
         val lexer = AsterSchemaLexer(CharStreams.fromString(dsl))
         val errors = SyntaxErrorCollector()
         lexer.removeErrorListeners()
@@ -39,16 +71,12 @@ object SchemaDefinitionParser {
         parser.addErrorListener(errors)
         val program = parser.program()
         check(errors.messages.isEmpty()) {
-            "类型定义解析失败: ${errors.messages.joinToString()}"
+            "定义解析失败: ${errors.messages.joinToString()}"
         }
-        val typeCall = program.statement()
-            .mapNotNull { statement -> statement.call()?.let(::parseCall) }
-            .firstOrNull { call -> call.name == "type" }
-            ?: error("类型定义缺少 type 声明")
-        return parseType(typeCall)
+        return program.statement().mapNotNull { statement -> statement.call()?.let(::parseCall) }
     }
 
-    private fun parseType(call: ParsedCall): SchemaTypeDefinition {
+    private fun parseType(call: ParsedCall, enums: Map<String, SchemaEnumDefinition>): SchemaTypeDefinition {
         val arguments = parseNamedArguments(call, TYPE_ARGUMENTS)
         val typeId = arguments["typeId"]?.expression?.let(::expressionString)
             ?: error("type 声明缺少 typeId")
@@ -62,7 +90,7 @@ object SchemaDefinitionParser {
         block.statement().forEach { statement ->
             val statementCall = statement.call()?.let(::parseCall) ?: return@forEach
             when (statementCall.name) {
-                "field" -> fields += parseField(statementCall)
+                "field" -> fields += parseField(statementCall, enums)
                 "require" -> parseRequirement(statementCall)?.let { requirement ->
                     requirements += requirement
                 }
@@ -148,7 +176,7 @@ object SchemaDefinitionParser {
         }
     }
 
-    private fun parseField(call: ParsedCall): SchemaFieldDefinition {
+    private fun parseField(call: ParsedCall, enums: Map<String, SchemaEnumDefinition>): SchemaFieldDefinition {
         val arguments = parseNamedArguments(call, FIELD_ARGUMENTS)
         val key = arguments["key"]?.expression?.let(::expressionString)
             ?: error("field 声明缺少 key")
@@ -177,8 +205,14 @@ object SchemaDefinitionParser {
             "boolean" -> kind = SchemaFieldKind.BOOLEAN
             "enum" -> {
                 kind = SchemaFieldKind.ENUM
-                options = typeCall.arguments.mapNotNull { argument ->
-                    parseEnumOption(argument.expression)
+                val enumId = namedStringArgument(typeCall, "enumId")
+                options = if (enumId != null) {
+                    val definition = enums[enumId] ?: error("未定义的枚举: $enumId")
+                    definition.options
+                } else {
+                    typeCall.arguments.mapNotNull { argument ->
+                        parseEnumOption(argument.expression)
+                    }
                 }
             }
             "reference" -> {
@@ -196,10 +230,14 @@ object SchemaDefinitionParser {
                 "protected" -> protected = true
                 "required" -> required = true
                 "requiredWhen" -> {
-                    requiredWhen = modifier.arguments.firstOrNull()?.expression?.let(::parseCondition)
+                    requiredWhen = modifier.arguments.firstOrNull()?.expression?.let { expression ->
+                        parseCondition(expression, enums)
+                    }
                 }
                 "visibleWhen" -> {
-                    visibleWhen = modifier.arguments.firstOrNull()?.expression?.let(::parseCondition)
+                    visibleWhen = modifier.arguments.firstOrNull()?.expression?.let { expression ->
+                        parseCondition(expression, enums)
+                    }
                 }
                 "generator" -> {
                     val generatorCall = modifier.arguments.firstOrNull()?.expression?.let(::callFromExpression)
@@ -235,16 +273,19 @@ object SchemaDefinitionParser {
         return SchemaEnumOption(value = value, label = label)
     }
 
-    private fun parseCondition(expression: AsterSchemaParser.ExpressionContext): SchemaCondition = when (expression) {
+    private fun parseCondition(
+        expression: AsterSchemaParser.ExpressionContext,
+        enums: Map<String, SchemaEnumDefinition>,
+    ): SchemaCondition = when (expression) {
         is ConjunctionContext -> SchemaCondition.And(
-            left = parseCondition(requireNotNull(expression.expression(0))),
-            right = parseCondition(requireNotNull(expression.expression(1))),
+            left = parseCondition(requireNotNull(expression.expression(0)), enums),
+            right = parseCondition(requireNotNull(expression.expression(1)), enums),
         )
         is DisjunctionContext -> SchemaCondition.Or(
-            left = parseCondition(requireNotNull(expression.expression(0))),
-            right = parseCondition(requireNotNull(expression.expression(1))),
+            left = parseCondition(requireNotNull(expression.expression(0)), enums),
+            right = parseCondition(requireNotNull(expression.expression(1)), enums),
         )
-        is NotContext -> SchemaCondition.Not(parseCondition(expression.expression()))
+        is NotContext -> SchemaCondition.Not(parseCondition(expression.expression(), enums))
         is ComparisonContext -> {
             val operator = when {
                 expression.EQ() != null -> SchemaComparisonOperator.EQUAL
@@ -255,8 +296,8 @@ object SchemaDefinitionParser {
                 expression.GE() != null -> SchemaComparisonOperator.GREATER_OR_EQUAL
                 else -> null
             }
-            val left = parseCondition(requireNotNull(expression.expression(0)))
-            val right = parseCondition(requireNotNull(expression.expression(1)))
+            val left = parseCondition(requireNotNull(expression.expression(0)), enums)
+            val right = parseCondition(requireNotNull(expression.expression(1)), enums)
             if (operator == null) {
                 SchemaCondition.Unknown("unsupported comparison")
             } else {
@@ -267,26 +308,44 @@ object SchemaDefinitionParser {
             val operator = expression.IDENT().text
             if (operator == "in") {
                 SchemaCondition.In(
-                    value = parseCondition(requireNotNull(expression.expression(0))),
-                    candidates = parseCondition(requireNotNull(expression.expression(1))),
+                    value = parseCondition(requireNotNull(expression.expression(0)), enums),
+                    candidates = parseCondition(requireNotNull(expression.expression(1)), enums),
                 )
             } else {
                 SchemaCondition.Unknown("unsupported infix operator: $operator")
             }
         }
-        is AtomContext -> parsePrimaryCondition(expression.primary())
+        is AtomContext -> parsePrimaryCondition(expression.primary(), enums)
         else -> SchemaCondition.Unknown("unsupported condition expression")
     }
 
-    private fun parsePrimaryCondition(primary: AsterSchemaParser.PrimaryContext): SchemaCondition = when (primary) {
-        is ParenthesizedContext -> parseCondition(primary.expression())
-        is IdentifierValueContext -> SchemaCondition.Identifier(primary.identifier().text)
+    private fun parsePrimaryCondition(
+        primary: AsterSchemaParser.PrimaryContext,
+        enums: Map<String, SchemaEnumDefinition>,
+    ): SchemaCondition = when (primary) {
+        is ParenthesizedContext -> parseCondition(primary.expression(), enums)
+        is IdentifierValueContext -> {
+            val text = primary.identifier().text
+            val enumValue = resolveEnumReference(text, enums)
+            if (enumValue != null) SchemaCondition.Literal(enumValue) else SchemaCondition.Identifier(text)
+        }
         is LiteralValueContext -> SchemaCondition.Literal(parseLiteral(primary.literal()))
         is ListValueContext -> SchemaCondition.ListValue(
-            primary.listLiteral().expression().map(::parseCondition),
+            primary.listLiteral().expression().map { expression -> parseCondition(expression, enums) },
         )
         is CallValueContext -> SchemaCondition.Unknown("unsupported condition call")
         else -> SchemaCondition.Unknown("unsupported condition primary")
+    }
+
+    // 带点标识符按枚举定义归一化为存储值，例如 CardNetwork.visa 解析为 Literal("visa")
+    private fun resolveEnumReference(text: String, enums: Map<String, SchemaEnumDefinition>): String? {
+        if (!text.contains('.')) return null
+        val enumId = text.substringBefore('.')
+        val member = text.substringAfter('.')
+        val definition = enums[enumId] ?: error("未定义的枚举: $enumId")
+        val option = definition.options.firstOrNull { option -> option.value == member }
+            ?: error("枚举 $enumId 不存在成员: $member")
+        return option.value
     }
 
     private data class ParsedArgument(

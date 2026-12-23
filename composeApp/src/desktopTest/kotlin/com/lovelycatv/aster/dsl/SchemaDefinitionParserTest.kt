@@ -9,6 +9,66 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class SchemaDefinitionParserTest {
+    private suspend fun builtinEnums(): Map<String, SchemaEnumDefinition> =
+        BuiltinTypeCatalog.readAllEnums().map { (enumId, dsl) ->
+            enumId to SchemaDefinitionParser.parseEnum(dsl)
+        }.toMap()
+
+    @Test
+    fun parsesEnumDefinitionAndResolvesReferences() = runBlocking {
+        val enums = builtinEnums()
+        val cardNetwork = enums["CARD_NETWORK"]
+        assertNotNull(cardNetwork)
+        assertEquals("{{schema.enum.card_network.label}}", cardNetwork.displayName)
+        assertEquals(
+            listOf("UNIONPAY", "VISA", "MASTERCARD", "OTHER"),
+            cardNetwork.options.map { option -> option.value },
+        )
+
+        val parsed = SchemaDefinitionParser.parse(
+            """
+            type(typeId = "aster.demo", label = "演示") version 1 {
+                field(key = "network", type = enum(enumId = "CARD_NETWORK"), label = "卡组织") {
+                    visibleWhen(network in [CARD_NETWORK.VISA])
+                }
+            }
+            """.trimIndent(),
+            enums,
+        )
+        val field = parsed.fields.single()
+        assertEquals(4, field.options.size)
+        assertTrue(field.visibleWhen!!.isSatisfied(mapOf("network" to "VISA")))
+        assertFalse(field.visibleWhen!!.isSatisfied(mapOf("network" to "UNIONPAY")))
+    }
+
+    @Test
+    fun rejectsUndefinedEnumReferences() = runBlocking {
+        val enums = builtinEnums()
+        assertFailsWith<IllegalStateException> {
+            SchemaDefinitionParser.parse(
+                """
+                type(typeId = "aster.demo", label = "演示") version 1 {
+                    field(key = "network", type = enum(enumId = "Missing"), label = "卡组织")
+                }
+                """.trimIndent(),
+                enums,
+            )
+        }
+        assertFailsWith<IllegalStateException> {
+            SchemaDefinitionParser.parse(
+                """
+                type(typeId = "aster.demo", label = "演示") version 1 {
+                    field(key = "network", type = enum(enumId = "CARD_NETWORK"), label = "卡组织") {
+                        visibleWhen(network in [CARD_NETWORK.UNKNOWN])
+                    }
+                }
+                """.trimIndent(),
+                enums,
+            )
+        }
+        Unit
+    }
+
     @Test
     fun parsesLoginSchema() = runBlocking {
         val schema = SchemaDefinitionParser.parse(BuiltinTypeCatalog.read(BuiltinTypeIds.LOGIN))
@@ -50,7 +110,10 @@ class SchemaDefinitionParserTest {
 
     @Test
     fun parsesBankCardSchemaAndCondition() = runBlocking {
-        val schema = SchemaDefinitionParser.parse(BuiltinTypeCatalog.read(BuiltinTypeIds.BANK_CARD))
+        val schema = SchemaDefinitionParser.parse(
+            BuiltinTypeCatalog.read(BuiltinTypeIds.BANK_CARD),
+            builtinEnums(),
+        )
 
         assertEquals(BuiltinTypeIds.BANK_CARD, schema.typeId)
         assertEquals("{{schema.aster.bank_card.name}}", schema.displayName)
@@ -82,11 +145,12 @@ class SchemaDefinitionParserTest {
 
         val cvv = schema.fields.first { it.key == "cvv" }
         assertTrue(cvv.protected)
-        val condition = cvv.requiredWhen
+        assertTrue(cvv.required)
+        val condition = cvv.visibleWhen
         assertNotNull(condition)
-        assertFalse(condition.isSatisfied(mapOf("card_kind" to "debit", "network" to "visa")))
-        assertFalse(condition.isSatisfied(mapOf("card_kind" to "credit", "network" to "unionpay")))
-        assertTrue(condition.isSatisfied(mapOf("card_kind" to "credit", "network" to "visa")))
+        assertTrue(condition.isSatisfied(mapOf("card_kind" to "debit", "network" to "VISA")))
+        assertFalse(condition.isSatisfied(mapOf("card_kind" to "credit", "network" to "UNIONPAY")))
+        assertTrue(condition.isSatisfied(mapOf("card_kind" to "credit", "network" to "MASTERCARD")))
     }
 
     @Test

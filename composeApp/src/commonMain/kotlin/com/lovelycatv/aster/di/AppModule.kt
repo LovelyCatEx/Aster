@@ -1,6 +1,7 @@
 package com.lovelycatv.aster.di
 
 import com.lovelycatv.aster.db.AsterDatabase
+import com.lovelycatv.aster.db.service.EnumDefinitionService
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.PreferenceService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
@@ -12,6 +13,7 @@ fun appModule(database: AsterDatabase): Module = module {
     single { database }
     single { VaultService(get<AsterDatabase>().vaultDao()) }
     single { ItemService(get()) }
-    single { TypeDefinitionService(get<AsterDatabase>().typeDefinitionDao()) }
+    single { TypeDefinitionService(get<AsterDatabase>().typeDefinitionDao(), get<AsterDatabase>().enumDefinitionDao()) }
+    single { EnumDefinitionService(get<AsterDatabase>().enumDefinitionDao()) }
     single { PreferenceService(get<AsterDatabase>().preferenceDao()) }
 }

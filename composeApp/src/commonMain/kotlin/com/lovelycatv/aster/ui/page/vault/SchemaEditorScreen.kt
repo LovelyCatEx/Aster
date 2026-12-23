@@ -701,20 +701,73 @@ private class CardNumberTransformation(private val revealed: Boolean) : VisualTr
     override fun filter(text: AnnotatedString): TransformedText {
         val digits = text.text.filter(Char::isDigit)
         val groups = digits.chunked(4)
-        val shown = groups.mapIndexed { index, group ->
-            if (revealed || index == groups.lastIndex) group else "•".repeat(group.length)
-        }.joinToString("  ")
-        return TransformedText(AnnotatedString(shown), OffsetMapping.Identity)
+        val builder = StringBuilder()
+        val valuePositions = mutableListOf<Int>()
+        groups.forEachIndexed { index, group ->
+            if (index > 0) builder.append("  ")
+            val shownGroup = if (revealed || index == groups.lastIndex) group else "•".repeat(group.length)
+            shownGroup.forEach { char ->
+                valuePositions.add(builder.length)
+                builder.append(char)
+            }
+        }
+        val shown = builder.toString()
+        return TransformedText(
+            AnnotatedString(shown),
+            MaskOffsetMapping(text.text, valuePositions, shown.length),
+        )
     }
 }
 
 private class DateMaskTransformation(private val format: String) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val digits = text.text.filter(Char::isDigit)
+        val builder = StringBuilder()
+        val valuePositions = mutableListOf<Int>()
+        var digitIndex = 0
+        format.forEach { token ->
+            if (digitIndex >= digits.length) return@forEach
+            if (token.isLetter()) {
+                valuePositions.add(builder.length)
+                builder.append(digits[digitIndex])
+                digitIndex += 1
+            } else {
+                builder.append(token)
+            }
+        }
+        val shown = builder.toString()
         return TransformedText(
-            AnnotatedString(formatWithDateMask(format, digits)),
-            OffsetMapping.Identity,
+            AnnotatedString(shown),
+            MaskOffsetMapping(text.text, valuePositions, shown.length),
         )
+    }
+}
+
+// 掩码文本的光标映射：按数字位序号在原文与展示文本之间换算，保证返回值不超出两侧长度
+private class MaskOffsetMapping(
+    private val original: String,
+    private val valuePositions: List<Int>,
+    private val transformedLength: Int,
+) : OffsetMapping {
+    private val digitOriginalOffsets: List<Int> = buildList {
+        original.forEachIndexed { index, char ->
+            if (char.isDigit()) add(index + 1)
+        }
+    }
+
+    override fun originalToTransformed(offset: Int): Int {
+        val clamped = offset.coerceIn(0, original.length)
+        val digits = original.take(clamped).count { char -> char.isDigit() }
+        if (digits == 0) return 0
+        val position = valuePositions.getOrNull(digits - 1) ?: return transformedLength
+        return (position + 1).coerceIn(0, transformedLength)
+    }
+
+    override fun transformedToOriginal(offset: Int): Int {
+        val clamped = offset.coerceIn(0, transformedLength)
+        val slots = valuePositions.count { position -> position < clamped }
+        if (slots == 0) return 0
+        return digitOriginalOffsets.getOrNull(slots - 1) ?: original.length
     }
 }
 

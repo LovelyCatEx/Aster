@@ -34,6 +34,7 @@
 | `iosApp/` | iOS 的 Xcode 工程与 SwiftUI 壳 |
 | `iosApp/AsterAutofill/` | iOS 自动填充扩展（凭据提供控制器、`AsterCore` 桥接调用与 entitlements） |
 | `.claude/skills/figma-design/` | 从 Figma 读取设计稿并按项目定义实现的技能说明 |
+| `.claude/rules/` | 项目内编码规范，`aster-schema.md` 约束类型定义 DSL 的语法与编写 |
 
 ## 数据模型（MVP）
 
@@ -123,7 +124,7 @@ Material 3 样式规则：
 - 取值来自固定集合且存在对应枚举时，字段类型必须使用枚举，不得使用字符串。
 - 构建验证：`:composeApp:desktopTest`、`:composeApp:compileKotlinIosSimulatorArm64`、`:androidApp:assembleDebug`。
 - 不自行启动或停止应用与服务进程。
-- 上级通用规范见 `../CLAUDE.md` 与 `../.claude/rules/`。
+- 项目内规范见 `.claude/rules/`，上级通用规范见 `../CLAUDE.md` 与 `../.claude/rules/`。
 
 ### 提交信息
 

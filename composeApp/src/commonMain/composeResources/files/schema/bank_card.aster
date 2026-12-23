@@ -13,7 +13,7 @@ type(
     };
     field(
         key = "network",
-        type = enum("unionpay" to "{{schema.aster.bank_card.field.network.option.unionpay}}", "visa" to "Visa", "mastercard" to "Mastercard", "other" to "{{schema.aster.bank_card.field.network.option.other}}"),
+        type = enum(enumId = "CARD_NETWORK"),
         label = "{{schema.aster.bank_card.field.network.label}}"
     );
     field(key = "cardholder", type = text(), label = "{{schema.aster.bank_card.field.cardholder.label}}");
@@ -23,7 +23,8 @@ type(
     };
     field(key = "cvv", type = text(), label = "{{schema.aster.bank_card.field.cvv.label}}") {
         protected();
-        requiredWhen(card_kind == credit && network in [visa, mastercard])
+        required();
+        visibleWhen(network in [CARD_NETWORK.VISA, CARD_NETWORK.MASTERCARD])
     };
     field(key = "expiry", type = date(format = "MM/yy"), label = "{{schema.aster.bank_card.field.expiry.label}}");
     field(key = "notes", type = multiline(), label = "{{schema.aster.bank_card.field.notes.label}}");

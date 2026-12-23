@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.lovelycatv.aster.db.service.EnumDefinitionService
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.PreferenceService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
@@ -32,10 +33,13 @@ fun App() {
     val vaultService: VaultService = koinInject()
     val itemService: ItemService = koinInject()
     val typeDefinitionService: TypeDefinitionService = koinInject()
+    val enumDefinitionService: EnumDefinitionService = koinInject()
     val preferenceService: PreferenceService = koinInject()
     var definitionsReady by remember { mutableStateOf(false) }
-    LaunchedEffect(typeDefinitionService) {
+    LaunchedEffect(typeDefinitionService, enumDefinitionService) {
         I18nCatalogs.preload()
+        // 先同步枚举定义，类型定义解析枚举引用时依赖它们
+        enumDefinitionService.syncBuiltinDefinitions(BuiltinTypeCatalog.readAllEnums(), currentTimeMillis())
         typeDefinitionService.syncBuiltinDefinitions(BuiltinTypeCatalog.readAll(), currentTimeMillis())
         definitionsReady = true
     }

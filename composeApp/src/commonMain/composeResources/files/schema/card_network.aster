@@ -1,0 +1,6 @@
+enum(enumId = "CARD_NETWORK", label = "{{schema.enum.card_network.label}}") version 1 {
+    value(value = "UNIONPAY", label = "{{schema.enum.card_network.option.unionpay}}");
+    value(value = "VISA", label = "{{schema.enum.card_network.option.visa}}");
+    value(value = "MASTERCARD", label = "{{schema.enum.card_network.option.mastercard}}");
+    value(value = "OTHER", label = "{{schema.enum.card_network.option.other}}")
+}

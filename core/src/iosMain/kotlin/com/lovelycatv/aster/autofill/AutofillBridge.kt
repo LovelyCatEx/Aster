@@ -17,7 +17,9 @@ object AutofillBridge {
     private val database by lazy { createAsterDatabase() }
     private val vaultService by lazy { VaultService(database.vaultDao()) }
     private val itemService by lazy { ItemService(database) }
-    private val typeDefinitionService by lazy { TypeDefinitionService(database.typeDefinitionDao()) }
+    private val typeDefinitionService by lazy {
+        TypeDefinitionService(database.typeDefinitionDao(), database.enumDefinitionDao())
+    }
 
     suspend fun loadPasswordCandidates(): List<PasswordCandidate> {
         // 1. 读取默认保险库的条目与类型定义

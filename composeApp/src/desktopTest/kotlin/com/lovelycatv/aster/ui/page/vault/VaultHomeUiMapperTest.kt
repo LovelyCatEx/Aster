@@ -68,7 +68,7 @@ class VaultHomeUiMapperTest {
                         id = "field-network",
                         itemId = "item-card",
                         fieldKey = "network",
-                        value = "visa",
+                        value = "VISA",
                     ),
                     ItemFieldEntity(
                         id = "field-card-number",
