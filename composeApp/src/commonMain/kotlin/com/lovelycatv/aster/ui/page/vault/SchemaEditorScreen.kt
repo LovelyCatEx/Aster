@@ -119,8 +119,7 @@ internal fun SchemaEditorScreen(
     val visibleValues = values.filterKeys { key -> key in visibleKeys }
     val requiredSatisfied = visibleFields.all { field ->
         if (field.kind == SchemaFieldKind.BOOLEAN) return@all true
-        val required = field.required || field.requiredWhen?.isSatisfied(values) == true
-        !required || values[field.key].orEmpty().isNotBlank()
+        !field.isRequired(values) || values[field.key].orEmpty().isNotBlank()
     }
     val requirementsSatisfied = schema.requirements.all { requirement ->
         requirement.isSatisfied(visibleValues)
@@ -207,7 +206,11 @@ internal fun SchemaEditorScreen(
                         .firstOrNull { item -> item.id == values[field.key] }
                         ?.title
                     SchemaFieldInput(
-                        field = field,
+                        field = if (field.isRequired(values)) {
+                            field.copy(label = "${field.label} *")
+                        } else {
+                            field
+                        },
                         value = values[field.key].orEmpty(),
                         onValueChange = { value ->
                             values = applyFieldValue(schema.typeId, field.key, value, values)
@@ -626,6 +629,9 @@ private fun applyFieldValue(
         uri.period?.let { put("period", it.toString()) }
     }
 }
+
+private fun SchemaFieldDefinition.isRequired(values: Map<String, String>): Boolean =
+    required || requiredWhen?.isSatisfied(values) == true
 
 private fun SchemaFieldDefinition.resolveLabels(locale: String): SchemaFieldDefinition = copy(
     label = resolveSchemaText(label, locale),
