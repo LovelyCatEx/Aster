@@ -637,9 +637,10 @@ private fun isFieldValueValid(
     value: String,
 ): Boolean {
     if (value.isBlank()) return true
+    val dateFormat = field.format
     return when {
-        field.kind == SchemaFieldKind.DATE && field.format != null -> {
-            value.filter(Char::isDigit).length == dateDigitsLength(field.format)
+        field.kind == SchemaFieldKind.DATE && dateFormat != null -> {
+            value.filter(Char::isDigit).length == dateDigitsLength(dateFormat)
         }
 
         field.kind == SchemaFieldKind.NUMBER -> value.all(Char::isDigit)
@@ -673,14 +674,17 @@ private fun formatWithDateMask(format: String, digits: String): String {
 private fun storedFieldValue(
     field: SchemaFieldDefinition,
     raw: String,
-): String = when {
-    field.kind == SchemaFieldKind.DATE && field.format != null -> {
-        formatWithDateMask(field.format, raw.filter(Char::isDigit))
-    }
+): String {
+    val dateFormat = field.format
+    return when {
+        field.kind == SchemaFieldKind.DATE && dateFormat != null -> {
+            formatWithDateMask(dateFormat, raw.filter(Char::isDigit))
+        }
 
-    field.kind == SchemaFieldKind.BOOLEAN -> raw
-    field.protected -> raw
-    else -> raw.trim()
+        field.kind == SchemaFieldKind.BOOLEAN -> raw
+        field.protected -> raw
+        else -> raw.trim()
+    }
 }
 
 private const val PASSWORD_ALPHABET =

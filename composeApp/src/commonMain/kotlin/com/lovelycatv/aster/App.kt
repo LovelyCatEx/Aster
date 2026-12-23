@@ -18,6 +18,7 @@ import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
 import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.i18n.I18nCatalogs
+import com.lovelycatv.aster.dsl.BuiltinTypeCatalog
 import com.lovelycatv.aster.ui.page.vault.VaultHost
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
@@ -35,7 +36,7 @@ fun App() {
     var definitionsReady by remember { mutableStateOf(false) }
     LaunchedEffect(typeDefinitionService) {
         I18nCatalogs.preload()
-        typeDefinitionService.syncBuiltinDefinitions(currentTimeMillis())
+        typeDefinitionService.syncBuiltinDefinitions(BuiltinTypeCatalog.readAll(), currentTimeMillis())
         definitionsReady = true
     }
     LaunchedEffect(preferenceService) {

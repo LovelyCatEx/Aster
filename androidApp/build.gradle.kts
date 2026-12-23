@@ -14,6 +14,7 @@ kotlin {
 
     dependencies {
         implementation(projects.composeApp)
+        implementation(projects.core)
         implementation(libs.androidx.activity.compose)
         implementation(libs.koin.core)
     }

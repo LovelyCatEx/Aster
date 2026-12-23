@@ -1,4 +1,3 @@
-import com.strumenta.antlrkotlin.gradle.AntlrKotlinTask
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -8,20 +7,7 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
-    alias(libs.plugins.antlrKotlin)
     alias(libs.plugins.ksp)
-}
-
-val generateAsterSchemaSource = tasks.register<AntlrKotlinTask>("generateAsterSchemaSource") {
-    source = fileTree(layout.projectDirectory.dir("src/commonMain/antlr")) {
-        include("**/*.g4")
-    }
-    packageName = "com.lovelycatv.aster.schema.generated"
-    arguments = listOf("-visitor")
-    outputDirectory = layout.buildDirectory
-        .dir("generated/antlr/kotlin/com/lovelycatv/aster/schema/generated")
-        .get()
-        .asFile
 }
 
 kotlin {
@@ -57,11 +43,8 @@ kotlin {
     }
 
     sourceSets {
-        named("commonMain") {
-            kotlin.srcDir(generateAsterSchemaSource)
-        }
         commonMain.dependencies {
-            implementation(libs.antlr.kotlin.runtime)
+            implementation(projects.core)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
@@ -69,12 +52,9 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.kotlinx.coroutines.core)
-            implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.koin.compose)
             implementation(libs.koin.core)
-            implementation(libs.kotlincrypto.hmac.sha1)
-            implementation(libs.kotlincrypto.hmac.sha2)
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.viewmodel.navigation3)
@@ -83,6 +63,7 @@ kotlin {
             implementation(libs.sqlite.bundled)
         }
         commonTest.dependencies {
+            implementation(libs.antlr.kotlin.runtime)
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }

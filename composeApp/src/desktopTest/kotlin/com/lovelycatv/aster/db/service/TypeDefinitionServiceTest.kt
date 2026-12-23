@@ -22,14 +22,15 @@ class TypeDefinitionServiceTest {
         try {
             val dao = database.typeDefinitionDao()
             val service = TypeDefinitionService(dao)
-            service.syncBuiltinDefinitions(now = 10L)
+            val builtins = BuiltinTypeCatalog.readAll()
+            service.syncBuiltinDefinitions(builtins, now = 10L)
             val initial = dao.all()
             assertEquals(BuiltinTypeCatalog.definitions.size, initial.size)
             val loginBefore = dao.byId(BuiltinTypeIds.LOGIN)
             assertNotNull(loginBefore)
             assertEquals(10L, loginBefore.updatedAt)
 
-            service.syncBuiltinDefinitions(now = 20L)
+            service.syncBuiltinDefinitions(builtins, now = 20L)
             assertEquals(loginBefore, dao.byId(BuiltinTypeIds.LOGIN))
 
             dao.insert(
@@ -39,7 +40,7 @@ class TypeDefinitionServiceTest {
                     updatedAt = 5L,
                 ),
             )
-            service.syncBuiltinDefinitions(now = 30L)
+            service.syncBuiltinDefinitions(builtins, now = 30L)
             val loginAfter = dao.byId(BuiltinTypeIds.LOGIN)
             assertNotNull(loginAfter)
             assertEquals(loginBefore.version, loginAfter.version)

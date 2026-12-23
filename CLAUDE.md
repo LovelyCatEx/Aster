@@ -14,17 +14,25 @@
 
 | 路径 | 职责 |
 | --- | --- |
-| `composeApp/` | KMP 共享模块：Compose UI、Room 数据层、类型定义 DSL；桌面端入口 `Main.kt` 在此 |
-| `androidApp/` | Android 应用入口（`AsterApplication`、`MainActivity`） |
-| `iosApp/` | iOS 的 Xcode 工程与 SwiftUI 壳 |
-| `composeApp/src/commonMain/antlr/` | `AsterSchema.g4` 类型定义 DSL 语法 |
-| `composeApp/src/commonMain/composeResources/files/schema/` | 内置类型的 DSL 定义资源（`*.aster`） |
-| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/dsl/` | DSL 内置类型目录与加载入口 |
+| `core/` | 无界面的 KMP 共享核心，不依赖 Compose，供 composeApp、androidApp 与 iOS 自动填充扩展共用 |
+| `core/src/commonMain/antlr/` | `AsterSchema.g4` 类型定义 DSL 语法 |
+| `core/src/commonMain/kotlin/com/lovelycatv/aster/db/` | Room 数据层：实体、DAO、数据服务与迁移 |
+| `core/src/commonMain/kotlin/com/lovelycatv/aster/dsl/` | DSL 解析器与类型定义模型 |
+| `core/src/commonMain/kotlin/com/lovelycatv/aster/otp/` | TOTP 生成与 otpauth URI 解析 |
+| `core/src/commonMain/kotlin/com/lovelycatv/aster/autofill/` | 自动填充字段映射与平台能力接口 |
+| `core/src/commonMain/kotlin/com/lovelycatv/aster/common/` | 跨模块共享的通用数据模型、静态数据与通用算法工具 |
+| `core/src/commonMain/kotlin/com/lovelycatv/aster/util/` | 跨平台通用工具与平台相关能力的接口声明 |
+| `composeApp/` | KMP 共享模块：Compose UI、界面文案资源与内置类型目录；桌面端入口 `Main.kt` 在此 |
+| `composeApp/src/commonMain/composeResources/files/schema/` | 内置类型的 DSL 定义资源（`*.aster`）与多语言文案 |
+| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/dsl/` | DSL 内置类型目录与资源加载入口 `BuiltinTypeCatalog` |
+| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/i18n/` | 界面语言切换与多语言文案解析 |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/theme/` | 主题：`AsterTheme`，完整 Material 3 色彩角色与默认 shapes、typography |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/component/` | 跨页面通用组件与 `icon/` 下的自绘图标 |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/ui/page/` | 业务页面，一页一目录（如 `page/vault/`） |
 | `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/di/` | Koin 模块，统一注册数据库与数据服务 |
-| `composeApp/src/commonMain/kotlin/com/lovelycatv/aster/common/` | 跨模块共享的通用数据模型、静态数据与通用算法工具 |
+| `androidApp/` | Android 应用入口（`AsterApplication`、`MainActivity`）与自动填充服务 `AsterAutofillService` |
+| `iosApp/` | iOS 的 Xcode 工程与 SwiftUI 壳 |
+| `iosApp/AsterAutofill/` | iOS 自动填充扩展（凭据提供控制器、`AsterCore` 桥接调用与 entitlements） |
 | `.claude/skills/figma-design/` | 从 Figma 读取设计稿并按项目定义实现的技能说明 |
 
 ## 数据模型（MVP）
@@ -42,6 +50,7 @@
 
 ### 包结构
 
+- 模块依赖方向为 composeApp、androidApp 与 iOS 扩展指向 `core`，`core` 不依赖 Compose 与界面层。
 - 与业务无关的通用算法与工具一律放 `common/`，业务包只承载该域的概念与逻辑；通用实现落入业务包会导致其他业务域无法复用并产生重复副本。
 - 依赖方向只能是业务包引用 `common/`，`common/` 不得引用任何业务包。
 - 同一能力只保留一份实现并置于公共包，其他位置直接复用，不复制、不按业务域另起实现。
@@ -49,7 +58,7 @@
 
 ### 数据层
 
-`db` 包必须有 `entity`、`dao`、`service` 三个子包：
+`core` 模块的 `db` 包必须有 `entity`、`dao`、`service` 三个子包：
 
 - `entity`：Room 实体与表定义，类名以 `Entity` 结尾
 - `dao`：Room DAO，只放数据访问方法
@@ -98,7 +107,7 @@ Material 3 样式规则：
 ### 依赖注入
 
 - 数据服务由 Koin 模块统一注册与解析，界面层通过 `koinInject` 获取，不手动创建或传递服务实例。
-- 各平台入口负责创建数据库并启动 Koin。
+- 各平台入口负责创建数据库并启动 Koin；iOS 自动填充扩展为独立进程，不启动 Koin，由 `core` 的 `AutofillBridge` 直接构造数据库与数据服务。
 
 ### 代码注释
 
