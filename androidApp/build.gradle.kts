@@ -17,6 +17,7 @@ kotlin {
         implementation(projects.core)
         implementation(libs.androidx.activity.compose)
         implementation(libs.androidx.biometric)
+        implementation(libs.compose.foundation)
         implementation(libs.koin.core)
     }
 }

@@ -9,9 +9,11 @@ import com.lovelycatv.aster.db.entity.PreferenceEntity
 import com.lovelycatv.aster.db.entity.VaultEntity
 import com.lovelycatv.aster.db.entity.VaultKeyEntity
 import com.lovelycatv.aster.db.entity.VaultKeyWrapperType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
 /** 保险库数据服务：当前库选择、新建、重命名、解锁与级联删除。 */
@@ -63,15 +65,18 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
         // 2. 空密码无法派生包装密钥
         if (password.isBlank()) return VaultCreationResult.EmptyPassword
 
-        // 3. 生成数据密钥并写入主密码包装
+        // 3. 生成数据密钥并写入主密码包装，密钥派生耗时较长，放到后台线程执行
         val vaultId = newVaultId(now)
         val dataKey = VaultCrypto.generateDataKey()
+        val passwordWrapper = withContext(Dispatchers.Default) {
+            VaultCrypto.createPasswordWrapper(password, dataKey)
+        }
         vaultKeyDao.insert(
             VaultKeyEntity(
                 id = newKeyId(now),
                 vaultId = vaultId,
                 wrapperType = VaultKeyWrapperType.PASSWORD,
-                payload = VaultCrypto.createPasswordWrapper(password, dataKey),
+                payload = passwordWrapper,
                 createdAt = now,
                 updatedAt = now,
             ),
@@ -127,7 +132,9 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
         val wrapper = vaultKeyDao.find(vaultId, VaultKeyWrapperType.PASSWORD) ?: return false
 
         // 2. 解开包装还原数据密钥，校验失败视为密码错误
-        val dataKey = VaultCrypto.unwrapPasswordWrapper(password, wrapper.payload) ?: return false
+        val dataKey = withContext(Dispatchers.Default) {
+            VaultCrypto.unwrapPasswordWrapper(password, wrapper.payload)
+        } ?: return false
 
         // 3. 记录到会话
         session.unlock(vaultId, dataKey)
@@ -162,14 +169,18 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
 
         // 2. 用旧主密码解开密码包装，密码不符时拒绝修改
         val wrapper = vaultKeyDao.find(vaultId, VaultKeyWrapperType.PASSWORD) ?: return VaultCreationResult.WrongPassword
-        val dataKey = VaultCrypto.unwrapPasswordWrapper(oldPassword, wrapper.payload)
-            ?: return VaultCreationResult.WrongPassword
+        val dataKey = withContext(Dispatchers.Default) {
+            VaultCrypto.unwrapPasswordWrapper(oldPassword, wrapper.payload)
+        } ?: return VaultCreationResult.WrongPassword
 
         // 3. 用新主密码包装同一数据密钥并更新记录
+        val newPasswordWrapper = withContext(Dispatchers.Default) {
+            VaultCrypto.createPasswordWrapper(newPassword, dataKey)
+        }
         vaultKeyDao.updatePayload(
             vaultId = vaultId,
             wrapperType = VaultKeyWrapperType.PASSWORD,
-            payload = VaultCrypto.createPasswordWrapper(newPassword, dataKey),
+            payload = newPasswordWrapper,
             updatedAt = now,
         )
 
@@ -226,7 +237,10 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
         // 3. 校验主密码包装，密码不符时拒绝删除
         val wrapper = vaultKeyDao.find(vaultId, VaultKeyWrapperType.PASSWORD)
         if (wrapper == null) return VaultCreationResult.WrongPassword
-        if (VaultCrypto.unwrapPasswordWrapper(password, wrapper.payload) == null) {
+        val dataKey = withContext(Dispatchers.Default) {
+            VaultCrypto.unwrapPasswordWrapper(password, wrapper.payload)
+        }
+        if (dataKey == null) {
             return VaultCreationResult.WrongPassword
         }
 

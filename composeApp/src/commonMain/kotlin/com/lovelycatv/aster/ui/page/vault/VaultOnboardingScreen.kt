@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.db.service.VaultCreationResult
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_creating_progress
 import com.lovelycatv.aster.resources.vault_manage_name_label
 import com.lovelycatv.aster.resources.vault_onboarding_action_create
 import com.lovelycatv.aster.resources.vault_onboarding_default_name
@@ -42,6 +43,7 @@ import com.lovelycatv.aster.resources.vault_password_mismatch
 import com.lovelycatv.aster.resources.vault_password_recovery_hint
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
+import com.lovelycatv.aster.util.Debouncer
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -58,6 +60,8 @@ internal fun VaultOnboardingScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var nameError by remember { mutableStateOf<VaultCreationResult?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val debouncer = remember { Debouncer() }
     val colors = MaterialTheme.colorScheme
     val passwordEmptyMessage = stringResource(Res.string.vault_password_empty)
     val passwordMismatchMessage = stringResource(Res.string.vault_password_mismatch)
@@ -149,6 +153,7 @@ internal fun VaultOnboardingScreen(
             Spacer(modifier = Modifier.height(16.dp))
             Button(
                 onClick = {
+                    if (busy) return@Button
                     scope.launch {
                         nameError = null
                         passwordError = null
@@ -162,15 +167,23 @@ internal fun VaultOnboardingScreen(
                             return@launch
                         }
 
-                        // 2. 提交给服务，名称与密码的服务端校验结果分别回显到对应输入框
-                        when (val result = onCreateVault(name, password)) {
-                            is VaultCreationResult.Created -> Unit
-                            VaultCreationResult.BlankName, VaultCreationResult.DuplicateName -> {
-                                nameError = result
-                            }
+                        // 2. 忽略 1 秒内的重复提交，避免同一次输入重复创建
+                        if (!debouncer.tryAcquire()) return@launch
 
-                            VaultCreationResult.EmptyPassword -> passwordError = passwordEmptyMessage
-                            else -> Unit
+                        // 3. 提交给服务，校验结果回显到对应输入框，期间展示不可关闭的进度对话框
+                        busy = true
+                        try {
+                            when (val result = onCreateVault(name, password)) {
+                                is VaultCreationResult.Created -> Unit
+                                VaultCreationResult.BlankName, VaultCreationResult.DuplicateName -> {
+                                    nameError = result
+                                }
+
+                                VaultCreationResult.EmptyPassword -> passwordError = passwordEmptyMessage
+                                else -> Unit
+                            }
+                        } finally {
+                            busy = false
                         }
                     }
                 },
@@ -179,6 +192,9 @@ internal fun VaultOnboardingScreen(
                 Text(text = stringResource(Res.string.vault_onboarding_action_create))
             }
         }
+    }
+    if (busy) {
+        VaultProgressDialog(message = stringResource(Res.string.vault_creating_progress))
     }
 }
 

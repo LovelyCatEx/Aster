@@ -67,6 +67,8 @@
     <string name="vault_unlock_face_action">Unlock with Face ID</string>
     <string name="vault_unlock_fingerprint_action">Unlock with Touch ID</string>
     <string name="vault_unlock_biometric_action">Unlock with biometrics</string>
+    <string name="vault_unlocking_progress">Unlocking vault</string>
+    <string name="vault_creating_progress">Creating vault</string>
     <string name="vault_action_lock">Lock</string>
 
     <string name="vault_manage_title">Vaults</string>

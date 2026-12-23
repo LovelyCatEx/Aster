@@ -39,6 +39,8 @@ import com.lovelycatv.aster.resources.vault_host_one_time_password
 import com.lovelycatv.aster.resources.vault_password_wrong
 import com.lovelycatv.aster.resources.vault_unlock_action
 import com.lovelycatv.aster.resources.vault_unlock_title
+import com.lovelycatv.aster.resources.vault_unlocking_progress
+import com.lovelycatv.aster.util.Debouncer
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -288,6 +290,8 @@ internal fun VaultHost(
     var unlockTargetId by remember { mutableStateOf<String?>(null) }
     var unlockReturnsBack by remember { mutableStateOf(false) }
     var unlockError by remember { mutableStateOf<String?>(null) }
+    var unlocking by remember { mutableStateOf(false) }
+    val unlockDebouncer = remember { Debouncer() }
     val passwordWrongMessage = stringResource(Res.string.vault_password_wrong)
     val switchVault: (Boolean, String) -> Unit = { fromManage, vaultId ->
         if (vaultService.isVaultUnlocked(vaultId)) {
@@ -447,18 +451,28 @@ internal fun VaultHost(
                 unlockError = null
             },
             onConfirm = { password ->
-                scope.launch {
-                    if (vaultService.unlockVault(vaultId, password)) {
-                        selectVault(vaultId)
-                        if (unlockReturnsBack) backStack.removeLastOrNull()
-                        unlockTargetId = null
-                        unlockError = null
-                    } else {
-                        unlockError = passwordWrongMessage
+                if (!unlocking && unlockDebouncer.tryAcquire()) {
+                    scope.launch {
+                        unlocking = true
+                        try {
+                            if (vaultService.unlockVault(vaultId, password)) {
+                                selectVault(vaultId)
+                                if (unlockReturnsBack) backStack.removeLastOrNull()
+                                unlockTargetId = null
+                                unlockError = null
+                            } else {
+                                unlockError = passwordWrongMessage
+                            }
+                        } finally {
+                            unlocking = false
+                        }
                     }
                 }
             },
         )
+    }
+    if (unlocking) {
+        VaultProgressDialog(message = stringResource(Res.string.vault_unlocking_progress))
     }
 }
 
