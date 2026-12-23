@@ -184,4 +184,53 @@ class VaultHomeUiMapperTest {
             database.close()
         }
     }
+
+    @Test
+    fun showsTotpCodeOnLoginItemLinkedToAuthenticator() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
+        try {
+            val service = ItemService(database)
+            service.createItem(
+                vaultId = "vault_default",
+                typeId = BuiltinTypeIds.TOTP,
+                title = "GitHub authenticator",
+                fields = mapOf(
+                    "issuer" to "GitHub",
+                    "account" to "alex",
+                    "secret" to "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+                ),
+                now = 1L,
+            )
+            val totpId = service.observeItemDetails("vault_default").first().single().item.id
+            service.createItem(
+                vaultId = "vault_default",
+                typeId = BuiltinTypeIds.LOGIN,
+                title = "GitHub",
+                fields = mapOf("username" to "alex", "password" to "secret", "totp" to totpId),
+                now = 2L,
+            )
+
+            val details = service.observeItemDetails("vault_default").first()
+            val state = VaultHomeUiMapper.map(
+                vaultId = "vault_default",
+                vaultName = "默认保险库",
+                details = details,
+                definitions = listOf(
+                    definition(BuiltinTypeIds.LOGIN, "{{schema.aster.login.name}}"),
+                    definition(BuiltinTypeIds.TOTP, "{{schema.aster.totp.name}}"),
+                ),
+                texts = texts,
+                nowSeconds = 59L,
+            )
+
+            val loginItem = state.items.first { item -> item.title == "GitHub" }
+            assertEquals("287 082", loginItem.otpCode)
+            assertEquals("1s", loginItem.otpSeconds)
+        } finally {
+            database.close()
+        }
+    }
 }

@@ -128,26 +128,54 @@ internal object VaultHomeUiMapper {
                     )
                 }
             },
-            items = details.map { detail ->
-                val otp = totp(detail, nowSeconds)
-                VaultItemUi(
-                    id = detail.item.id,
-                    title = detail.item.title,
-                    subtitle = formatSubtitle(detail, texts),
-                    typeId = detail.item.typeId,
-                    icon = definitions.firstOrNull { definition -> definition.typeId == detail.item.typeId }?.icon,
-                    favorite = detail.item.favorite,
-                    otpCode = otp?.let { generate -> formatOtpCode(generate.code) },
-                    otpSeconds = otp?.let { generate -> "${generate.remainingSeconds}s" },
-                )
+            items = buildList {
+                val detailsById = details.associateBy { detail -> detail.item.id }
+                details.forEach { detail ->
+                    val otp = totp(detail, detailsById, nowSeconds)
+                    add(
+                        VaultItemUi(
+                            id = detail.item.id,
+                            title = detail.item.title,
+                            subtitle = formatSubtitle(detail, texts),
+                            typeId = detail.item.typeId,
+                            icon = definitions.firstOrNull { definition -> definition.typeId == detail.item.typeId }?.icon,
+                            favorite = detail.item.favorite,
+                            otpCode = otp?.let { generate -> formatOtpCode(generate.code) },
+                            otpSeconds = otp?.let { generate -> "${generate.remainingSeconds}s" },
+                        ),
+                    )
+                }
             },
         )
 
-    private fun totp(detail: ItemDetail, nowSeconds: Long): TotpCode? {
-        if (detail.item.typeId != BuiltinTypeIds.TOTP) return null
-        val fields = detail.fields.associate { it.fieldKey to it.value }
-        val spec = TotpSpec.fromValues(fields) ?: return null
+    // 验证器条目直接计算验证码；登录条目按 totp 引用字段取被引用的验证器
+    private fun totp(
+        detail: ItemDetail,
+        detailsById: Map<String, ItemDetail>,
+        nowSeconds: Long,
+    ): TotpCode? {
+        val spec = when (detail.item.typeId) {
+            BuiltinTypeIds.TOTP -> totpSpec(detail)
+            BuiltinTypeIds.LOGIN -> referencedTotpSpec(detail, detailsById)
+            else -> null
+        } ?: return null
         return TotpGenerator.generate(spec, nowSeconds)
+    }
+
+    private fun totpSpec(detail: ItemDetail): TotpSpec? {
+        val fields = detail.fields.associate { field -> field.fieldKey to field.value }
+        return TotpSpec.fromValues(fields)
+    }
+
+    private fun referencedTotpSpec(detail: ItemDetail, detailsById: Map<String, ItemDetail>): TotpSpec? {
+        val referencedId = detail.fields
+            .firstOrNull { field -> field.fieldKey == "totp" }
+            ?.value
+            ?.takeIf { value -> value.isNotBlank() }
+            ?: return null
+        val referenced = detailsById[referencedId] ?: return null
+        if (referenced.item.typeId != BuiltinTypeIds.TOTP) return null
+        return totpSpec(referenced)
     }
 
     private fun formatSubtitle(detail: ItemDetail, texts: VaultHomeTexts): String {
