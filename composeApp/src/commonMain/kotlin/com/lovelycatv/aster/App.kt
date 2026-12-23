@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.tooling.preview.Preview
+import com.lovelycatv.aster.db.entity.VaultEntity
 import com.lovelycatv.aster.db.service.EnumDefinitionService
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.PreferenceService
@@ -27,6 +28,7 @@ import com.lovelycatv.aster.resources.vault_tab_security
 import com.lovelycatv.aster.resources.vault_tab_settings
 import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.page.vault.VaultHost
+import com.lovelycatv.aster.ui.page.vault.VaultOnboardingScreen
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
 import com.lovelycatv.aster.ui.syncNativeTabTitles
@@ -34,6 +36,7 @@ import com.lovelycatv.aster.ui.syncNativeTheme
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.currentTimeMillis
+import kotlinx.coroutines.flow.collect
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 
@@ -45,6 +48,10 @@ fun App(fixedTabIndex: Int? = null) {
     val enumDefinitionService: EnumDefinitionService = koinInject()
     val preferenceService: PreferenceService = koinInject()
     var definitionsReady by remember { mutableStateOf(false) }
+    var vaults by remember { mutableStateOf<List<VaultEntity>?>(null) }
+    LaunchedEffect(vaultService) {
+        vaultService.observeVaults().collect { entities -> vaults = entities }
+    }
     LaunchedEffect(typeDefinitionService, enumDefinitionService) {
         I18nCatalogs.preload()
         // 先同步枚举定义，类型定义解析枚举引用时依赖它们
@@ -89,14 +96,24 @@ fun App(fixedTabIndex: Int? = null) {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
-            if (definitionsReady) {
-                VaultHost(
-                    vaultService = vaultService,
-                    itemService = itemService,
-                    typeDefinitionService = typeDefinitionService,
-                    fixedTabIndex = fixedTabIndex,
-                    modifier = Modifier.fillMaxSize(),
-                )
+            val vaultList = vaults
+            if (definitionsReady && vaultList != null) {
+                if (vaultList.isEmpty()) {
+                    VaultOnboardingScreen(
+                        onCreateVault = { name ->
+                            vaultService.createVault(name, currentTimeMillis())
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    VaultHost(
+                        vaultService = vaultService,
+                        itemService = itemService,
+                        typeDefinitionService = typeDefinitionService,
+                        fixedTabIndex = fixedTabIndex,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }

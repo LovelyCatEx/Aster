@@ -15,14 +15,14 @@ import kotlinx.coroutines.flow.first
  */
 object AutofillBridge {
     private val database by lazy { createAsterDatabase() }
-    private val vaultService by lazy { VaultService(database.vaultDao()) }
+    private val vaultService by lazy { VaultService(database) }
     private val itemService by lazy { ItemService(database) }
     private val typeDefinitionService by lazy {
         TypeDefinitionService(database.typeDefinitionDao(), database.enumDefinitionDao())
     }
 
     suspend fun loadPasswordCandidates(): List<PasswordCandidate> {
-        // 1. 读取默认保险库的条目与类型定义
+        // 1. 读取当前保险库的条目与类型定义
         val details = loadDetails()
         val definitions = typeDefinitionService.listDefinitions()
 
@@ -35,7 +35,7 @@ object AutofillBridge {
     }
 
     suspend fun loadOneTimeCodeCandidates(serviceIdentifier: String?): List<OneTimeCodeCandidate> {
-        // 1. 读取默认保险库的全部条目
+        // 1. 读取当前保险库的全部条目
         val details = loadDetails()
 
         // 2. 优先返回按站点匹配的验证器候选，无匹配时返回全部候选供手动选择
@@ -45,7 +45,7 @@ object AutofillBridge {
     }
 
     suspend fun loadOneTimeCode(recordId: String?, serviceIdentifier: String?): String? {
-        // 1. 读取默认保险库的全部条目
+        // 1. 读取当前保险库的全部条目
         val details = loadDetails()
         val nowSeconds = currentTimeMillis() / 1000
 
@@ -60,7 +60,7 @@ object AutofillBridge {
     }
 
     private suspend fun loadDetails(): List<ItemDetail> {
-        val vault = vaultService.ensureDefaultVault(currentTimeMillis())
+        val vault = vaultService.currentVault() ?: return emptyList()
         return itemService.observeItemDetails(vault.id).first()
     }
 }

@@ -25,7 +25,7 @@ import com.lovelycatv.aster.db.entity.VaultEntity
         EnumDefinitionEntity::class,
         PreferenceEntity::class,
     ],
-    version = 4,
+    version = 1,
     exportSchema = false,
 )
 @ConstructedBy(AsterDatabaseConstructor::class)

@@ -51,7 +51,6 @@ import com.lovelycatv.aster.resources.settings_language_chinese
 import com.lovelycatv.aster.resources.settings_language_confirm
 import com.lovelycatv.aster.resources.settings_language_dialog_subtitle
 import com.lovelycatv.aster.resources.settings_language_english
-import com.lovelycatv.aster.resources.settings_personal_vault
 import com.lovelycatv.aster.resources.settings_personal_vault_items
 import com.lovelycatv.aster.resources.settings_preferences
 import com.lovelycatv.aster.resources.settings_privacy_policy
@@ -77,6 +76,7 @@ internal fun SettingsScreen(
     onSelectLanguage: (String) -> Unit = {},
     onSelectAppearance: (String) -> Unit = {},
     onEnableAutofill: () -> Unit = {},
+    onManageVaults: () -> Unit = {},
 ) {
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
@@ -119,9 +119,9 @@ internal fun SettingsScreen(
             SettingsSection(title = stringResource(Res.string.settings_your_data)) {
                 SettingsRow(
                     icon = { NavVaultIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
-                    label = stringResource(Res.string.settings_personal_vault),
+                    label = state.vaultName,
                     value = stringResource(Res.string.settings_personal_vault_items, state.itemCount),
-                    onClick = { showComingSoonDialog = true },
+                    onClick = onManageVaults,
                 )
                 SettingsRow(
                     icon = { DocumentIcon(iconSize = 24.dp, tint = LocalContentColor.current) },

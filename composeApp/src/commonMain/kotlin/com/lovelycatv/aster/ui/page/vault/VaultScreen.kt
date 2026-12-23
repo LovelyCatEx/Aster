@@ -51,6 +51,8 @@ import com.lovelycatv.aster.resources.vault_home_items_protected
 import com.lovelycatv.aster.resources.vault_home_no_items
 import com.lovelycatv.aster.resources.vault_home_recently_used
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
+import com.lovelycatv.aster.resources.vault_manage_entry
+import com.lovelycatv.aster.resources.vault_manage_switch_title
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.resources.vault_tab_favorites
 import com.lovelycatv.aster.resources.vault_tab_security
@@ -85,6 +87,8 @@ internal fun VaultScreen(
     onItemClick: (String) -> Unit = {},
     onItemDelete: (String) -> Unit = {},
     onItemFavoriteChange: (String, Boolean) -> Unit = { _, _ -> },
+    onSelectVault: (String) -> Unit = {},
+    onManageVaults: () -> Unit = {},
     fixedTabIndex: Int? = null,
 ) {
     val pagerState = rememberPagerState(
@@ -95,6 +99,7 @@ internal fun VaultScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var actionItem by remember { mutableStateOf<VaultItemUi?>(null) }
     var pendingDelete by remember { mutableStateOf<VaultItemUi?>(null) }
+    var showVaultSwitchDialog by remember { mutableStateOf(false) }
     val onItemLongClick: (VaultItemUi) -> Unit = { item -> actionItem = item }
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
@@ -133,6 +138,11 @@ internal fun VaultScreen(
             topBar = {
                 AsterTopAppBar(
                     title = titles[pagerState.currentPage],
+                    onTitleClick = if (pagerState.currentPage == 0) {
+                        { showVaultSwitchDialog = true }
+                    } else {
+                        null
+                    },
                     actions = {
                         if (pagerState.currentPage == 0) {
                             IconButton(onClick = onAddClick) {
@@ -180,9 +190,28 @@ internal fun VaultScreen(
 
                     2 -> SecurityScreen()
 
-                    else -> SettingsHost()
+                    else -> SettingsHost(
+                        vaultName = state.vaultName,
+                        itemCount = state.totalCount,
+                        onManageVaults = onManageVaults,
+                    )
                 }
             }
+        }
+        if (showVaultSwitchDialog) {
+            VaultSwitchDialog(
+                vaults = state.vaults,
+                currentVaultId = state.vaultId,
+                onSelectVault = { vaultId ->
+                    showVaultSwitchDialog = false
+                    onSelectVault(vaultId)
+                },
+                onManageVaults = {
+                    showVaultSwitchDialog = false
+                    onManageVaults()
+                },
+                onDismiss = { showVaultSwitchDialog = false },
+            )
         }
         actionItem?.let { item ->
             VaultItemActionDialog(
@@ -215,6 +244,39 @@ internal fun VaultScreen(
 }
 
 private const val VaultTabCount = 4
+
+private const val ManageVaultsOptionKey = "__manage_vaults__"
+
+@Composable
+private fun VaultSwitchDialog(
+    vaults: List<VaultSummaryUi>,
+    currentVaultId: String,
+    onSelectVault: (String) -> Unit,
+    onManageVaults: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val manageLabel = stringResource(Res.string.vault_manage_entry)
+    AsterOptionDialog(
+        title = stringResource(Res.string.vault_manage_switch_title),
+        options = buildList {
+            vaults.forEach { vault ->
+                add(
+                    AsterDialogOption(
+                        key = vault.id,
+                        label = vault.name,
+                        selected = vault.id == currentVaultId,
+                    ),
+                )
+            }
+            add(AsterDialogOption(key = ManageVaultsOptionKey, label = manageLabel))
+        },
+        onOptionClick = { key ->
+            if (key == ManageVaultsOptionKey) onManageVaults() else onSelectVault(key)
+        },
+        onDismiss = onDismiss,
+        dismissLabel = stringResource(Res.string.vault_action_cancel),
+    )
+}
 
 @Composable
 private fun VaultHomePage(

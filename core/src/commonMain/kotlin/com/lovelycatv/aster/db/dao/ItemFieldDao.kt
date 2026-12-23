@@ -20,4 +20,7 @@ interface ItemFieldDao {
 
     @Query("DELETE FROM item_field WHERE item_id = :itemId")
     suspend fun deleteByItemId(itemId: String)
+
+    @Query("DELETE FROM item_field WHERE item_id IN (:itemIds)")
+    suspend fun deleteByItemIds(itemIds: List<String>)
 }

@@ -27,12 +27,22 @@ internal data class VaultItemUi(
     val otpSeconds: String? = null,
 )
 
+internal data class VaultSummaryUi(
+    // 保险库标识
+    val id: String,
+    // 保险库名称
+    val name: String,
+    // 保险库内的条目数
+    val itemCount: Int,
+)
+
 internal data class VaultHomeUiState(
     val vaultId: String,
     val vaultName: String,
     val totalCount: Int,
     val categories: List<VaultCategoryUi>,
     val items: List<VaultItemUi>,
+    val vaults: List<VaultSummaryUi> = emptyList(),
 )
 
 // 按位数中分便于读数，复制仍取原始数字
@@ -84,5 +94,9 @@ internal val previewVaultHomeState = VaultHomeUiState(
             typeId = BuiltinTypeIds.NOTE,
             icon = "note",
         ),
+    ),
+    vaults = listOf(
+        VaultSummaryUi(id = "vault_default", name = "My vault", itemCount = 24),
+        VaultSummaryUi(id = "vault_work", name = "Work", itemCount = 8),
     ),
 )

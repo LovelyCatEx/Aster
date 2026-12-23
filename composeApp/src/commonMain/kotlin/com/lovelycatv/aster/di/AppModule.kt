@@ -11,7 +11,7 @@ import org.koin.dsl.module
 
 fun appModule(database: AsterDatabase): Module = module {
     single { database }
-    single { VaultService(get<AsterDatabase>().vaultDao()) }
+    single { VaultService(get()) }
     single { ItemService(get()) }
     single { TypeDefinitionService(get<AsterDatabase>().typeDefinitionDao(), get<AsterDatabase>().enumDefinitionDao()) }
     single { EnumDefinitionService(get<AsterDatabase>().enumDefinitionDao()) }

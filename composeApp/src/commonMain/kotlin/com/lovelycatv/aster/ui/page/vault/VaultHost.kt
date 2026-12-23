@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.lovelycatv.aster.db.entity.VaultEntity
 import com.lovelycatv.aster.db.service.ItemDetail
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
@@ -49,6 +50,9 @@ import org.jetbrains.compose.resources.stringResource
 internal data object VaultRoute : NavKey
 
 @Serializable
+internal data object VaultManageRoute : NavKey
+
+@Serializable
 internal data class DetailRoute(val itemId: String) : NavKey
 
 @Serializable
@@ -58,6 +62,7 @@ private val vaultNavConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(NavKey::class) {
             subclass(VaultRoute::class)
+            subclass(VaultManageRoute::class)
             subclass(DetailRoute::class)
             subclass(EditorRoute::class)
         }
@@ -69,19 +74,36 @@ internal fun rememberVaultHomeState(
     vaultService: VaultService,
     itemService: ItemService,
     typeDefinitionService: TypeDefinitionService,
+    selectedVaultId: String? = null,
 ): VaultHomeUiState {
     var vaultId by remember { mutableStateOf("") }
-    var vaultName by remember { mutableStateOf("") }
+    var vaultEntities by remember { mutableStateOf(emptyList<VaultEntity>()) }
+    var vaultSummaries by remember { mutableStateOf(emptyList<VaultSummaryUi>()) }
     var definitions by remember { mutableStateOf(emptyList<SchemaTypeDefinition>()) }
     var details by remember { mutableStateOf(emptyList<ItemDetail>()) }
     var nowSeconds by remember { mutableStateOf(currentTimeMillis() / 1000) }
-    LaunchedEffect(vaultService, itemService, typeDefinitionService) {
-        val vault = vaultService.ensureDefaultVault(currentTimeMillis())
-        vaultId = vault.id
-        vaultName = vault.name
-        // 先取类型定义再订阅条目，避免分类 chip 在首帧缺项
+    LaunchedEffect(typeDefinitionService) {
+        // 类型定义先于条目加载，避免分类 chip 在首帧缺项
         definitions = typeDefinitionService.listDefinitions()
-        itemService.observeItemDetails(vault.id).collect { items -> details = items }
+    }
+    LaunchedEffect(vaultService) {
+        vaultService.observeVaults().collect { entities -> vaultEntities = entities }
+    }
+    LaunchedEffect(vaultService, selectedVaultId, vaultEntities) {
+        // 选择变化或库集合变化后重新解析当前库，当前库被删除时由服务回落到剩余库
+        vaultId = vaultService.currentVault()?.id.orEmpty()
+    }
+    LaunchedEffect(itemService, vaultId) {
+        if (vaultId.isEmpty()) return@LaunchedEffect
+        details = emptyList()
+        itemService.observeItemDetails(vaultId).collect { items -> details = items }
+    }
+    LaunchedEffect(vaultService, vaultEntities, details, vaultId) {
+        vaultSummaries = vaultEntities.map { entity ->
+            // 当前库直接取已订阅的条目数，其余库单表计数
+            val count = if (entity.id == vaultId) details.size else vaultService.itemCount(entity.id)
+            VaultSummaryUi(id = entity.id, name = entity.name, itemCount = count)
+        }
     }
     LaunchedEffect(Unit) {
         while (true) {
@@ -89,9 +111,18 @@ internal fun rememberVaultHomeState(
             delay(1000)
         }
     }
+    val vaultName = vaultEntities.firstOrNull { vault -> vault.id == vaultId }?.name.orEmpty()
     val texts = rememberVaultHomeTexts()
-    return remember(vaultId, vaultName, details, definitions, texts, nowSeconds) {
-        VaultHomeUiMapper.map(vaultId, vaultName, details, definitions, texts, nowSeconds)
+    return remember(vaultId, vaultName, details, definitions, texts, nowSeconds, vaultSummaries) {
+        VaultHomeUiMapper.map(
+            vaultId = vaultId,
+            vaultName = vaultName,
+            details = details,
+            definitions = definitions,
+            texts = texts,
+            nowSeconds = nowSeconds,
+            vaults = vaultSummaries,
+        )
     }
 }
 
@@ -111,6 +142,7 @@ internal object VaultHomeUiMapper {
         definitions: List<SchemaTypeDefinition>,
         texts: VaultHomeTexts,
         nowSeconds: Long,
+        vaults: List<VaultSummaryUi> = emptyList(),
     ): VaultHomeUiState =
         VaultHomeUiState(
             vaultId = vaultId,
@@ -146,6 +178,7 @@ internal object VaultHomeUiMapper {
                     )
                 }
             },
+            vaults = vaults,
         )
 
     // 验证器条目直接计算验证码；登录条目按 totp 引用字段取被引用的验证器
@@ -226,7 +259,13 @@ internal fun VaultHost(
     modifier: Modifier = Modifier,
     fixedTabIndex: Int? = null,
 ) {
-    val homeState = rememberVaultHomeState(vaultService, itemService, typeDefinitionService)
+    var selectedVaultId by remember { mutableStateOf<String?>(null) }
+    val homeState = rememberVaultHomeState(
+        vaultService = vaultService,
+        itemService = itemService,
+        typeDefinitionService = typeDefinitionService,
+        selectedVaultId = selectedVaultId,
+    )
     var showAddSheet by remember { mutableStateOf(false) }
     var typeDefinitions by remember(typeDefinitionService) {
         mutableStateOf(emptyList<SchemaTypeDefinition>())
@@ -236,6 +275,12 @@ internal fun VaultHost(
         configuration = vaultNavConfiguration,
         VaultRoute,
     )
+    val selectVault: (String) -> Unit = { vaultId ->
+        scope.launch {
+            vaultService.selectVault(vaultId)
+            selectedVaultId = vaultId
+        }
+    }
     LaunchedEffect(typeDefinitionService) {
         typeDefinitions = typeDefinitionService.listDefinitions()
     }
@@ -260,6 +305,8 @@ internal fun VaultHost(
                                 itemService.setFavorite(itemId, favorite)
                             }
                         },
+                        onSelectVault = selectVault,
+                        onManageVaults = { backStack.add(VaultManageRoute) },
                         fixedTabIndex = fixedTabIndex,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -274,6 +321,28 @@ internal fun VaultHost(
                         )
                     }
                 }
+            }
+
+            entry<VaultManageRoute> {
+                VaultManageScreen(
+                    vaults = homeState.vaults,
+                    currentVaultId = homeState.vaultId,
+                    onBack = { backStack.removeLastOrNull() },
+                    onSelectVault = { vaultId ->
+                        selectVault(vaultId)
+                        backStack.removeLastOrNull()
+                    },
+                    onCreateVault = { name ->
+                        vaultService.createVault(name, currentTimeMillis())
+                    },
+                    onRenameVault = { vaultId, name ->
+                        vaultService.renameVault(vaultId, name, currentTimeMillis())
+                    },
+                    onDeleteVault = { vaultId ->
+                        vaultService.deleteVault(vaultId)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
 
             entry<DetailRoute> { route ->

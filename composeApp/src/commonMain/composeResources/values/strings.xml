@@ -47,6 +47,25 @@
     <string name="vault_detail_delete_title">Confirm deletion?</string>
     <string name="vault_detail_delete_message">“%1$s” and all its fields will be permanently deleted.</string>
 
+    <string name="vault_onboarding_title">Create a vault</string>
+    <string name="vault_onboarding_description">Create the first vault to store items on this device.</string>
+    <string name="vault_onboarding_action_create">Create</string>
+
+    <string name="vault_manage_title">Vaults</string>
+    <string name="vault_manage_switch_title">Switch vault</string>
+    <string name="vault_manage_entry">Manage vaults</string>
+    <string name="vault_manage_create_title">New vault</string>
+    <string name="vault_manage_rename_title">Rename vault</string>
+    <string name="vault_manage_name_label">Name</string>
+    <string name="vault_manage_name_blank">Name is required.</string>
+    <string name="vault_manage_name_duplicate">A vault with this name already exists.</string>
+    <string name="vault_manage_action_create">Create</string>
+    <string name="vault_manage_action_rename">Rename</string>
+    <string name="vault_manage_current">Current</string>
+    <string name="vault_manage_item_count">%1$d items</string>
+    <string name="vault_manage_delete_title">Delete vault?</string>
+    <string name="vault_manage_delete_message">“%1$s” and its %2$d items will be permanently deleted.</string>
+
     <string name="vault_host_category_all">All</string>
     <string name="vault_host_one_time_password">One-time password</string>
     <string name="vault_host_network_unionpay">UnionPay</string>

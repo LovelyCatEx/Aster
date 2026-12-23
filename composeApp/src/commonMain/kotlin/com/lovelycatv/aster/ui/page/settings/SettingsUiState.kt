@@ -6,6 +6,7 @@ import com.lovelycatv.aster.ui.theme.AppThemeMode
 internal data class SettingsUiState(
     val profileName: String,
     val profileEmail: String,
+    val vaultName: String,
     val itemCount: Int,
     val languageTag: String,
     val appearanceTag: String,
@@ -14,6 +15,7 @@ internal data class SettingsUiState(
 
 // 账户体系尚未建立，个人资料暂以示例数据展示
 internal fun settingsUiState(
+    vaultName: String,
     itemCount: Int,
     languageTag: String,
     appearanceTag: String,
@@ -21,6 +23,7 @@ internal fun settingsUiState(
 ): SettingsUiState = SettingsUiState(
     profileName = "Alex Morgan",
     profileEmail = "alex@example.com",
+    vaultName = vaultName,
     itemCount = itemCount,
     languageTag = languageTag,
     appearanceTag = appearanceTag,
@@ -28,6 +31,7 @@ internal fun settingsUiState(
 )
 
 internal val previewSettingsState = settingsUiState(
+    vaultName = "My vault",
     itemCount = 24,
     languageTag = AppLocale.ENGLISH,
     appearanceTag = AppThemeMode.SYSTEM,

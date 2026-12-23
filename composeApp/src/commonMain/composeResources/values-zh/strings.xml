@@ -47,6 +47,25 @@
     <string name="vault_detail_delete_title">确认删除？</string>
     <string name="vault_detail_delete_message">“%1$s”及其字段将被永久删除。</string>
 
+    <string name="vault_onboarding_title">创建保险库</string>
+    <string name="vault_onboarding_description">创建首个保险库以保存本机条目。</string>
+    <string name="vault_onboarding_action_create">创建</string>
+
+    <string name="vault_manage_title">保险库</string>
+    <string name="vault_manage_switch_title">切换保险库</string>
+    <string name="vault_manage_entry">管理保险库</string>
+    <string name="vault_manage_create_title">新建保险库</string>
+    <string name="vault_manage_rename_title">重命名保险库</string>
+    <string name="vault_manage_name_label">名称</string>
+    <string name="vault_manage_name_blank">名称不能为空</string>
+    <string name="vault_manage_name_duplicate">名称已存在</string>
+    <string name="vault_manage_action_create">新建</string>
+    <string name="vault_manage_action_rename">重命名</string>
+    <string name="vault_manage_current">当前</string>
+    <string name="vault_manage_item_count">%1$d 个条目</string>
+    <string name="vault_manage_delete_title">删除保险库？</string>
+    <string name="vault_manage_delete_message">“%1$s”及其 %2$d 个条目将被永久删除。</string>
+
     <string name="vault_host_category_all">全部</string>
     <string name="vault_host_one_time_password">一次性密码</string>
     <string name="vault_host_network_unionpay">银联</string>

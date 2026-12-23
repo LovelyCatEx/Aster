@@ -26,4 +26,13 @@ interface ItemDao {
 
     @Query("DELETE FROM item WHERE id = :itemId")
     suspend fun deleteById(itemId: String)
+
+    @Query("SELECT * FROM item WHERE vault_id = :vaultId")
+    suspend fun allByVault(vaultId: String): List<ItemEntity>
+
+    @Query("SELECT COUNT(*) FROM item WHERE vault_id = :vaultId")
+    suspend fun countByVault(vaultId: String): Int
+
+    @Query("DELETE FROM item WHERE vault_id = :vaultId")
+    suspend fun deleteByVault(vaultId: String)
 }

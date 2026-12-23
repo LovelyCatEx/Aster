@@ -70,6 +70,15 @@ fun ChevronRightIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun ChevronDownIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.9f)
+        drawLine(tint, Offset(5f * u, 9f * u), Offset(12f * u, 16f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(12f * u, 16f * u), Offset(19f * u, 9f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
 fun CopyIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
     IconCanvas(iconSize, modifier) { u ->
         val s = iconStroke(u, 1.8f)
