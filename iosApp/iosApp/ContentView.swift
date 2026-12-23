@@ -85,17 +85,30 @@ struct ContentView: View {
     }
 
     private func tab(index: Int, systemImage: String, selectedSystemImage: String) -> some View {
-        ComposeView(tabIndex: index, background: UIColor(backgroundColor))
-            .ignoresSafeArea()
-            .tag(index)
-            .tabItem {
-                Label {
-                    Text(tabTitles[index])
-                        .font(.system(size: 10, weight: .medium))
-                } icon: {
-                    Image(uiImage: smallSymbol(selectedTab == index ? selectedSystemImage : systemImage))
+        // 原生底部导航会占用安全区，量出高度后推给 Compose 避让，避免内容叠在导航下方
+        GeometryReader { proxy in
+            ComposeView(tabIndex: index, background: UIColor(backgroundColor))
+                .ignoresSafeArea()
+                .onAppear {
+                    syncBottomInset(proxy.safeAreaInsets.bottom)
                 }
+                .onChange(of: proxy.safeAreaInsets.bottom) { bottom in
+                    syncBottomInset(bottom)
+                }
+        }
+        .tag(index)
+        .tabItem {
+            Label {
+                Text(tabTitles[index])
+                    .font(.system(size: 10, weight: .medium))
+            } icon: {
+                Image(uiImage: smallSymbol(selectedTab == index ? selectedSystemImage : systemImage))
             }
+        }
+    }
+
+    private func syncBottomInset(_ bottom: CGFloat) {
+        IosNativeInset.shared.updateBottomInset(bottom: Double(bottom))
     }
 
     private func smallSymbol(_ name: String) -> UIImage {

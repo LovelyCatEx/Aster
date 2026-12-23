@@ -1,7 +1,9 @@
 package com.lovelycatv.aster
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -32,6 +34,7 @@ import com.lovelycatv.aster.ui.page.vault.VaultOnboardingScreen
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
 import com.lovelycatv.aster.ui.page.vault.VaultUnlockScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
+import com.lovelycatv.aster.ui.rememberNativeBottomInset
 import com.lovelycatv.aster.ui.syncNativeTabTitles
 import com.lovelycatv.aster.ui.syncNativeTheme
 import com.lovelycatv.aster.ui.theme.AppThemeMode
@@ -101,40 +104,47 @@ fun App(fixedTabIndex: Int? = null) {
                 backgroundArgb = background.toArgb().toLong() and 0xFFFFFFFFL,
             )
         }
+        val nativeBottomInset = rememberNativeBottomInset()
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
-            if (definitionsReady && currentVaultResolved) {
-                val vault = currentVault
-                if (vault == null) {
-                    // 无库时进入引导，当前库未解锁时进入解锁页，解锁后进入主页
-                    VaultOnboardingScreen(
-                        onCreateVault = { name, password ->
-                            vaultService.createVault(name, password, currentTimeMillis())
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else if (vault.id !in unlockedVaultIds) {
-                    var systemUnlockAvailable by remember(vault.id) { mutableStateOf(false) }
-                    LaunchedEffect(vault.id) {
-                        systemUnlockAvailable = vaultService.hasSystemKeyWrapper(vault.id)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = nativeBottomInset),
+            ) {
+                if (definitionsReady && currentVaultResolved) {
+                    val vault = currentVault
+                    if (vault == null) {
+                        // 无库时进入引导，当前库未解锁时进入解锁页，解锁后进入主页
+                        VaultOnboardingScreen(
+                            onCreateVault = { name, password ->
+                                vaultService.createVault(name, password, currentTimeMillis())
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else if (vault.id !in unlockedVaultIds) {
+                        var systemUnlockAvailable by remember(vault.id) { mutableStateOf(false) }
+                        LaunchedEffect(vault.id) {
+                            systemUnlockAvailable = vaultService.hasSystemKeyWrapper(vault.id)
+                        }
+                        VaultUnlockScreen(
+                            vaultName = vault.name,
+                            systemUnlockAvailable = systemUnlockAvailable,
+                            onUnlock = { password -> vaultService.unlockVault(vault.id, password) },
+                            onSystemUnlock = { vaultService.unlockVaultWithSystemKey(vault.id) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        VaultHost(
+                            vaultService = vaultService,
+                            itemService = itemService,
+                            typeDefinitionService = typeDefinitionService,
+                            fixedTabIndex = fixedTabIndex,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
-                    VaultUnlockScreen(
-                        vaultName = vault.name,
-                        systemUnlockAvailable = systemUnlockAvailable,
-                        onUnlock = { password -> vaultService.unlockVault(vault.id, password) },
-                        onSystemUnlock = { vaultService.unlockVaultWithSystemKey(vault.id) },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    VaultHost(
-                        vaultService = vaultService,
-                        itemService = itemService,
-                        typeDefinitionService = typeDefinitionService,
-                        fixedTabIndex = fixedTabIndex,
-                        modifier = Modifier.fillMaxSize(),
-                    )
                 }
             }
         }
