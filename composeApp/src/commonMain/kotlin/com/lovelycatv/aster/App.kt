@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.tooling.preview.Preview
 import com.lovelycatv.aster.db.service.EnumDefinitionService
 import com.lovelycatv.aster.db.service.ItemService
@@ -29,6 +30,7 @@ import com.lovelycatv.aster.ui.page.vault.VaultHost
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
 import com.lovelycatv.aster.ui.syncNativeTabTitles
+import com.lovelycatv.aster.ui.syncNativeTheme
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.currentTimeMillis
@@ -71,6 +73,18 @@ fun App(fixedTabIndex: Int? = null) {
         else -> isSystemInDarkTheme()
     }
     AsterTheme(darkTheme = darkTheme) {
+        val background = MaterialTheme.colorScheme.background
+        val primary = MaterialTheme.colorScheme.primary
+        val themeMode = AppThemeMode.current
+        // 把主题同步给平台原生外壳（例如 iOS 原生底部栏与窗口底色）
+        LaunchedEffect(darkTheme, themeMode, primary, background) {
+            syncNativeTheme(
+                isDark = darkTheme,
+                themeMode = themeMode,
+                primaryArgb = primary.toArgb().toLong() and 0xFFFFFFFFL,
+                backgroundArgb = background.toArgb().toLong() and 0xFFFFFFFFL,
+            )
+        }
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,

@@ -4,18 +4,26 @@ import ComposeApp
 
 struct ComposeView: UIViewControllerRepresentable {
     let tabIndex: Int
+    let background: UIColor
 
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController(tabIndex: Int32(tabIndex))
+        let controller = MainViewControllerKt.MainViewController(tabIndex: Int32(tabIndex))
+        controller.view.backgroundColor = background
+        return controller
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
+        uiViewController.view.backgroundColor = background
+        uiViewController.view.window?.backgroundColor = background
     }
 }
 
 struct ContentView: View {
     @State private var tabTitles: [String] = ["Vault", "Favorites", "Security", "Settings"]
     @State private var selectedTab: Int = 0
+    @State private var themeMode: String = "system"
+    @State private var primaryColor: Color = Color(red: 0x3A / 255, green: 0x9F / 255, blue: 1)
+    @State private var backgroundColor: Color = Color(red: 0xF8 / 255, green: 0xF9 / 255, blue: 1)
 
     var body: some View {
         // 底部导航使用 iOS 原生 TabView，iOS 26 上自动呈现液态玻璃样式
@@ -25,6 +33,9 @@ struct ContentView: View {
             tab(index: 2, systemImage: "checkmark.shield", selectedSystemImage: "checkmark.shield.fill")
             tab(index: 3, systemImage: "gearshape", selectedSystemImage: "gearshape.fill")
         }
+        .tint(primaryColor)
+        .preferredColorScheme(preferredScheme)
+        .background(backgroundColor.ignoresSafeArea())
         .onAppear {
             IosTabTitles.shared.onChange = { titles in
                 if titles.count == tabTitles.count {
@@ -37,12 +48,45 @@ struct ContentView: View {
                     selectedTab = tab
                 }
             }
+            IosTheme.shared.onChange = { syncThemeFromBridge() }
         }
     }
 
+    private var preferredScheme: ColorScheme? {
+        switch themeMode {
+        case "dark":
+            return .dark
+        case "light":
+            return .light
+        default:
+            return nil
+        }
+    }
+
+    private func syncThemeFromBridge() {
+        let theme = IosTheme.shared
+        let mode = theme.themeMode
+        let primary = color(fromArgb: theme.primaryArgb)
+        let background = color(fromArgb: theme.backgroundArgb)
+        DispatchQueue.main.async {
+            themeMode = mode
+            primaryColor = primary
+            backgroundColor = background
+        }
+    }
+
+    private func color(fromArgb argb: Int64) -> Color {
+        let value = UInt32(truncatingIfNeeded: argb)
+        let alpha = Double((value >> 24) & 0xFF) / 255
+        let red = Double((value >> 16) & 0xFF) / 255
+        let green = Double((value >> 8) & 0xFF) / 255
+        let blue = Double(value & 0xFF) / 255
+        return Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha)
+    }
+
     private func tab(index: Int, systemImage: String, selectedSystemImage: String) -> some View {
-        ComposeView(tabIndex: index)
-            .ignoresSafeArea(edges: .top)
+        ComposeView(tabIndex: index, background: UIColor(backgroundColor))
+            .ignoresSafeArea()
             .tag(index)
             .tabItem {
                 Label {

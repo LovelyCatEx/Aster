@@ -34,7 +34,7 @@
 | `iosApp/` | iOS 的 Xcode 工程与 SwiftUI 壳 |
 | `iosApp/AsterAutofill/` | iOS 自动填充扩展（凭据提供控制器、`AsterCore` 桥接调用与 entitlements） |
 | `.claude/skills/figma-design/` | 从 Figma 读取设计稿并按项目定义实现的技能说明 |
-| `.claude/rules/` | 项目内编码规范，`aster-schema.md` 约束类型定义 DSL 的语法与编写 |
+| `.claude/rules/` | 项目内编码规范：类型定义 DSL 与 iOS 桥接 |
 
 ## 数据模型（MVP）
 
