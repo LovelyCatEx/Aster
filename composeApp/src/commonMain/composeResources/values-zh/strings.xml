@@ -7,10 +7,9 @@
     <string name="vault_favorites_empty">暂无收藏</string>
     <string name="vault_otp_copied">验证码已复制</string>
     <string name="vault_copied">已复制</string>
-    <string name="vault_action_favorite_add">收藏</string>
-    <string name="vault_action_favorite_remove">取消收藏</string>
     <string name="vault_action_delete">删除</string>
     <string name="vault_action_cancel">取消</string>
+    <string name="vault_selection_count">已选择 %1$d 项</string>
 
     <string name="vault_tab_vault">保险库</string>
     <string name="vault_tab_favorites">收藏</string>
@@ -47,6 +46,7 @@
     <string name="vault_detail_reference_missing">引用的条目已不存在。</string>
     <string name="vault_detail_delete_title">确认删除？</string>
     <string name="vault_detail_delete_message">“%1$s”及其字段将被永久删除。</string>
+    <string name="vault_selection_delete_message">选中的 %1$d 个条目及其字段将被永久删除。</string>
 
     <string name="vault_onboarding_title">创建保险库</string>
     <string name="vault_onboarding_default_name">默认密码库</string>

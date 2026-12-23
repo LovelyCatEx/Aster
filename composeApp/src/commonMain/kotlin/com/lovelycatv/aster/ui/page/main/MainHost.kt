@@ -90,12 +90,16 @@ internal fun MainHost(
                         state = homeState,
                         onAddClick = { showAddSheet = true },
                         onItemClick = { itemId -> backStack.add(DetailRoute(itemId)) },
-                        onItemDelete = { itemId ->
-                            scope.launch { itemService.deleteItem(itemId) }
-                        },
-                        onItemFavoriteChange = { itemId, favorite ->
+                        onItemsDelete = { itemIds ->
                             scope.launch {
-                                itemService.setFavorite(itemId, favorite)
+                                itemIds.forEach { itemId -> itemService.deleteItem(itemId) }
+                            }
+                        },
+                        onItemsFavoriteChange = { itemIds, favorite ->
+                            scope.launch {
+                                itemIds.forEach { itemId ->
+                                    itemService.setFavorite(itemId, favorite)
+                                }
                             }
                         },
                         onSelectVault = onSelectVault,

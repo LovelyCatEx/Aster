@@ -41,6 +41,8 @@ internal fun VaultHomePage(
     onItemClick: (String) -> Unit,
     onOtpCopied: () -> Unit,
     onItemLongClick: (VaultItemUi) -> Unit,
+    selectedIds: Set<String>,
+    onItemSelectToggle: (String) -> Unit,
 ) {
     val visibleItems = state.items.filter { item ->
         val matchesCategory = selectedCategoryTypeId == null || item.typeId == selectedCategoryTypeId
@@ -71,6 +73,8 @@ internal fun VaultHomePage(
             onItemClick = onItemClick,
             onOtpCopied = onOtpCopied,
             onItemLongClick = onItemLongClick,
+            selectedIds = selectedIds,
+            onItemSelectToggle = onItemSelectToggle,
         )
     }
 }
@@ -108,6 +112,8 @@ private fun VaultItemList(
     onItemClick: (String) -> Unit,
     onOtpCopied: () -> Unit,
     onItemLongClick: (VaultItemUi) -> Unit,
+    selectedIds: Set<String>,
+    onItemSelectToggle: (String) -> Unit,
 ) {
     val typography = MaterialTheme.typography
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,6 +144,8 @@ private fun VaultItemList(
                 onItemClick = onItemClick,
                 onOtpCopied = onOtpCopied,
                 onItemLongClick = onItemLongClick,
+                selectedIds = selectedIds,
+                onItemSelectToggle = onItemSelectToggle,
             )
         }
     }

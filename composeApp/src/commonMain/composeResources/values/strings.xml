@@ -7,10 +7,9 @@
     <string name="vault_favorites_empty">No favorites yet</string>
     <string name="vault_otp_copied">Verification code copied</string>
     <string name="vault_copied">Copied</string>
-    <string name="vault_action_favorite_add">Add to favorites</string>
-    <string name="vault_action_favorite_remove">Remove from favorites</string>
     <string name="vault_action_delete">Delete</string>
     <string name="vault_action_cancel">Cancel</string>
+    <string name="vault_selection_count">%1$d selected</string>
 
     <string name="vault_tab_vault">Vault</string>
     <string name="vault_tab_favorites">Favorites</string>
@@ -47,6 +46,7 @@
     <string name="vault_detail_reference_missing">The referenced item no longer exists.</string>
     <string name="vault_detail_delete_title">Confirm deletion?</string>
     <string name="vault_detail_delete_message">“%1$s” and all its fields will be permanently deleted.</string>
+    <string name="vault_selection_delete_message">%1$d selected items and all their fields will be permanently deleted.</string>
 
     <string name="vault_onboarding_title">Create a vault</string>
     <string name="vault_onboarding_default_name">Default vault</string>

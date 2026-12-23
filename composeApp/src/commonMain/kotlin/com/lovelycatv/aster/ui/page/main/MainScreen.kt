@@ -26,6 +26,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -42,22 +43,22 @@ import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_action_delete
-import com.lovelycatv.aster.resources.vault_action_favorite_add
-import com.lovelycatv.aster.resources.vault_action_favorite_remove
 import com.lovelycatv.aster.resources.vault_detail_delete_message
 import com.lovelycatv.aster.resources.vault_detail_delete_title
 import com.lovelycatv.aster.resources.vault_manage_entry
 import com.lovelycatv.aster.resources.vault_manage_switch_title
 import com.lovelycatv.aster.resources.vault_otp_copied
+import com.lovelycatv.aster.resources.vault_selection_count
+import com.lovelycatv.aster.resources.vault_selection_delete_message
 import com.lovelycatv.aster.resources.vault_tab_favorites
 import com.lovelycatv.aster.resources.vault_tab_security
 import com.lovelycatv.aster.resources.vault_tab_settings
 import com.lovelycatv.aster.resources.vault_tab_vault
+import com.lovelycatv.aster.ui.SystemBackHandler
 import com.lovelycatv.aster.ui.component.AsterConfirmDialog
-import com.lovelycatv.aster.ui.component.AsterDialogOption
-import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.AddIcon
+import com.lovelycatv.aster.ui.component.icon.CloseIcon
 import com.lovelycatv.aster.ui.component.icon.LockIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
@@ -79,8 +80,8 @@ internal fun MainScreen(
     modifier: Modifier = Modifier,
     onAddClick: () -> Unit = {},
     onItemClick: (String) -> Unit = {},
-    onItemDelete: (String) -> Unit = {},
-    onItemFavoriteChange: (String, Boolean) -> Unit = { _, _ -> },
+    onItemsDelete: (Set<String>) -> Unit = {},
+    onItemsFavoriteChange: (Set<String>, Boolean) -> Unit = { _, _ -> },
     onSelectVault: (String) -> Unit = {},
     onLock: () -> Unit = {},
     onManageVaults: () -> Unit = {},
@@ -92,16 +93,30 @@ internal fun MainScreen(
     )
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    var actionItem by remember { mutableStateOf<VaultItemUi?>(null) }
-    var pendingDelete by remember { mutableStateOf<VaultItemUi?>(null) }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var pendingDeleteIds by remember { mutableStateOf(emptySet<String>()) }
     var showVaultSwitchSheet by remember { mutableStateOf(false) }
-    val onItemLongClick: (VaultItemUi) -> Unit = { item -> actionItem = item }
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
     val favoritesTitle = stringResource(Res.string.vault_tab_favorites)
     val securityTitle = stringResource(Res.string.vault_tab_security)
     val settingsTitle = stringResource(Res.string.vault_tab_settings)
     val titles = listOf(state.vaultName, favoritesTitle, securityTitle, settingsTitle)
+    // 选中集合非空即处于选择模式，取消选中最后一项后自动退出
+    val selectionMode = selectedIds.isNotEmpty()
+    val selectedItems = state.items.filter { item -> item.id in selectedIds }
+    val allSelectedFavorite = selectedItems.isNotEmpty() && selectedItems.all { item -> item.favorite }
+    val onItemLongClick: (VaultItemUi) -> Unit = { item ->
+        if (selectedIds.isEmpty()) selectedIds = setOf(item.id)
+    }
+    val onItemSelectToggle: (String) -> Unit = { itemId ->
+        selectedIds = if (itemId in selectedIds) selectedIds - itemId else selectedIds + itemId
+    }
+    val exitSelection: () -> Unit = { selectedIds = emptySet() }
+    // 切 tab 或切库后清空选择，避免跨页面执行批量操作
+    LaunchedEffect(pagerState.currentPage) { selectedIds = emptySet() }
+    LaunchedEffect(state.vaultId) { selectedIds = emptySet() }
+    SystemBackHandler(enabled = selectionMode) { selectedIds = emptySet() }
     // 平台原生 TabView 驱动的页面固定到指定 tab，不使用 Compose 底部导航，也不允许横向手势滑动
     // 切换语言后重建界面子树以重新解析字符串资源，分页与筛选状态保留在重建范围之外
     key(AppLocale.current) {
@@ -117,14 +132,43 @@ internal fun MainScreen(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 AsterTopAppBar(
-                    title = titles[pagerState.currentPage],
-                    onTitleClick = if (pagerState.currentPage == 0) {
+                    title = if (selectionMode) {
+                        stringResource(Res.string.vault_selection_count, selectedIds.size)
+                    } else {
+                        titles[pagerState.currentPage]
+                    },
+                    navigationIcon = if (selectionMode) {
+                        {
+                            IconButton(onClick = exitSelection) {
+                                CloseIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onTitleClick = if (!selectionMode && pagerState.currentPage == 0) {
                         { showVaultSwitchSheet = true }
                     } else {
                         null
                     },
                     actions = {
-                        if (pagerState.currentPage == 0) {
+                        if (selectionMode) {
+                            IconButton(
+                                onClick = {
+                                    onItemsFavoriteChange(selectedIds, !allSelectedFavorite)
+                                    selectedIds = emptySet()
+                                },
+                            ) {
+                                StarIcon(
+                                    iconSize = 24.dp,
+                                    tint = LocalContentColor.current,
+                                    filled = allSelectedFavorite,
+                                )
+                            }
+                            IconButton(onClick = { pendingDeleteIds = selectedIds }) {
+                                TrashIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                            }
+                        } else if (pagerState.currentPage == 0) {
                             IconButton(onClick = onLock) {
                                 LockIcon(iconSize = 24.dp, tint = LocalContentColor.current)
                             }
@@ -136,7 +180,7 @@ internal fun MainScreen(
                 )
             },
             bottomBar = {
-                if (fixedTabIndex == null) {
+                if (fixedTabIndex == null && !selectionMode) {
                     VaultNavigationBar(
                         selectedIndex = pagerState.currentPage,
                         onSelect = { index ->
@@ -151,7 +195,7 @@ internal fun MainScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                userScrollEnabled = fixedTabIndex == null,
+                userScrollEnabled = fixedTabIndex == null && !selectionMode,
             ) { page ->
                 when (page) {
                     0 -> VaultHomePage(
@@ -163,6 +207,8 @@ internal fun MainScreen(
                         onItemClick = onItemClick,
                         onOtpCopied = showOtpCopied,
                         onItemLongClick = onItemLongClick,
+                        selectedIds = selectedIds,
+                        onItemSelectToggle = onItemSelectToggle,
                     )
 
                     1 -> FavoritesScreen(
@@ -170,6 +216,8 @@ internal fun MainScreen(
                         onItemClick = onItemClick,
                         onOtpCopied = showOtpCopied,
                         onItemLongClick = onItemLongClick,
+                        selectedIds = selectedIds,
+                        onItemSelectToggle = onItemSelectToggle,
                     )
 
                     2 -> SecurityScreen()
@@ -197,31 +245,25 @@ internal fun MainScreen(
                 onDismiss = { showVaultSwitchSheet = false },
             )
         }
-        actionItem?.let { item ->
-            VaultItemActionDialog(
-                item = item,
-                onDismiss = { actionItem = null },
-                onToggleFavorite = {
-                    onItemFavoriteChange(item.id, !item.favorite)
-                    actionItem = null
-                },
-                onDelete = {
-                    pendingDelete = item
-                    actionItem = null
-                },
-            )
-        }
-        pendingDelete?.let { item ->
+        if (pendingDeleteIds.isNotEmpty()) {
             AsterConfirmDialog(
                 title = stringResource(Res.string.vault_detail_delete_title),
-                message = stringResource(Res.string.vault_detail_delete_message, item.title),
+                message = if (pendingDeleteIds.size == 1) {
+                    stringResource(
+                        Res.string.vault_detail_delete_message,
+                        selectedItems.firstOrNull()?.title.orEmpty(),
+                    )
+                } else {
+                    stringResource(Res.string.vault_selection_delete_message, pendingDeleteIds.size)
+                },
                 confirmLabel = stringResource(Res.string.vault_action_delete),
                 dismissLabel = stringResource(Res.string.vault_action_cancel),
                 onConfirm = {
-                    onItemDelete(item.id)
-                    pendingDelete = null
+                    onItemsDelete(pendingDeleteIds)
+                    pendingDeleteIds = emptySet()
+                    selectedIds = emptySet()
                 },
-                onDismiss = { pendingDelete = null },
+                onDismiss = { pendingDeleteIds = emptySet() },
             )
         }
     }
@@ -278,52 +320,6 @@ private fun VaultSwitchSheet(
             )
         }
     }
-}
-
-@Composable
-private fun VaultItemActionDialog(
-    item: VaultItemUi,
-    onDismiss: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    AsterOptionDialog(
-        title = item.title,
-        options = listOf(
-            AsterDialogOption(
-                key = "favorite",
-                label = stringResource(
-                    if (item.favorite) {
-                        Res.string.vault_action_favorite_remove
-                    } else {
-                        Res.string.vault_action_favorite_add
-                    },
-                ),
-                leadingIcon = {
-                    StarIcon(
-                        iconSize = 24.dp,
-                        tint = LocalContentColor.current,
-                        filled = item.favorite,
-                    )
-                },
-            ),
-            AsterDialogOption(
-                key = "delete",
-                label = stringResource(Res.string.vault_action_delete),
-                leadingIcon = {
-                    TrashIcon(iconSize = 24.dp, tint = LocalContentColor.current)
-                },
-            ),
-        ),
-        onOptionClick = { key ->
-            when (key) {
-                "favorite" -> onToggleFavorite()
-                "delete" -> onDelete()
-            }
-        },
-        onDismiss = onDismiss,
-        dismissLabel = stringResource(Res.string.vault_action_cancel),
-    )
 }
 
 @Composable

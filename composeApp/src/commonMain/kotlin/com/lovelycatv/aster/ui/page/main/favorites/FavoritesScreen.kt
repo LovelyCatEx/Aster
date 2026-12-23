@@ -27,6 +27,8 @@ internal fun FavoritesScreen(
     onItemClick: (String) -> Unit,
     onOtpCopied: () -> Unit,
     onItemLongClick: (VaultItemUi) -> Unit,
+    selectedIds: Set<String>,
+    onItemSelectToggle: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -51,6 +53,8 @@ internal fun FavoritesScreen(
                 onItemClick = onItemClick,
                 onOtpCopied = onOtpCopied,
                 onItemLongClick = onItemLongClick,
+                selectedIds = selectedIds,
+                onItemSelectToggle = onItemSelectToggle,
             )
         }
     }
@@ -65,6 +69,8 @@ private fun FavoritesScreenPreview() {
             onItemClick = {},
             onOtpCopied = {},
             onItemLongClick = {},
+            selectedIds = emptySet(),
+            onItemSelectToggle = {},
             modifier = Modifier.fillMaxSize(),
         )
     }
