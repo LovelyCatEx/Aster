@@ -37,6 +37,7 @@ import com.lovelycatv.aster.ui.page.vault.VaultUnlockScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
 import com.lovelycatv.aster.ui.rememberAppForeground
 import com.lovelycatv.aster.ui.rememberNativeBottomInset
+import com.lovelycatv.aster.ui.syncNativeTabBarVisible
 import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.syncNativeTabTitles
 import com.lovelycatv.aster.ui.syncNativeTheme
@@ -90,6 +91,12 @@ fun App(fixedTabIndex: Int? = null) {
                 getString(Res.string.vault_tab_settings),
             ),
         )
+    }
+    // 底部导航只在进入保险库主页后显示，引导页与解锁页不显示
+    val tabBarVisible = definitionsReady && currentVaultResolved &&
+        currentVault?.id?.let { vaultId -> vaultId in unlockedVaultIds } == true
+    LaunchedEffect(tabBarVisible) {
+        syncNativeTabBarVisible(tabBarVisible)
     }
     val darkTheme = when (AppThemeMode.current) {
         AppThemeMode.LIGHT -> false

@@ -22,6 +22,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var tabTitles: [String] = ["Vault", "Favorites", "Security", "Settings"]
     @State private var selectedTab: Int = 0
+    @State private var tabBarVisible: Bool = false
     @State private var themeMode: String = "system"
     @State private var primaryColor: Color = Color(red: 0x3A / 255, green: 0x9F / 255, blue: 1)
     @State private var backgroundColor: Color = Color(red: 0xF8 / 255, green: 0xF9 / 255, blue: 1)
@@ -56,6 +57,14 @@ struct ContentView: View {
                 }
             }
             IosTheme.shared.onChange = { syncThemeFromBridge() }
+            IosTabBar.shared.onChange = { syncTabBarFromBridge() }
+        }
+    }
+
+    private func syncTabBarFromBridge() {
+        let visible = IosTabBar.shared.visible
+        DispatchQueue.main.async {
+            tabBarVisible = visible
         }
     }
 
@@ -103,6 +112,7 @@ struct ContentView: View {
                     syncBottomInset(bottom)
                 }
         }
+        .toolbar(tabBarVisible ? .visible : .hidden, for: .tabBar)
         .tag(index)
         .tabItem {
             Label {
