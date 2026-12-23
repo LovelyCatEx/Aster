@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -37,18 +39,21 @@ import com.lovelycatv.aster.resources.vault_unlock_face_action
 import com.lovelycatv.aster.resources.vault_unlock_fingerprint_action
 import com.lovelycatv.aster.resources.vault_unlock_system_action
 import com.lovelycatv.aster.resources.vault_unlock_title
+import com.lovelycatv.aster.ui.component.AsterTopAppBar
+import com.lovelycatv.aster.ui.component.icon.CloseIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.Debouncer
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-// 当前库未解锁时的解锁页，不提供关闭与返回，解锁成功后由上层切换到首页
+// 保险库解锁页，用于启动时解锁当前库与切换到未解锁的库；解锁成功后由上层切换到首页
 @Composable
 fun VaultUnlockScreen(
     vaultName: String,
     systemUnlockMethod: SystemUnlockMethod?,
     onUnlock: suspend (String) -> Boolean,
     onSystemUnlock: suspend () -> Boolean,
+    onCancel: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -74,7 +79,22 @@ fun VaultUnlockScreen(
             onSystemUnlock()
         }
     }
-    Scaffold(modifier = modifier) { innerPadding ->
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            if (onCancel != null) {
+                // 切换到未解锁的库时，顶栏提供关闭按钮返回原页面
+                AsterTopAppBar(
+                    title = "",
+                    navigationIcon = {
+                        IconButton(onClick = onCancel) {
+                            CloseIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                        }
+                    },
+                )
+            }
+        },
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()

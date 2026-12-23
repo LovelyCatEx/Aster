@@ -18,36 +18,32 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.lovelycatv.aster.crypto.SystemUnlockMethod
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
-import com.lovelycatv.aster.resources.Res
-import com.lovelycatv.aster.resources.vault_password_wrong
-import com.lovelycatv.aster.resources.vault_unlock_action
-import com.lovelycatv.aster.resources.vault_unlock_title
 import com.lovelycatv.aster.ui.page.main.MainHost
 import com.lovelycatv.aster.ui.page.main.rememberVaultHomeState
-import com.lovelycatv.aster.ui.page.unlock.VaultPasswordDialog
+import com.lovelycatv.aster.ui.page.unlock.VaultUnlockScreen
 import com.lovelycatv.aster.ui.page.vaultmanage.VaultManageScreen
 import com.lovelycatv.aster.ui.syncNativeTabBarVisible
-import com.lovelycatv.aster.util.Debouncer
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.launch
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
-import org.jetbrains.compose.resources.stringResource
 
 private val rootNavConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(NavKey::class) {
             subclass(MainRoute::class)
             subclass(VaultManageRoute::class)
+            subclass(VaultUnlockRoute::class)
         }
     }
 }
 
-// 应用根的返回栈：主界面与保险库管理页，切换保险库的主密码弹窗也挂在这一层
+// 应用根的返回栈：主界面、保险库管理页与切换未解锁库时的解锁页
 @Composable
 internal fun RootHost(
     vaultService: VaultService,
@@ -79,20 +75,13 @@ internal fun RootHost(
             selectedVaultId = vaultId
         }
     }
-    // 待输入主密码后才能切换的目标库，已解锁的库直接切换
-    var unlockTargetId by remember { mutableStateOf<String?>(null) }
-    var unlockReturnsBack by remember { mutableStateOf(false) }
-    var unlockError by remember { mutableStateOf<String?>(null) }
-    val unlockDebouncer = remember { Debouncer() }
-    val passwordWrongMessage = stringResource(Res.string.vault_password_wrong)
+    // 待输入主密码后才能切换的目标库，已解锁的库直接切换，未解锁的库进入解锁页
     val switchVault: (Boolean, String) -> Unit = { fromManage, vaultId ->
         if (vaultService.isVaultUnlocked(vaultId)) {
             selectVault(vaultId)
             if (fromManage) backStack.removeLastOrNull()
         } else {
-            unlockTargetId = vaultId
-            unlockReturnsBack = fromManage
-            unlockError = null
+            backStack.add(VaultUnlockRoute(vaultId = vaultId, fromManage = fromManage))
         }
     }
     NavDisplay(
@@ -135,32 +124,36 @@ internal fun RootHost(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            entry<VaultUnlockRoute> { route ->
+                val vault = homeState.vaults.firstOrNull { vault -> vault.id == route.vaultId }
+                var systemUnlockMethod by remember(route.vaultId) { mutableStateOf<SystemUnlockMethod?>(null) }
+                LaunchedEffect(route.vaultId) {
+                    systemUnlockMethod = vaultService.systemUnlockMethod(route.vaultId)
+                }
+                // 解锁成功后写回当前库偏好并退出解锁页，从管理页进入时一并退出管理页
+                val completeSwitch: suspend () -> Unit = {
+                    vaultService.selectVault(route.vaultId)
+                    selectedVaultId = route.vaultId
+                    backStack.removeLastOrNull()
+                    if (route.fromManage) backStack.removeLastOrNull()
+                }
+                VaultUnlockScreen(
+                    vaultName = vault?.name.orEmpty(),
+                    systemUnlockMethod = systemUnlockMethod,
+                    onUnlock = { password ->
+                        val unlocked = vaultService.unlockVault(route.vaultId, password)
+                        if (unlocked) completeSwitch()
+                        unlocked
+                    },
+                    onSystemUnlock = {
+                        val unlocked = vaultService.unlockVaultWithSystemKey(route.vaultId)
+                        if (unlocked) completeSwitch()
+                        unlocked
+                    },
+                    onCancel = { backStack.removeLastOrNull() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         },
     )
-    unlockTargetId?.let { vaultId ->
-        VaultPasswordDialog(
-            title = homeState.vaults.firstOrNull { vault -> vault.id == vaultId }?.name.orEmpty(),
-            message = stringResource(Res.string.vault_unlock_title),
-            confirmLabel = stringResource(Res.string.vault_unlock_action),
-            error = unlockError,
-            onDismiss = {
-                unlockTargetId = null
-                unlockError = null
-            },
-            onConfirm = { password ->
-                if (unlockDebouncer.tryAcquire()) {
-                    scope.launch {
-                        if (vaultService.unlockVault(vaultId, password)) {
-                            selectVault(vaultId)
-                            if (unlockReturnsBack) backStack.removeLastOrNull()
-                            unlockTargetId = null
-                            unlockError = null
-                        } else {
-                            unlockError = passwordWrongMessage
-                        }
-                    }
-                }
-            },
-        )
-    }
 }

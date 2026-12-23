@@ -19,7 +19,7 @@ import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_password_label
 import org.jetbrains.compose.resources.stringResource
 
-// 保险库主密码输入对话框，用于切换未解锁的库与删除库前的身份确认
+// 保险库主密码输入对话框，用于删除保险库前的身份确认
 @Composable
 internal fun VaultPasswordDialog(
     title: String,
