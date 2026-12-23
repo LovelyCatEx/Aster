@@ -74,11 +74,11 @@ import com.lovelycatv.aster.ui.component.AsterDialogOption
 import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
+import com.lovelycatv.aster.ui.component.AsterTypeIcon
 import com.lovelycatv.aster.ui.component.icon.AddIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.CopyIcon
-import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
@@ -482,7 +482,10 @@ private fun VaultItemRow(
                 contentColor = colors.onSecondaryContainer,
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    KeyIcon(iconSize = 24.dp, tint = colors.onSecondaryContainer)
+                    AsterTypeIcon(
+                        name = item.icon,
+                        tint = colors.onSecondaryContainer,
+                    )
                 }
             }
         },

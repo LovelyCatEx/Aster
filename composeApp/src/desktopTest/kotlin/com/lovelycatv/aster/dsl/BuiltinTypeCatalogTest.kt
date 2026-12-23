@@ -19,7 +19,7 @@ class BuiltinTypeCatalogTest {
         assertEquals(BuiltinTypeCatalog.definitions.keys, definitions.keys)
         definitions.forEach { (typeId, dsl) ->
             assertTrue(dsl.isNotBlank(), "内置定义 $typeId 为空")
-            assertTrue(dsl.contains("type(\"$typeId\""), "内置定义缺少类型声明 $typeId")
+            assertTrue(dsl.contains("typeId = \"$typeId\""), "内置定义缺少类型声明 $typeId")
 
             val listener = RecordingErrorListener()
             val lexer = AsterSchemaLexer(CharStreams.fromString(dsl))

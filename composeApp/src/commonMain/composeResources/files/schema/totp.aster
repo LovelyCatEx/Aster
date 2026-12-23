@@ -1,15 +1,20 @@
-type("aster.totp", "{{schema.aster.totp.name}}") version 1 {
-    field("issuer", text(), "{{schema.aster.totp.field.issuer.label}}") {
+type(
+    typeId = "aster.totp",
+    label = "{{schema.aster.totp.name}}",
+    subtitle = "{{schema.aster.totp.subtitle}}",
+    icon = icon("clock")
+) version 1 {
+    field(key = "issuer", type = text(), label = "{{schema.aster.totp.field.issuer.label}}") {
         required()
     };
-    field("account", text(), "{{schema.aster.totp.field.account.label}}") {
+    field(key = "account", type = text(), label = "{{schema.aster.totp.field.account.label}}") {
         required()
     };
-    field("secret", password(), "{{schema.aster.totp.field.secret.label}}") {
+    field(key = "secret", type = password(), label = "{{schema.aster.totp.field.secret.label}}") {
         required()
     };
-    field("algorithm", enum("sha1" to "SHA1", "sha256" to "SHA256", "sha512" to "SHA512"), "{{schema.aster.totp.field.algorithm.label}}");
-    field("digits", enum("6" to "{{schema.aster.totp.field.digits.option.6}}", "8" to "{{schema.aster.totp.field.digits.option.8}}"), "{{schema.aster.totp.field.digits.label}}");
-    field("period", number(), "{{schema.aster.totp.field.period.label}}");
-    field("notes", multiline(), "{{schema.aster.totp.field.notes.label}}")
+    field(key = "algorithm", type = enum("sha1" to "SHA1", "sha256" to "SHA256", "sha512" to "SHA512"), label = "{{schema.aster.totp.field.algorithm.label}}");
+    field(key = "digits", type = enum("6" to "{{schema.aster.totp.field.digits.option.6}}", "8" to "{{schema.aster.totp.field.digits.option.8}}"), label = "{{schema.aster.totp.field.digits.label}}");
+    field(key = "period", type = number(), label = "{{schema.aster.totp.field.period.label}}");
+    field(key = "notes", type = multiline(), label = "{{schema.aster.totp.field.notes.label}}")
 }

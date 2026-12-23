@@ -79,11 +79,10 @@ import com.lovelycatv.aster.resources.vault_editor_strength_weak
 import com.lovelycatv.aster.resources.vault_editor_totp_secret_invalid
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
-import com.lovelycatv.aster.ui.component.icon.CardIcon
+import com.lovelycatv.aster.ui.component.AsterTypeIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
-import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.RefreshIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
@@ -190,14 +189,10 @@ internal fun SchemaEditorScreen(
             EditorHeading(
                 title = schemaTitle,
                 icon = {
-                    when (schema.typeId) {
-                        BuiltinTypeIds.BANK_CARD -> CardIcon(
-                            iconSize = 24.dp,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-
-                        else -> KeyIcon(iconSize = 24.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
+                    AsterTypeIcon(
+                        name = schema.icon,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
                 },
             )
             EditorVaultDestination(vaultName = vaultName)
@@ -726,15 +721,15 @@ private fun SchemaEditorScreenPreview() {
     val schema = remember {
         SchemaDefinitionParser.parse(
             """
-            type("aster.login", "登录凭证") version 1 {
-                field("username", text(), "用户名") { required() };
-                field("email", email(), "邮箱");
-                field("password", text(), "密码") {
+            type(typeId = "aster.login", label = "登录凭证", icon = icon("key")) version 1 {
+                field(key = "username", type = text(), label = "用户名") { required() };
+                field(key = "email", type = email(), label = "邮箱");
+                field(key = "password", type = text(), label = "密码") {
                     protected();
                     required();
                     generator(password(length = 20))
                 };
-                field("notes", multiline(), "备注")
+                field(key = "notes", type = multiline(), label = "备注")
             }
             """.trimIndent(),
         )

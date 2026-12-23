@@ -135,6 +135,7 @@ internal object VaultHomeUiMapper {
                     title = detail.item.title,
                     subtitle = formatSubtitle(detail, texts),
                     typeId = detail.item.typeId,
+                    icon = definitions.firstOrNull { definition -> definition.typeId == detail.item.typeId }?.icon,
                     favorite = detail.item.favorite,
                     otpCode = otp?.let { generate -> formatOtpCode(generate.code) },
                     otpSeconds = otp?.let { generate -> "${generate.remainingSeconds}s" },

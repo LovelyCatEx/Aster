@@ -1,7 +1,12 @@
-type("aster.note", "{{schema.aster.note.name}}") version 1 {
-    field("content", multiline(), "{{schema.aster.note.field.content.label}}") {
+type(
+    typeId = "aster.note",
+    label = "{{schema.aster.note.name}}",
+    subtitle = "{{schema.aster.note.subtitle}}",
+    icon = icon("note")
+) version 1 {
+    field(key = "content", type = multiline(), label = "{{schema.aster.note.field.content.label}}") {
         required()
     };
-    field("tags", text(), "{{schema.aster.note.field.tags.label}}");
-    field("notes", multiline(), "{{schema.aster.note.field.notes.label}}")
+    field(key = "tags", type = text(), label = "{{schema.aster.note.field.tags.label}}");
+    field(key = "notes", type = multiline(), label = "{{schema.aster.note.field.notes.label}}")
 }

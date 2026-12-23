@@ -67,12 +67,11 @@ import com.lovelycatv.aster.resources.vault_detail_title
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.ui.component.AsterConfirmDialog
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
-import com.lovelycatv.aster.ui.component.icon.CardIcon
+import com.lovelycatv.aster.ui.component.AsterTypeIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.CopyIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
-import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.StarIcon
 import com.lovelycatv.aster.ui.component.icon.TrashIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
@@ -183,10 +182,7 @@ internal fun ItemDetailScreen(
                 title = detail.item.title,
                 description = schemaTitle,
                 icon = {
-                    when (schema.typeId) {
-                        BuiltinTypeIds.BANK_CARD -> CardIcon(iconSize = 24.dp, tint = colors.onPrimaryContainer)
-                        else -> KeyIcon(iconSize = 24.dp, tint = colors.onPrimaryContainer)
-                    }
+                    AsterTypeIcon(name = schema.icon, tint = colors.onPrimaryContainer)
                 },
             )
             totpSpec?.let { spec ->
@@ -496,15 +492,15 @@ private fun ItemDetailScreenPreview() {
     val schema = remember {
         SchemaDefinitionParser.parse(
             """
-            type("aster.login", "登录凭证") version 1 {
-                field("username", text(), "用户名") { required() };
-                field("email", email(), "邮箱");
-                field("password", text(), "密码") {
+            type(typeId = "aster.login", label = "登录凭证", icon = icon("key")) version 1 {
+                field(key = "username", type = text(), label = "用户名") { required() };
+                field(key = "email", type = email(), label = "邮箱");
+                field(key = "password", type = text(), label = "密码") {
                     protected();
                     required();
                     generator(password(length = 20))
                 };
-                field("notes", multiline(), "备注")
+                field(key = "notes", type = multiline(), label = "备注")
             }
             """.trimIndent(),
         )

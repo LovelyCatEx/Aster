@@ -3,6 +3,7 @@ package com.lovelycatv.aster.dsl
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -89,18 +90,42 @@ class SchemaDefinitionParserTest {
     }
 
     @Test
+    fun parsesTypeSubtitleAndIcon() {
+        val schema = SchemaDefinitionParser.parse(BuiltinTypeCatalog.read(BuiltinTypeIds.LOGIN))
+        assertEquals("{{schema.aster.login.subtitle}}", schema.subtitle)
+        assertEquals("key", schema.icon)
+    }
+
+    @Test
+    fun rejectsPositionalAndReorderedArguments() {
+        val reordered = """
+            type(label = "演示", typeId = "aster.demo") version 1 {
+                field(key = "name", type = text(), label = "名称")
+            }
+        """.trimIndent()
+        assertFailsWith<IllegalStateException> { SchemaDefinitionParser.parse(reordered) }
+
+        val positional = """
+            type("aster.demo", "演示") version 1 {
+                field(key = "name", type = text(), label = "名称")
+            }
+        """.trimIndent()
+        assertFailsWith<IllegalStateException> { SchemaDefinitionParser.parse(positional) }
+    }
+
+    @Test
     fun parsesVisibleWhenAndNewFieldTypes() {
         val schema = SchemaDefinitionParser.parse(
             """
-            type("aster.demo", "演示") version 1 {
-                field("kind", enum("company" to "公司", "person" to "个人"), "类型") { required() };
-                field("company_name", text(), "公司名") {
+            type(typeId = "aster.demo", label = "演示") version 1 {
+                field(key = "kind", type = enum("company" to "公司", "person" to "个人"), label = "类型") { required() };
+                field(key = "company_name", type = text(), label = "公司名") {
                     visibleWhen(kind == company);
                     requiredWhen(kind == company)
                 };
-                field("secret", password(), "密钥");
-                field("age", number(), "年龄");
-                field("enabled", boolean(), "启用");
+                field(key = "secret", type = password(), label = "密钥");
+                field(key = "age", type = number(), label = "年龄");
+                field(key = "enabled", type = boolean(), label = "启用");
                 require(atLeastOne(company_name, secret))
             }
             """.trimIndent(),

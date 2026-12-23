@@ -1,21 +1,30 @@
-type("aster.bank_card", "{{schema.aster.bank_card.name}}") version 1 {
-    field("card_kind", enum("debit" to "{{schema.aster.bank_card.field.card_kind.option.debit}}", "credit" to "{{schema.aster.bank_card.field.card_kind.option.credit}}"), "{{schema.aster.bank_card.field.card_kind.label}}") {
+type(
+    typeId = "aster.bank_card",
+    label = "{{schema.aster.bank_card.name}}",
+    subtitle = "{{schema.aster.bank_card.subtitle}}",
+    icon = icon("card")
+) version 1 {
+    field(
+        key = "card_kind",
+        type = enum("debit" to "{{schema.aster.bank_card.field.card_kind.option.debit}}", "credit" to "{{schema.aster.bank_card.field.card_kind.option.credit}}"),
+        label = "{{schema.aster.bank_card.field.card_kind.label}}"
+    ) {
         required()
     };
     field(
-        "network",
-        enum("unionpay" to "{{schema.aster.bank_card.field.network.option.unionpay}}", "visa" to "Visa", "mastercard" to "Mastercard", "other" to "{{schema.aster.bank_card.field.network.option.other}}"),
-        "{{schema.aster.bank_card.field.network.label}}"
+        key = "network",
+        type = enum("unionpay" to "{{schema.aster.bank_card.field.network.option.unionpay}}", "visa" to "Visa", "mastercard" to "Mastercard", "other" to "{{schema.aster.bank_card.field.network.option.other}}"),
+        label = "{{schema.aster.bank_card.field.network.label}}"
     );
-    field("cardholder", text(), "{{schema.aster.bank_card.field.cardholder.label}}");
-    field("card_number", text(format = "#### #### #### ####"), "{{schema.aster.bank_card.field.card_number.label}}") {
+    field(key = "cardholder", type = text(), label = "{{schema.aster.bank_card.field.cardholder.label}}");
+    field(key = "card_number", type = text(format = "#### #### #### ####"), label = "{{schema.aster.bank_card.field.card_number.label}}") {
         protected();
         required()
     };
-    field("cvv", text(), "{{schema.aster.bank_card.field.cvv.label}}") {
+    field(key = "cvv", type = text(), label = "{{schema.aster.bank_card.field.cvv.label}}") {
         protected();
         requiredWhen(card_kind == credit && network in [visa, mastercard])
     };
-    field("expiry", date(format = "MM/yy"), "{{schema.aster.bank_card.field.expiry.label}}");
-    field("notes", multiline(), "{{schema.aster.bank_card.field.notes.label}}")
+    field(key = "expiry", type = date(format = "MM/yy"), label = "{{schema.aster.bank_card.field.expiry.label}}");
+    field(key = "notes", type = multiline(), label = "{{schema.aster.bank_card.field.notes.label}}")
 }

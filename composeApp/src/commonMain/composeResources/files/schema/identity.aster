@@ -1,15 +1,24 @@
-type("aster.identity", "{{schema.aster.identity.name}}") version 1 {
-    field("full_name", text(), "{{schema.aster.identity.field.full_name.label}}") {
+type(
+    typeId = "aster.identity",
+    label = "{{schema.aster.identity.name}}",
+    subtitle = "{{schema.aster.identity.subtitle}}",
+    icon = icon("identity")
+) version 1 {
+    field(key = "full_name", type = text(), label = "{{schema.aster.identity.field.full_name.label}}") {
         required()
     };
-    field("email", email(), "{{schema.aster.identity.field.email.label}}");
-    field("phone", phone(), "{{schema.aster.identity.field.phone.label}}");
-    field("birthday", date(format = "yyyy-MM-dd"), "{{schema.aster.identity.field.birthday.label}}");
-    field("gender", enum("male" to "{{schema.aster.identity.field.gender.option.male}}", "female" to "{{schema.aster.identity.field.gender.option.female}}", "other" to "{{schema.aster.identity.field.gender.option.other}}"), "{{schema.aster.identity.field.gender.label}}");
-    field("address", multiline(), "{{schema.aster.identity.field.address.label}}");
-    field("id_number", text(), "{{schema.aster.identity.field.id_number.label}}") {
+    field(key = "email", type = email(), label = "{{schema.aster.identity.field.email.label}}");
+    field(key = "phone", type = phone(), label = "{{schema.aster.identity.field.phone.label}}");
+    field(key = "birthday", type = date(format = "yyyy-MM-dd"), label = "{{schema.aster.identity.field.birthday.label}}");
+    field(
+        key = "gender",
+        type = enum("male" to "{{schema.aster.identity.field.gender.option.male}}", "female" to "{{schema.aster.identity.field.gender.option.female}}", "other" to "{{schema.aster.identity.field.gender.option.other}}"),
+        label = "{{schema.aster.identity.field.gender.label}}"
+    );
+    field(key = "address", type = multiline(), label = "{{schema.aster.identity.field.address.label}}");
+    field(key = "id_number", type = text(), label = "{{schema.aster.identity.field.id_number.label}}") {
         protected()
     };
-    field("notes", multiline(), "{{schema.aster.identity.field.notes.label}}");
+    field(key = "notes", type = multiline(), label = "{{schema.aster.identity.field.notes.label}}");
     require(atLeastOne(email, phone))
 }

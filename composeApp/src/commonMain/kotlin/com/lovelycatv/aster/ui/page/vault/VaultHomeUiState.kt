@@ -21,6 +21,7 @@ internal data class VaultItemUi(
     val title: String,
     val subtitle: String,
     val typeId: String,
+    val icon: String? = null,
     val favorite: Boolean = false,
     val otpCode: String? = null,
     val otpSeconds: String? = null,
@@ -57,12 +58,14 @@ internal val previewVaultHomeState = VaultHomeUiState(
             title = "Personal email",
             subtitle = "alex@example.com",
             typeId = BuiltinTypeIds.LOGIN,
+            icon = "key",
         ),
         VaultItemUi(
             id = "item-totp",
             title = "Work account",
             subtitle = "One-time password",
             typeId = BuiltinTypeIds.TOTP,
+            icon = "clock",
             otpCode = "482 196",
             otpSeconds = "18s",
         ),
@@ -71,6 +74,7 @@ internal val previewVaultHomeState = VaultHomeUiState(
             title = "Everyday card",
             subtitle = "Visa  ••••  4829",
             typeId = BuiltinTypeIds.BANK_CARD,
+            icon = "card",
             favorite = true,
         ),
         VaultItemUi(
@@ -78,6 +82,7 @@ internal val previewVaultHomeState = VaultHomeUiState(
             title = "Recovery codes",
             subtitle = "Secure note · 8 backup codes",
             typeId = BuiltinTypeIds.NOTE,
+            icon = "note",
         ),
     ),
 )

@@ -166,6 +166,20 @@ fun RefreshIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun PersonIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        drawCircle(color = tint, radius = 3.6f * u, center = Offset(12f * u, 8f * u), style = s)
+        val shoulders = Path().apply {
+            moveTo(4.5f * u, 20f * u)
+            quadraticTo(5.5f * u, 14f * u, 12f * u, 14f * u)
+            quadraticTo(18.5f * u, 14f * u, 19.5f * u, 20f * u)
+        }
+        drawPath(shoulders, tint, style = s)
+    }
+}
+
+@Composable
 fun StarIcon(iconSize: Dp, tint: Color, filled: Boolean, modifier: Modifier = Modifier) {
     IconCanvas(iconSize, modifier) { u ->
         val s = iconStroke(u, 1.8f)

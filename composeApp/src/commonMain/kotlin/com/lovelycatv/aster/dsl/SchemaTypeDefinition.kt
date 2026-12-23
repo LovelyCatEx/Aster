@@ -6,4 +6,6 @@ data class SchemaTypeDefinition(
     val version: Int,
     val fields: List<SchemaFieldDefinition>,
     val requirements: List<SchemaRequirement> = emptyList(),
+    val subtitle: String? = null,
+    val icon: String? = null,
 )

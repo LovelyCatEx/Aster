@@ -35,7 +35,7 @@ class TypeDefinitionServiceTest {
             dao.insert(
                 loginBefore.copy(
                     version = 0,
-                    dsl = "type(\"aster.login\", \"登录凭证\") version 0 {}",
+                    dsl = "type(typeId = \"aster.login\", label = \"登录凭证\") version 0 {}",
                     updatedAt = 5L,
                 ),
             )

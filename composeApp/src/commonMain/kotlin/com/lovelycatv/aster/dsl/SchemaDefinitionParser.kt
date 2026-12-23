@@ -24,6 +24,9 @@ import org.antlr.v4.kotlinruntime.RecognitionException
 import org.antlr.v4.kotlinruntime.Recognizer
 
 object SchemaDefinitionParser {
+    private val TYPE_ARGUMENTS = listOf("typeId", "label", "subtitle", "icon")
+    private val FIELD_ARGUMENTS = listOf("key", "type", "label")
+
     fun parse(dsl: String): SchemaTypeDefinition {
         val lexer = AsterSchemaLexer(CharStreams.fromString(dsl))
         val errors = SyntaxErrorCollector()
@@ -44,9 +47,12 @@ object SchemaDefinitionParser {
     }
 
     private fun parseType(call: ParsedCall): SchemaTypeDefinition {
-        val typeId = call.arguments.getOrNull(0)?.expression?.let(::expressionString)
-            ?: error("type 声明缺少类型标识")
-        val displayName = call.arguments.getOrNull(1)?.expression?.let(::expressionString) ?: typeId
+        val arguments = parseNamedArguments(call, TYPE_ARGUMENTS)
+        val typeId = arguments["typeId"]?.expression?.let(::expressionString)
+            ?: error("type 声明缺少 typeId")
+        val displayName = arguments["label"]?.expression?.let(::expressionString) ?: typeId
+        val subtitle = arguments["subtitle"]?.expression?.let(::expressionString)
+        val icon = arguments["icon"]?.expression?.let(::parseTypeIcon)
         val block = call.block ?: error("type 声明缺少定义块")
         val fields = mutableListOf<SchemaFieldDefinition>()
         val requirements = mutableListOf<SchemaRequirement>()
@@ -65,7 +71,31 @@ object SchemaDefinitionParser {
             version = call.version ?: 1,
             fields = fields,
             requirements = requirements,
+            subtitle = subtitle,
+            icon = icon,
         )
+    }
+
+    // 图标以 icon = icon("key") 声明，名称由预设图标库解释
+    private fun parseTypeIcon(expression: AsterSchemaParser.ExpressionContext): String? {
+        val iconCall = callFromExpression(expression) ?: return null
+        if (iconCall.name != "icon") return null
+        return iconCall.arguments.firstOrNull()?.expression?.let(::expressionString)
+    }
+
+    // 参数一律以 名称 = 值 传递，名称须按声明顺序出现，乱序与未知名称均为错误
+    private fun parseNamedArguments(call: ParsedCall, canonical: List<String>): Map<String, ParsedArgument> {
+        var lastIndex = -1
+        val result = mutableMapOf<String, ParsedArgument>()
+        call.arguments.forEach { argument ->
+            val name = argument.name ?: error("${call.name} 的参数必须使用 名称 = 值 的形式")
+            val index = canonical.indexOf(name)
+            if (index < 0) error("${call.name} 不支持参数 $name")
+            if (index <= lastIndex) error("${call.name} 的参数 $name 未按声明顺序传递")
+            lastIndex = index
+            result[name] = argument
+        }
+        return result
     }
 
     private fun parseRequirement(call: ParsedCall): SchemaRequirement? {
@@ -83,11 +113,12 @@ object SchemaDefinitionParser {
     }
 
     private fun parseField(call: ParsedCall): SchemaFieldDefinition {
-        val key = call.arguments.getOrNull(0)?.expression?.let(::expressionString)
-            ?: error("field 声明缺少字段标识")
-        val typeCall = call.arguments.getOrNull(1)?.expression?.let(::callFromExpression)
+        val arguments = parseNamedArguments(call, FIELD_ARGUMENTS)
+        val key = arguments["key"]?.expression?.let(::expressionString)
+            ?: error("field 声明缺少 key")
+        val typeCall = arguments["type"]?.expression?.let(::callFromExpression)
             ?: error("字段 $key 缺少类型声明")
-        val label = call.arguments.getOrNull(2)?.expression?.let(::expressionString) ?: key
+        val label = arguments["label"]?.expression?.let(::expressionString) ?: key
         var kind = SchemaFieldKind.UNKNOWN
         var format: String? = null
         var options = emptyList<SchemaEnumOption>()
