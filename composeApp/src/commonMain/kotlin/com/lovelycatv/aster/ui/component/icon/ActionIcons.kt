@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -148,6 +149,21 @@ fun HiddenIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun VisibleIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.9f)
+        val eye = Path().apply {
+            moveTo(3f * u, 12f * u)
+            cubicTo(6.5f * u, 6.5f * u, 17.5f * u, 6.5f * u, 21f * u, 12f * u)
+            cubicTo(17.5f * u, 17.5f * u, 6.5f * u, 17.5f * u, 3f * u, 12f * u)
+            close()
+        }
+        drawPath(eye, tint, style = s)
+        drawCircle(color = tint, radius = 2.6f * u, center = Offset(12f * u, 12f * u), style = s)
+    }
+}
+
+@Composable
 fun CloseIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
     IconCanvas(iconSize, modifier) { u ->
         val s = iconStroke(u, 2f)
@@ -228,5 +244,49 @@ fun TrashIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
         drawPath(can, tint, style = s)
         drawLine(tint, Offset(10.2f * u, 10f * u), Offset(10.4f * u, 17f * u), s.width, StrokeCap.Round)
         drawLine(tint, Offset(13.8f * u, 10f * u), Offset(13.6f * u, 17f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun GlobeIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        drawCircle(color = tint, radius = 8.5f * u, center = Offset(12f * u, 12f * u), style = s)
+        drawOval(
+            color = tint,
+            topLeft = Offset(7.5f * u, 3.5f * u),
+            size = Size(9f * u, 17f * u),
+            style = s,
+        )
+        drawLine(tint, Offset(3.5f * u, 12f * u), Offset(20.5f * u, 12f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun QrCodeIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        listOf(4f to 4f, 14f to 4f, 4f to 14f).forEach { (x, y) ->
+            drawRoundRect(
+                color = tint,
+                topLeft = Offset(x * u, y * u),
+                size = Size(6f * u, 6f * u),
+                cornerRadius = CornerRadius(1f * u, 1f * u),
+                style = s,
+            )
+            drawRect(
+                color = tint,
+                topLeft = Offset((x + 2f) * u, (y + 2f) * u),
+                size = Size(2f * u, 2f * u),
+            )
+        }
+        listOf(14f to 14f, 18f to 14f, 14f to 18f, 18f to 18f).forEach { (x, y) ->
+            drawRoundRect(
+                color = tint,
+                topLeft = Offset(x * u, y * u),
+                size = Size(2f * u, 2f * u),
+                cornerRadius = CornerRadius(0.6f * u, 0.6f * u),
+            )
+        }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -24,13 +25,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -81,9 +82,17 @@ import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.AsterTypeIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
+import com.lovelycatv.aster.ui.component.icon.ClockIcon
+import com.lovelycatv.aster.ui.component.icon.DocumentIcon
+import com.lovelycatv.aster.ui.component.icon.GlobeIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
+import com.lovelycatv.aster.ui.component.icon.KeyIcon
+import com.lovelycatv.aster.ui.component.icon.LockIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
+import com.lovelycatv.aster.ui.component.icon.PersonIcon
+import com.lovelycatv.aster.ui.component.icon.QrCodeIcon
 import com.lovelycatv.aster.ui.component.icon.RefreshIcon
+import com.lovelycatv.aster.ui.component.icon.VisibleIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlin.random.Random
 import kotlinx.coroutines.launch
@@ -199,6 +208,12 @@ internal fun SchemaEditorScreen(
                 value = title,
                 onValueChange = { title = it },
                 placeholder = schemaTitle,
+                leading = {
+                    AsterTypeIcon(
+                        name = schema.icon,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
             )
             visibleFields.forEach { field ->
                 key(field.key) {
@@ -221,6 +236,10 @@ internal fun SchemaEditorScreen(
                             null
                         },
                         referenceTitle = referenceTitle,
+                        leading = fieldLeadingIcon(
+                            field = field,
+                            isTotpSecret = schema.typeId == BuiltinTypeIds.TOTP && field.key == "secret",
+                        ),
                         onPickReference = { pickerField = field },
                     )
                 }
@@ -253,14 +272,53 @@ private fun SchemaFieldInput(
     onValueChange: (String) -> Unit,
     error: String? = null,
     referenceTitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
     onPickReference: () -> Unit = {},
 ) {
     when (field.kind) {
         SchemaFieldKind.ENUM -> SchemaEnumInput(field, value, onValueChange)
         SchemaFieldKind.BOOLEAN -> SchemaBooleanInput(field, value, onValueChange)
         SchemaFieldKind.PHONE -> SchemaPhoneInput(field, value, onValueChange)
-        SchemaFieldKind.REFERENCE -> SchemaReferenceInput(field, referenceTitle, onPickReference)
-        else -> SchemaTextInput(field, value, onValueChange, error)
+        SchemaFieldKind.REFERENCE -> SchemaReferenceInput(field, referenceTitle, leading, onPickReference)
+        else -> SchemaTextInput(field, value, onValueChange, error, leading)
+    }
+}
+
+// 字段行前图标按受保护状态与字段类型选定，未区分到的类型回退到身份图标
+@Composable
+private fun fieldLeadingIcon(
+    field: SchemaFieldDefinition,
+    isTotpSecret: Boolean,
+): @Composable () -> Unit {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    return when {
+        field.protected -> {
+            { LockIcon(iconSize = 24.dp, tint = tint) }
+        }
+
+        isTotpSecret -> {
+            { QrCodeIcon(iconSize = 24.dp, tint = tint) }
+        }
+
+        field.kind == SchemaFieldKind.URL -> {
+            { GlobeIcon(iconSize = 24.dp, tint = tint) }
+        }
+
+        field.kind == SchemaFieldKind.MULTILINE || field.kind == SchemaFieldKind.NUMBER -> {
+            { DocumentIcon(iconSize = 24.dp, tint = tint) }
+        }
+
+        field.kind == SchemaFieldKind.DATE -> {
+            { ClockIcon(iconSize = 24.dp, tint = tint) }
+        }
+
+        field.kind == SchemaFieldKind.REFERENCE -> {
+            { KeyIcon(iconSize = 24.dp, tint = tint) }
+        }
+
+        else -> {
+            { PersonIcon(iconSize = 24.dp, tint = tint) }
+        }
     }
 }
 
@@ -293,7 +351,14 @@ private fun SchemaPhoneInput(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box {
-                OutlinedButton(onClick = { expanded = true }) {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    shape = MaterialTheme.shapes.large,
+                    border = null,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+                ) {
                     Text(
                         text = "${selectedCountry.name} ${selectedCountry.dialCode}",
                         maxLines = 1,
@@ -324,7 +389,7 @@ private fun SchemaPhoneInput(
                     }
                 }
             }
-            OutlinedTextField(
+            TextField(
                 value = localDigits,
                 onValueChange = { input ->
                     val maxLocalDigits = 15 - selectedCountry.dialCode.count(Char::isDigit)
@@ -335,6 +400,8 @@ private fun SchemaPhoneInput(
                 singleLine = true,
                 placeholder = { Text(text = "13800138000") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                shape = MaterialTheme.shapes.large,
+                colors = editorFieldColors(),
             )
         }
     }
@@ -369,22 +436,19 @@ private fun SchemaBooleanInput(
 private fun SchemaReferenceInput(
     field: SchemaFieldDefinition,
     selectedTitle: String?,
+    leading: (@Composable () -> Unit)?,
     onPick: () -> Unit,
 ) {
-    OutlinedTextField(
+    EditorField(
+        label = field.label,
         value = selectedTitle.orEmpty(),
         onValueChange = {},
-        modifier = Modifier.fillMaxWidth(),
+        placeholder = field.referenceTypeId
+            ?.let { typeId -> stringResource(Res.string.vault_editor_reference_placeholder, typeId) }
+            .orEmpty(),
         readOnly = true,
-        label = { Text(text = field.label) },
-        placeholder = {
-            Text(
-                text = field.referenceTypeId
-                    ?.let { typeId -> stringResource(Res.string.vault_editor_reference_placeholder, typeId) }
-                    .orEmpty(),
-            )
-        },
-        trailingIcon = {
+        leading = leading,
+        trailing = {
             IconButton(onClick = onPick) {
                 ChevronRightIcon(iconSize = 24.dp, tint = LocalContentColor.current)
             }
@@ -439,6 +503,7 @@ private fun SchemaTextInput(
     value: String,
     onValueChange: (String) -> Unit,
     error: String? = null,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     var revealed by remember(field.key) { mutableStateOf(false) }
     val isCardNumber = field.format?.contains('#') == true
@@ -482,7 +547,11 @@ private fun SchemaTextInput(
     val trailing: (@Composable () -> Unit)? = if (field.protected) {
         {
             IconButton(onClick = { revealed = !revealed }) {
-                HiddenIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                if (revealed) {
+                    HiddenIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                } else {
+                    VisibleIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                }
             }
         }
     } else {
@@ -499,6 +568,7 @@ private fun SchemaTextInput(
             minLines = if (field.kind == SchemaFieldKind.MULTILINE) 3 else 1,
             keyboardOptions = keyboardOptions,
             visualTransformation = transformation,
+            leading = leading,
             trailing = trailing,
             error = error,
         )
