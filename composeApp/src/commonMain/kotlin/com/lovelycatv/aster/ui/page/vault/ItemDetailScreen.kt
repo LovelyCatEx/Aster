@@ -50,21 +50,31 @@ import com.lovelycatv.aster.otp.TotpCode
 import com.lovelycatv.aster.otp.TotpGenerator
 import com.lovelycatv.aster.otp.TotpSpec
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_action_cancel
+import com.lovelycatv.aster.resources.vault_action_delete
+import com.lovelycatv.aster.resources.vault_copied
 import com.lovelycatv.aster.resources.vault_detail_boolean_false
 import com.lovelycatv.aster.resources.vault_detail_boolean_true
+import com.lovelycatv.aster.resources.vault_detail_delete_message
+import com.lovelycatv.aster.resources.vault_detail_delete_title
 import com.lovelycatv.aster.resources.vault_detail_edit
 import com.lovelycatv.aster.resources.vault_detail_edit_button
 import com.lovelycatv.aster.resources.vault_detail_empty
 import com.lovelycatv.aster.resources.vault_detail_otp_label
 import com.lovelycatv.aster.resources.vault_detail_otp_unavailable
+import com.lovelycatv.aster.resources.vault_detail_reference_missing
 import com.lovelycatv.aster.resources.vault_detail_title
 import com.lovelycatv.aster.resources.vault_otp_copied
+import com.lovelycatv.aster.ui.component.AsterConfirmDialog
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.CardIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
+import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.CopyIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
+import com.lovelycatv.aster.ui.component.icon.StarIcon
+import com.lovelycatv.aster.ui.component.icon.TrashIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.delay
@@ -75,8 +85,11 @@ import org.jetbrains.compose.resources.stringResource
 internal fun ItemDetailScreen(
     detail: ItemDetail,
     schema: SchemaTypeDefinition,
+    items: List<VaultItemUi> = emptyList(),
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onToggleFavorite: (Boolean) -> Unit = {},
+    onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -84,6 +97,14 @@ internal fun ItemDetailScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val copiedMessage = stringResource(Res.string.vault_otp_copied)
+    val fieldCopiedMessage = stringResource(Res.string.vault_copied)
+    val showCopied: (String) -> Unit = { message ->
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+    var showDeleteDialog by remember { mutableStateOf(false) }
     val schemaTitle = resolveSchemaText(schema.displayName, locale)
     val values = remember(detail.fields) {
         detail.fields.associate { field -> field.fieldKey to field.value }
@@ -119,6 +140,20 @@ internal fun ItemDetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { onToggleFavorite(!detail.item.favorite) }) {
+                        StarIcon(
+                            iconSize = 24.dp,
+                            tint = if (detail.item.favorite) {
+                                colors.primary
+                            } else {
+                                LocalContentColor.current
+                            },
+                            filled = detail.item.favorite,
+                        )
+                    }
+                    IconButton(onClick = { showDeleteDialog = true }) {
+                        TrashIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                    }
                     TextButton(onClick = onEdit) {
                         Text(text = stringResource(Res.string.vault_detail_edit))
                     }
@@ -160,19 +195,32 @@ internal fun ItemDetailScreen(
                     OtpCodeCard(
                         spec = spec,
                         totp = totp,
-                        onCopied = {
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(copiedMessage)
-                            }
-                        },
+                        onCopied = { showCopied(copiedMessage) },
                     )
                 } else {
                     OtpUnavailableCard()
                 }
             }
-            DetailFieldCard(fields = fields, values = values)
+            DetailFieldCard(
+                fields = fields,
+                values = values,
+                items = items,
+                onCopied = { showCopied(fieldCopiedMessage) },
+            )
         }
+    }
+    if (showDeleteDialog) {
+        AsterConfirmDialog(
+            title = stringResource(Res.string.vault_detail_delete_title),
+            message = stringResource(Res.string.vault_detail_delete_message, detail.item.title),
+            confirmLabel = stringResource(Res.string.vault_action_delete),
+            dismissLabel = stringResource(Res.string.vault_action_cancel),
+            onConfirm = {
+                showDeleteDialog = false
+                onDelete()
+            },
+            onDismiss = { showDeleteDialog = false },
+        )
     }
 }
 
@@ -252,6 +300,8 @@ private fun OtpUnavailableCard() {
 private fun DetailFieldCard(
     fields: List<SchemaFieldDefinition>,
     values: Map<String, String>,
+    items: List<VaultItemUi>,
+    onCopied: () -> Unit,
 ) {
     val typography = MaterialTheme.typography
     val visibleRows = fields.filter { field -> values[field.key]?.isNotBlank() == true }
@@ -272,7 +322,12 @@ private fun DetailFieldCard(
         } else {
             Column {
                 visibleRows.forEachIndexed { index, field ->
-                    DetailFieldRow(field = field, value = values[field.key].orEmpty())
+                    DetailFieldRow(
+                        field = field,
+                        value = values[field.key].orEmpty(),
+                        items = items,
+                        onCopied = onCopied,
+                    )
                     if (index != visibleRows.lastIndex) {
                         HorizontalDivider()
                     }
@@ -286,9 +341,20 @@ private fun DetailFieldCard(
 private fun DetailFieldRow(
     field: SchemaFieldDefinition,
     value: String,
+    items: List<VaultItemUi>,
+    onCopied: () -> Unit,
 ) {
+    if (field.kind == SchemaFieldKind.REFERENCE) {
+        ReferenceFieldRow(
+            field = field,
+            referenced = items.firstOrNull { item -> item.id == value },
+            onCopied = onCopied,
+        )
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val clipboard = LocalClipboardManager.current
     var revealed by remember(field.key) { mutableStateOf(false) }
     val displayValue = when {
         field.protected && !revealed -> "•".repeat(value.length)
@@ -329,6 +395,91 @@ private fun DetailFieldRow(
         if (field.protected) {
             IconButton(onClick = { revealed = !revealed }) {
                 HiddenIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+            }
+        }
+        IconButton(
+            onClick = {
+                clipboard.setText(AnnotatedString(if (field.protected) value else displayValue))
+                onCopied()
+            },
+        ) {
+            CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+        }
+    }
+}
+
+@Composable
+private fun ReferenceFieldRow(
+    field: SchemaFieldDefinition,
+    referenced: VaultItemUi?,
+    onCopied: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val clipboard = LocalClipboardManager.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = field.label,
+                style = typography.labelMedium,
+                color = colors.onSurfaceVariant,
+            )
+            if (referenced == null) {
+                Text(
+                    text = stringResource(Res.string.vault_detail_reference_missing),
+                    style = typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = referenced.title,
+                    style = typography.bodyLarge,
+                    color = colors.onSurface,
+                )
+                if (referenced.subtitle.isNotBlank()) {
+                    Text(
+                        text = referenced.subtitle,
+                        style = typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                if (referenced.otpCode != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = referenced.otpCode,
+                            style = typography.titleMedium,
+                            color = colors.primary,
+                        )
+                        ClockIcon(iconSize = 16.dp, tint = colors.onSurfaceVariant)
+                        Text(
+                            text = referenced.otpSeconds.orEmpty(),
+                            style = typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        if (referenced?.otpCode != null) {
+            IconButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(referenced.otpCode.filter { it.isDigit() }))
+                    onCopied()
+                },
+            ) {
+                CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
             }
         }
     }

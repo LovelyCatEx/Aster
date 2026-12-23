@@ -101,6 +101,15 @@ class ItemService(private val database: AsterDatabase) {
         }
     }
 
+    suspend fun setFavorite(itemId: String, favorite: Boolean) {
+        itemDao.updateFavorite(itemId = itemId, favorite = favorite)
+    }
+
+    suspend fun deleteItem(itemId: String) {
+        itemFieldDao.deleteByItemId(itemId)
+        itemDao.deleteById(itemId)
+    }
+
     private fun newId(prefix: String, now: Long): String =
         "$prefix-$now-${Random.nextLong().toULong().toString(16)}"
 }

@@ -21,6 +21,7 @@ internal data class VaultItemUi(
     val title: String,
     val subtitle: String,
     val typeId: String,
+    val favorite: Boolean = false,
     val otpCode: String? = null,
     val otpSeconds: String? = null,
 )
@@ -70,6 +71,7 @@ internal val previewVaultHomeState = VaultHomeUiState(
             title = "Everyday card",
             subtitle = "Visa  ••••  4829",
             typeId = BuiltinTypeIds.BANK_CARD,
+            favorite = true,
         ),
         VaultItemUi(
             id = "item-note",

@@ -20,4 +20,10 @@ interface ItemDao {
 
     @Query("UPDATE item SET title = :title, updated_at = :updatedAt WHERE id = :itemId")
     suspend fun updateTitle(itemId: String, title: String, updatedAt: Long)
+
+    @Query("UPDATE item SET favorite = :favorite WHERE id = :itemId")
+    suspend fun updateFavorite(itemId: String, favorite: Boolean)
+
+    @Query("DELETE FROM item WHERE id = :itemId")
+    suspend fun deleteById(itemId: String)
 }

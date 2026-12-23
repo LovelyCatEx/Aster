@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -25,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,10 +64,12 @@ import com.lovelycatv.aster.otp.TotpAlgorithm
 import com.lovelycatv.aster.otp.TotpSecret
 import com.lovelycatv.aster.otp.TotpSpec
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_editor_edit_item
 import com.lovelycatv.aster.resources.vault_editor_generate_password
 import com.lovelycatv.aster.resources.vault_editor_item_name
 import com.lovelycatv.aster.resources.vault_editor_new_item
+import com.lovelycatv.aster.resources.vault_editor_reference_empty
 import com.lovelycatv.aster.resources.vault_editor_reference_placeholder
 import com.lovelycatv.aster.resources.vault_editor_save_button
 import com.lovelycatv.aster.resources.vault_editor_strength_fair
@@ -71,6 +77,7 @@ import com.lovelycatv.aster.resources.vault_editor_strength_medium
 import com.lovelycatv.aster.resources.vault_editor_strength_strong
 import com.lovelycatv.aster.resources.vault_editor_strength_weak
 import com.lovelycatv.aster.resources.vault_editor_totp_secret_invalid
+import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.CardIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
@@ -81,6 +88,7 @@ import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.RefreshIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlin.random.Random
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -90,17 +98,22 @@ internal fun SchemaEditorScreen(
     onCancel: () -> Unit,
     onSave: (title: String, fields: Map<String, String>) -> Unit,
     modifier: Modifier = Modifier,
+    referenceItems: List<VaultItemUi> = emptyList(),
     itemId: String? = null,
     initialTitle: String = "",
     initialFields: Map<String, String> = emptyMap(),
 ) {
     val locale = currentI18nLocale()
     val schemaTitle = resolveSchemaText(schema.displayName, locale)
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val otpCopiedMessage = stringResource(Res.string.vault_otp_copied)
     val stateKey = schema.typeId to itemId
     var title by remember(stateKey) { mutableStateOf(initialTitle) }
     var values by remember(stateKey) {
         mutableStateOf(applyTotpDefaults(schema.typeId, initialFields))
     }
+    var pickerField by remember { mutableStateOf<SchemaFieldDefinition?>(null) }
     val visibleFields = schema.fields
         .filter { field -> field.visibleWhen?.isSatisfied(values) ?: true }
         .map { field -> field.resolveLabels(locale) }
@@ -129,6 +142,7 @@ internal fun SchemaEditorScreen(
 
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AsterTopAppBar(
                 title = stringResource(
@@ -195,6 +209,9 @@ internal fun SchemaEditorScreen(
             )
             visibleFields.forEach { field ->
                 key(field.key) {
+                    val referenceTitle = referenceItems
+                        .firstOrNull { item -> item.id == values[field.key] }
+                        ?.title
                     SchemaFieldInput(
                         field = field,
                         value = values[field.key].orEmpty(),
@@ -206,10 +223,29 @@ internal fun SchemaEditorScreen(
                         } else {
                             null
                         },
+                        referenceTitle = referenceTitle,
+                        onPickReference = { pickerField = field },
                     )
                 }
             }
         }
+    }
+    pickerField?.let { field ->
+        ReferencePickerDialog(
+            field = field,
+            items = referenceItems.filter { item -> item.typeId == field.referenceTypeId },
+            onDismiss = { pickerField = null },
+            onSelect = { item ->
+                values = values + (field.key to item.id)
+                pickerField = null
+            },
+            onOtpCopied = {
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(otpCopiedMessage)
+                }
+            },
+        )
     }
 }
 
@@ -219,12 +255,14 @@ private fun SchemaFieldInput(
     value: String,
     onValueChange: (String) -> Unit,
     error: String? = null,
+    referenceTitle: String? = null,
+    onPickReference: () -> Unit = {},
 ) {
     when (field.kind) {
         SchemaFieldKind.ENUM -> SchemaEnumInput(field, value, onValueChange)
         SchemaFieldKind.BOOLEAN -> SchemaBooleanInput(field, value, onValueChange)
         SchemaFieldKind.PHONE -> SchemaPhoneInput(field, value, onValueChange)
-        SchemaFieldKind.REFERENCE -> SchemaReferenceInput(field)
+        SchemaFieldKind.REFERENCE -> SchemaReferenceInput(field, referenceTitle, onPickReference)
         else -> SchemaTextInput(field, value, onValueChange, error)
     }
 }
@@ -331,15 +369,70 @@ private fun SchemaBooleanInput(
 }
 
 @Composable
-private fun SchemaReferenceInput(field: SchemaFieldDefinition) {
-    EditorField(
-        label = field.label,
-        value = "",
+private fun SchemaReferenceInput(
+    field: SchemaFieldDefinition,
+    selectedTitle: String?,
+    onPick: () -> Unit,
+) {
+    OutlinedTextField(
+        value = selectedTitle.orEmpty(),
         onValueChange = {},
+        modifier = Modifier.fillMaxWidth(),
         readOnly = true,
-        placeholder = field.referenceTypeId
-            ?.let { typeId -> stringResource(Res.string.vault_editor_reference_placeholder, typeId) }
-            .orEmpty(),
+        label = { Text(text = field.label) },
+        placeholder = {
+            Text(
+                text = field.referenceTypeId
+                    ?.let { typeId -> stringResource(Res.string.vault_editor_reference_placeholder, typeId) }
+                    .orEmpty(),
+            )
+        },
+        trailingIcon = {
+            IconButton(onClick = onPick) {
+                ChevronRightIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+            }
+        },
+    )
+}
+
+@Composable
+private fun ReferencePickerDialog(
+    field: SchemaFieldDefinition,
+    items: List<VaultItemUi>,
+    onDismiss: () -> Unit,
+    onSelect: (VaultItemUi) -> Unit,
+    onOtpCopied: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(
+                    Res.string.vault_editor_reference_placeholder,
+                    field.referenceTypeId.orEmpty(),
+                ),
+            )
+        },
+        text = {
+            if (items.isEmpty()) {
+                Text(text = stringResource(Res.string.vault_editor_reference_empty))
+            } else {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    VaultItemCard(
+                        items = items,
+                        onItemClick = { id ->
+                            items.firstOrNull { item -> item.id == id }?.let(onSelect)
+                        },
+                        onOtpCopied = onOtpCopied,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.vault_action_cancel))
+            }
+        },
     )
 }
 

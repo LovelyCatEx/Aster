@@ -135,6 +135,7 @@ internal object VaultHomeUiMapper {
                     title = detail.item.title,
                     subtitle = formatSubtitle(detail, texts),
                     typeId = detail.item.typeId,
+                    favorite = detail.item.favorite,
                     otpCode = otp?.let { generate -> formatOtpCode(generate.code) },
                     otpSeconds = otp?.let { generate -> "${generate.remainingSeconds}s" },
                 )
@@ -221,6 +222,14 @@ internal fun VaultHost(
                         state = homeState,
                         onAddClick = { showAddSheet = true },
                         onItemClick = { itemId -> backStack.add(DetailRoute(itemId)) },
+                        onItemDelete = { itemId ->
+                            scope.launch { itemService.deleteItem(itemId) }
+                        },
+                        onItemFavoriteChange = { itemId, favorite ->
+                            scope.launch {
+                                itemService.setFavorite(itemId, favorite)
+                            }
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (showAddSheet) {
@@ -245,8 +254,20 @@ internal fun VaultHost(
                     ItemDetailScreen(
                         detail = detail,
                         schema = schema,
+                        items = homeState.items,
                         onBack = { backStack.removeLastOrNull() },
                         onEdit = { backStack.add(EditorRoute(schema.typeId, route.itemId)) },
+                        onToggleFavorite = { favorite ->
+                            scope.launch {
+                                itemService.setFavorite(route.itemId, favorite)
+                            }
+                        },
+                        onDelete = {
+                            scope.launch {
+                                itemService.deleteItem(route.itemId)
+                                backStack.removeLastOrNull()
+                            }
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -261,6 +282,7 @@ internal fun VaultHost(
                     SchemaEditorScreen(
                         schema = schema,
                         vaultName = homeState.vaultName,
+                        referenceItems = homeState.items,
                         itemId = route.itemId,
                         initialTitle = detail?.item?.title.orEmpty(),
                         initialFields = detail?.fields

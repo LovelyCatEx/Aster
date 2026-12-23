@@ -7,5 +7,5 @@ internal fun buildDatabase(builder: RoomDatabase.Builder<AsterDatabase>): AsterD
     builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(databaseQueryDispatcher)
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .build()

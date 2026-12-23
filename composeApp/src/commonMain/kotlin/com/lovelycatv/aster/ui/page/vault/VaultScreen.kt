@@ -1,6 +1,8 @@
 package com.lovelycatv.aster.ui.page.vault
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +51,13 @@ import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_action_cancel
+import com.lovelycatv.aster.resources.vault_action_delete
+import com.lovelycatv.aster.resources.vault_action_favorite_add
+import com.lovelycatv.aster.resources.vault_action_favorite_remove
+import com.lovelycatv.aster.resources.vault_detail_delete_message
+import com.lovelycatv.aster.resources.vault_detail_delete_title
+import com.lovelycatv.aster.resources.vault_favorites_empty
 import com.lovelycatv.aster.resources.vault_home_all_items
 import com.lovelycatv.aster.resources.vault_home_items_protected
 import com.lovelycatv.aster.resources.vault_home_no_items
@@ -56,11 +65,13 @@ import com.lovelycatv.aster.resources.vault_home_recently_used
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.resources.vault_tab_favorites
-import com.lovelycatv.aster.resources.vault_tab_favorites_description
 import com.lovelycatv.aster.resources.vault_tab_security
 import com.lovelycatv.aster.resources.vault_tab_security_description
 import com.lovelycatv.aster.resources.vault_tab_settings
 import com.lovelycatv.aster.resources.vault_tab_vault
+import com.lovelycatv.aster.ui.component.AsterConfirmDialog
+import com.lovelycatv.aster.ui.component.AsterDialogOption
+import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.AddIcon
@@ -73,6 +84,8 @@ import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.ShieldIcon
 import com.lovelycatv.aster.ui.component.icon.SortIcon
+import com.lovelycatv.aster.ui.component.icon.StarIcon
+import com.lovelycatv.aster.ui.component.icon.TrashIcon
 import com.lovelycatv.aster.ui.page.settings.SettingsHost
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlinx.coroutines.launch
@@ -84,10 +97,15 @@ internal fun VaultScreen(
     modifier: Modifier = Modifier,
     onAddClick: () -> Unit = {},
     onItemClick: (String) -> Unit = {},
+    onItemDelete: (String) -> Unit = {},
+    onItemFavoriteChange: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     val pagerState = rememberPagerState(pageCount = { VaultTabCount })
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    var actionItem by remember { mutableStateOf<VaultItemUi?>(null) }
+    var pendingDelete by remember { mutableStateOf<VaultItemUi?>(null) }
+    val onItemLongClick: (VaultItemUi) -> Unit = { item -> actionItem = item }
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
     val favoritesTitle = stringResource(Res.string.vault_tab_favorites)
@@ -97,6 +115,12 @@ internal fun VaultScreen(
     // 切换语言后重建界面子树以重新解析字符串资源，分页与筛选状态保留在重建范围之外
     key(AppLocale.current) {
         val copiedMessage = stringResource(Res.string.vault_otp_copied)
+        val showOtpCopied: () -> Unit = {
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(copiedMessage)
+            }
+        }
         Scaffold(
             modifier = modifier,
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -135,16 +159,15 @@ internal fun VaultScreen(
                         selectedCategoryTypeId = selectedCategoryTypeId,
                         onSelectCategory = { selectedCategoryTypeId = it },
                         onItemClick = onItemClick,
-                        onOtpCopied = {
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(copiedMessage)
-                            }
-                        },
+                        onOtpCopied = showOtpCopied,
+                        onItemLongClick = onItemLongClick,
                     )
 
-                    1 -> VaultPlaceholderPage(
-                        description = stringResource(Res.string.vault_tab_favorites_description),
+                    1 -> VaultFavoritesPage(
+                        items = state.items.filter { item -> item.favorite },
+                        onItemClick = onItemClick,
+                        onOtpCopied = showOtpCopied,
+                        onItemLongClick = onItemLongClick,
                     )
 
                     2 -> VaultPlaceholderPage(
@@ -154,6 +177,33 @@ internal fun VaultScreen(
                     else -> SettingsHost(itemCount = state.totalCount)
                 }
             }
+        }
+        actionItem?.let { item ->
+            VaultItemActionDialog(
+                item = item,
+                onDismiss = { actionItem = null },
+                onToggleFavorite = {
+                    onItemFavoriteChange(item.id, !item.favorite)
+                    actionItem = null
+                },
+                onDelete = {
+                    pendingDelete = item
+                    actionItem = null
+                },
+            )
+        }
+        pendingDelete?.let { item ->
+            AsterConfirmDialog(
+                title = stringResource(Res.string.vault_detail_delete_title),
+                message = stringResource(Res.string.vault_detail_delete_message, item.title),
+                confirmLabel = stringResource(Res.string.vault_action_delete),
+                dismissLabel = stringResource(Res.string.vault_action_cancel),
+                onConfirm = {
+                    onItemDelete(item.id)
+                    pendingDelete = null
+                },
+                onDismiss = { pendingDelete = null },
+            )
         }
     }
 }
@@ -169,6 +219,7 @@ private fun VaultHomePage(
     onSelectCategory: (String?) -> Unit,
     onItemClick: (String) -> Unit,
     onOtpCopied: () -> Unit,
+    onItemLongClick: (VaultItemUi) -> Unit,
 ) {
     val visibleItems = state.items.filter { item ->
         val matchesCategory = selectedCategoryTypeId == null || item.typeId == selectedCategoryTypeId
@@ -195,7 +246,46 @@ private fun VaultHomePage(
             selectedTypeId = selectedCategoryTypeId,
             onSelect = onSelectCategory,
         )
-        VaultItemList(items = visibleItems, onItemClick = onItemClick, onOtpCopied = onOtpCopied)
+        VaultItemList(
+            items = visibleItems,
+            onItemClick = onItemClick,
+            onOtpCopied = onOtpCopied,
+            onItemLongClick = onItemLongClick,
+        )
+    }
+}
+
+@Composable
+private fun VaultFavoritesPage(
+    items: List<VaultItemUi>,
+    onItemClick: (String) -> Unit,
+    onOtpCopied: () -> Unit,
+    onItemLongClick: (VaultItemUi) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
+        if (items.isEmpty()) {
+            Text(
+                text = stringResource(Res.string.vault_favorites_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp),
+            )
+        } else {
+            VaultItemCard(
+                items = items,
+                onItemClick = onItemClick,
+                onOtpCopied = onOtpCopied,
+                onItemLongClick = onItemLongClick,
+            )
+        }
     }
 }
 
@@ -275,6 +365,7 @@ private fun VaultItemList(
     items: List<VaultItemUi>,
     onItemClick: (String) -> Unit,
     onOtpCopied: () -> Unit,
+    onItemLongClick: (VaultItemUi) -> Unit,
 ) {
     val typography = MaterialTheme.typography
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -300,35 +391,57 @@ private fun VaultItemList(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    items.forEachIndexed { index, item ->
-                        VaultItemRow(
-                            item = item,
-                            onClick = { onItemClick(item.id) },
-                            onOtpCopied = onOtpCopied,
-                        )
-                        if (index != items.lastIndex) {
-                            HorizontalDivider()
-                        }
-                    }
+            VaultItemCard(
+                items = items,
+                onItemClick = onItemClick,
+                onOtpCopied = onOtpCopied,
+                onItemLongClick = onItemLongClick,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun VaultItemCard(
+    items: List<VaultItemUi>,
+    onItemClick: (String) -> Unit,
+    onOtpCopied: () -> Unit,
+    onItemLongClick: ((VaultItemUi) -> Unit)? = null,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            items.forEachIndexed { index, item ->
+                VaultItemRow(
+                    item = item,
+                    onClick = { onItemClick(item.id) },
+                    onOtpCopied = onOtpCopied,
+                    onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
+                )
+                if (index != items.lastIndex) {
+                    HorizontalDivider()
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VaultItemRow(
     item: VaultItemUi,
     onClick: () -> Unit,
     onOtpCopied: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val clipboard = LocalClipboardManager.current
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = if (onLongClick != null) {
+            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+        } else {
+            Modifier.clickable(onClick = onClick)
+        },
         headlineContent = {
             Text(
                 text = item.title,
@@ -374,19 +487,75 @@ private fun VaultItemRow(
             }
         },
         trailingContent = {
-            if (item.otpCode != null) {
-                IconButton(
-                    onClick = {
-                        clipboard.setText(AnnotatedString(item.otpCode.filter { it.isDigit() }))
-                        onOtpCopied()
-                    },
-                ) {
-                    CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.favorite) {
+                    StarIcon(iconSize = 24.dp, tint = colors.primary, filled = true)
                 }
-            } else {
-                ChevronRightIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
+                if (item.otpCode != null) {
+                    IconButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(item.otpCode.filter { it.isDigit() }))
+                            onOtpCopied()
+                        },
+                    ) {
+                        CopyIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ChevronRightIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
+                    }
+                }
             }
         },
+    )
+}
+
+@Composable
+private fun VaultItemActionDialog(
+    item: VaultItemUi,
+    onDismiss: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    AsterOptionDialog(
+        title = item.title,
+        options = listOf(
+            AsterDialogOption(
+                key = "favorite",
+                label = stringResource(
+                    if (item.favorite) {
+                        Res.string.vault_action_favorite_remove
+                    } else {
+                        Res.string.vault_action_favorite_add
+                    },
+                ),
+                leadingIcon = {
+                    StarIcon(
+                        iconSize = 24.dp,
+                        tint = LocalContentColor.current,
+                        filled = item.favorite,
+                    )
+                },
+            ),
+            AsterDialogOption(
+                key = "delete",
+                label = stringResource(Res.string.vault_action_delete),
+                leadingIcon = {
+                    TrashIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                },
+            ),
+        ),
+        onOptionClick = { key ->
+            when (key) {
+                "favorite" -> onToggleFavorite()
+                "delete" -> onDelete()
+            }
+        },
+        onDismiss = onDismiss,
+        dismissLabel = stringResource(Res.string.vault_action_cancel),
     )
 }
 

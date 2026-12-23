@@ -10,18 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,12 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.settings_appearance
+import com.lovelycatv.aster.resources.settings_appearance_dark
+import com.lovelycatv.aster.resources.settings_appearance_dialog_subtitle
+import com.lovelycatv.aster.resources.settings_appearance_light
 import com.lovelycatv.aster.resources.settings_appearance_system
 import com.lovelycatv.aster.resources.settings_autofill
 import com.lovelycatv.aster.resources.settings_autofill_enabled
@@ -42,6 +40,8 @@ import com.lovelycatv.aster.resources.settings_backup_sync
 import com.lovelycatv.aster.resources.settings_backup_up_to_date
 import com.lovelycatv.aster.resources.settings_clear_clipboard
 import com.lovelycatv.aster.resources.settings_clear_clipboard_30_seconds
+import com.lovelycatv.aster.resources.settings_dialog_cancel
+import com.lovelycatv.aster.resources.settings_dialog_confirm
 import com.lovelycatv.aster.resources.settings_help_support
 import com.lovelycatv.aster.resources.settings_import_export
 import com.lovelycatv.aster.resources.settings_language
@@ -56,6 +56,8 @@ import com.lovelycatv.aster.resources.settings_preferences
 import com.lovelycatv.aster.resources.settings_privacy_policy
 import com.lovelycatv.aster.resources.settings_version_note
 import com.lovelycatv.aster.resources.settings_your_data
+import com.lovelycatv.aster.ui.component.AsterDialogOption
+import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.CopyIcon
 import com.lovelycatv.aster.ui.component.icon.DocumentIcon
@@ -63,6 +65,7 @@ import com.lovelycatv.aster.ui.component.icon.FilterIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.ShieldIcon
+import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -71,8 +74,10 @@ internal fun SettingsScreen(
     state: SettingsUiState,
     modifier: Modifier = Modifier,
     onSelectLanguage: (String) -> Unit = {},
+    onSelectAppearance: (String) -> Unit = {},
 ) {
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showAppearanceDialog by remember { mutableStateOf(false) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -86,7 +91,8 @@ internal fun SettingsScreen(
                 SettingsRow(
                     icon = { FilterIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_appearance),
-                    value = stringResource(Res.string.settings_appearance_system),
+                    value = appearanceLabel(state.appearanceTag),
+                    onClick = { showAppearanceDialog = true },
                 )
                 SettingsRow(
                     icon = { DocumentIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
@@ -122,6 +128,16 @@ internal fun SettingsScreen(
                 )
             }
             SettingsFooter()
+        }
+        if (showAppearanceDialog) {
+            AppearanceDialog(
+                selectedTag = state.appearanceTag,
+                onDismiss = { showAppearanceDialog = false },
+                onSelect = { tag ->
+                    showAppearanceDialog = false
+                    onSelectAppearance(tag)
+                },
+            )
         }
         if (showLanguageDialog) {
             LanguageDialog(
@@ -243,71 +259,52 @@ private fun SettingsFooter() {
 }
 
 @Composable
+private fun AppearanceDialog(
+    selectedTag: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    var pendingTag by remember { mutableStateOf(selectedTag) }
+    AsterOptionDialog(
+        title = stringResource(Res.string.settings_appearance),
+        description = stringResource(Res.string.settings_appearance_dialog_subtitle),
+        options = AppThemeMode.supportedTags.map { tag ->
+            AsterDialogOption(key = tag, label = appearanceLabel(tag), selected = tag == pendingTag)
+        },
+        onOptionClick = { pendingTag = it },
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(Res.string.settings_dialog_confirm),
+        onConfirm = { onSelect(pendingTag) },
+        dismissLabel = stringResource(Res.string.settings_dialog_cancel),
+    )
+}
+
+@Composable
 private fun LanguageDialog(
     selectedTag: String,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     var pendingTag by remember { mutableStateOf(selectedTag) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(text = stringResource(Res.string.settings_language))
+    AsterOptionDialog(
+        title = stringResource(Res.string.settings_language),
+        description = stringResource(Res.string.settings_language_dialog_subtitle),
+        options = AppLocale.supportedTags.map { tag ->
+            AsterDialogOption(key = tag, label = languageLabel(tag), selected = tag == pendingTag)
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(Res.string.settings_language_dialog_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
-                AppLocale.supportedTags.forEach { tag ->
-                    LanguageOptionRow(
-                        label = languageLabel(tag),
-                        selected = tag == pendingTag,
-                        onClick = { pendingTag = tag },
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSelect(pendingTag) }) {
-                Text(text = stringResource(Res.string.settings_language_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(Res.string.settings_language_cancel))
-            }
-        },
+        onOptionClick = { pendingTag = it },
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(Res.string.settings_language_confirm),
+        onConfirm = { onSelect(pendingTag) },
+        dismissLabel = stringResource(Res.string.settings_language_cancel),
     )
 }
 
 @Composable
-private fun LanguageOptionRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.RadioButton,
-            )
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-        )
-    }
+private fun appearanceLabel(tag: String): String = when (tag) {
+    AppThemeMode.LIGHT -> stringResource(Res.string.settings_appearance_light)
+    AppThemeMode.DARK -> stringResource(Res.string.settings_appearance_dark)
+    else -> stringResource(Res.string.settings_appearance_system)
 }
 
 @Composable

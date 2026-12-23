@@ -17,6 +17,7 @@ data class ItemEntity(
     @ColumnInfo(name = "vault_id") val vaultId: String,
     @ColumnInfo(name = "type_id") val typeId: String,
     val title: String,
+    @ColumnInfo(name = "favorite") val favorite: Boolean = false,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )

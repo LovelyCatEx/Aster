@@ -1,5 +1,6 @@
 package com.lovelycatv.aster
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,6 +21,7 @@ import com.lovelycatv.aster.i18n.I18nCatalogs
 import com.lovelycatv.aster.ui.page.vault.VaultHost
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
+import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.currentTimeMillis
 import org.koin.compose.koinInject
@@ -38,8 +40,14 @@ fun App() {
     }
     LaunchedEffect(preferenceService) {
         preferenceService.getString(AppLocale.PREFERENCE_KEY)?.let(AppLocale::apply)
+        preferenceService.getString(AppThemeMode.PREFERENCE_KEY)?.let(AppThemeMode::apply)
     }
-    AsterTheme {
+    val darkTheme = when (AppThemeMode.current) {
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK -> true
+        else -> isSystemInDarkTheme()
+    }
+    AsterTheme(darkTheme = darkTheme) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,

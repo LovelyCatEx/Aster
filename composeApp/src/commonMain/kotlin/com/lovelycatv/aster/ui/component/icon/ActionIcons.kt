@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 
@@ -161,5 +162,48 @@ fun RefreshIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
         )
         drawLine(tint, Offset(16.5f * u, 4.5f * u), Offset(19f * u, 8.5f * u), s.width, StrokeCap.Round)
         drawLine(tint, Offset(19f * u, 8.5f * u), Offset(14.5f * u, 9f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun StarIcon(iconSize: Dp, tint: Color, filled: Boolean, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        val star = Path().apply {
+            moveTo(12f * u, 3.5f * u)
+            lineTo(14.7f * u, 9.1f * u)
+            lineTo(20.9f * u, 10f * u)
+            lineTo(16.4f * u, 14.4f * u)
+            lineTo(17.5f * u, 20.5f * u)
+            lineTo(12f * u, 17.6f * u)
+            lineTo(6.5f * u, 20.5f * u)
+            lineTo(7.6f * u, 14.4f * u)
+            lineTo(3.1f * u, 10f * u)
+            lineTo(9.3f * u, 9.1f * u)
+            close()
+        }
+        drawPath(star, tint, style = if (filled) Fill else s)
+    }
+}
+
+@Composable
+fun TrashIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        drawLine(tint, Offset(4f * u, 6.5f * u), Offset(20f * u, 6.5f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(9.5f * u, 6.5f * u), Offset(9.5f * u, 4.5f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(9.5f * u, 4.5f * u), Offset(14.5f * u, 4.5f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(14.5f * u, 4.5f * u), Offset(14.5f * u, 6.5f * u), s.width, StrokeCap.Round)
+        val can = Path().apply {
+            moveTo(6.5f * u, 6.5f * u)
+            lineTo(7.4f * u, 19f * u)
+            quadraticTo(7.6f * u, 20.5f * u, 9.1f * u, 20.5f * u)
+            lineTo(14.9f * u, 20.5f * u)
+            quadraticTo(16.4f * u, 20.5f * u, 16.6f * u, 19f * u)
+            lineTo(17.5f * u, 6.5f * u)
+        }
+        drawPath(can, tint, style = s)
+        drawLine(tint, Offset(10.2f * u, 10f * u), Offset(10.4f * u, 17f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(13.8f * u, 10f * u), Offset(13.6f * u, 17f * u), s.width, StrokeCap.Round)
     }
 }

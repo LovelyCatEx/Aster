@@ -22,7 +22,7 @@ import com.lovelycatv.aster.db.entity.VaultEntity
         TypeDefinitionEntity::class,
         PreferenceEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @ConstructedBy(AsterDatabaseConstructor::class)

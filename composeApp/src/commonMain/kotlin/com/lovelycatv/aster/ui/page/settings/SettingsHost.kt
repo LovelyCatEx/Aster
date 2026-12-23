@@ -5,6 +5,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import com.lovelycatv.aster.db.service.PreferenceService
 import com.lovelycatv.aster.i18n.AppLocale
+import com.lovelycatv.aster.ui.theme.AppThemeMode
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -16,12 +17,22 @@ internal fun SettingsHost(
     val preferenceService: PreferenceService = koinInject()
     val scope = rememberCoroutineScope()
     SettingsScreen(
-        state = settingsUiState(itemCount = itemCount, languageTag = AppLocale.current),
+        state = settingsUiState(
+            itemCount = itemCount,
+            languageTag = AppLocale.current,
+            appearanceTag = AppThemeMode.current,
+        ),
         onSelectLanguage = { tag ->
             scope.launch {
                 // 语言切换会重建本页面所在的界面子树并取消当前作用域，写入须先于切换
                 preferenceService.putString(AppLocale.PREFERENCE_KEY, tag)
                 AppLocale.apply(tag)
+            }
+        },
+        onSelectAppearance = { tag ->
+            scope.launch {
+                preferenceService.putString(AppThemeMode.PREFERENCE_KEY, tag)
+                AppThemeMode.apply(tag)
             }
         },
         modifier = modifier,

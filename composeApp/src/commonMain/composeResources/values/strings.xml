@@ -5,7 +5,13 @@
     <string name="vault_home_all_items">All items</string>
     <string name="vault_home_recently_used">Recently used</string>
     <string name="vault_home_no_items">No items yet</string>
+    <string name="vault_favorites_empty">No favorites yet</string>
     <string name="vault_otp_copied">Verification code copied</string>
+    <string name="vault_copied">Copied</string>
+    <string name="vault_action_favorite_add">Add to favorites</string>
+    <string name="vault_action_favorite_remove">Remove from favorites</string>
+    <string name="vault_action_delete">Delete</string>
+    <string name="vault_action_cancel">Cancel</string>
 
     <string name="vault_tab_vault">Vault</string>
     <string name="vault_tab_favorites">Favorites</string>
@@ -27,6 +33,7 @@
     <string name="vault_editor_save_button">Save %1$s</string>
     <string name="vault_editor_reference_placeholder">Reference %1$s</string>
     <string name="vault_editor_totp_secret_invalid">Secret must be Base32 or a valid otpauth link.</string>
+    <string name="vault_editor_reference_empty">No items of the referenced type.</string>
 
     <string name="vault_detail_title">ITEM DETAIL</string>
     <string name="vault_detail_edit">Edit</string>
@@ -36,6 +43,9 @@
     <string name="vault_detail_boolean_false">No</string>
     <string name="vault_detail_otp_label">Verification code</string>
     <string name="vault_detail_otp_unavailable">Verification code unavailable: the secret is not valid Base32.</string>
+    <string name="vault_detail_reference_missing">The referenced item no longer exists.</string>
+    <string name="vault_detail_delete_title">Confirm deletion?</string>
+    <string name="vault_detail_delete_message">“%1$s” and all its fields will be permanently deleted.</string>
 
     <string name="vault_host_category_all">All</string>
     <string name="vault_host_one_time_password">One-time password</string>
@@ -48,6 +58,11 @@
     <string name="settings_preferences">Preferences</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_system">System</string>
+    <string name="settings_appearance_light">Light</string>
+    <string name="settings_appearance_dark">Dark</string>
+    <string name="settings_appearance_dialog_subtitle">Choose the theme used across the app.</string>
+    <string name="settings_dialog_confirm">Confirm</string>
+    <string name="settings_dialog_cancel">Cancel</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_chinese">简体中文</string>
