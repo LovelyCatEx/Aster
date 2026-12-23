@@ -50,12 +50,6 @@ struct ContentView: View {
                     tabTitles = titles
                 }
             }
-            IosTabSelection.shared.onChange = { index in
-                let tab = index.intValue
-                if tab >= 0 && tab < tabTitles.count {
-                    selectedTab = tab
-                }
-            }
             IosTheme.shared.onChange = { syncThemeFromBridge() }
             IosTabBar.shared.onChange = { syncTabBarFromBridge() }
         }

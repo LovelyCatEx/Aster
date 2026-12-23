@@ -26,7 +26,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +65,6 @@ import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.ShieldIcon
 import com.lovelycatv.aster.ui.component.icon.StarIcon
 import com.lovelycatv.aster.ui.component.icon.TrashIcon
-import com.lovelycatv.aster.ui.notifyNativeTabSelected
 import com.lovelycatv.aster.ui.page.main.favorites.FavoritesScreen
 import com.lovelycatv.aster.ui.page.main.security.SecurityScreen
 import com.lovelycatv.aster.ui.page.main.settings.SettingsHost
@@ -104,22 +102,7 @@ internal fun MainScreen(
     val securityTitle = stringResource(Res.string.vault_tab_security)
     val settingsTitle = stringResource(Res.string.vault_tab_settings)
     val titles = listOf(state.vaultName, favoritesTitle, securityTitle, settingsTitle)
-    // 平台原生 TabView 驱动的页面固定到指定 tab，不使用 Compose 底部导航
-    LaunchedEffect(fixedTabIndex) {
-        if (fixedTabIndex != null && pagerState.currentPage != fixedTabIndex) {
-            pagerState.scrollToPage(fixedTabIndex)
-        }
-    }
-    // 横向滑动分页后通知原生底部导航切换选中项，并把本控制器归位到自己负责的 tab
-    LaunchedEffect(pagerState.settledPage) {
-        if (fixedTabIndex != null) {
-            val settledPage = pagerState.settledPage
-            if (settledPage != fixedTabIndex) {
-                notifyNativeTabSelected(settledPage)
-                pagerState.scrollToPage(fixedTabIndex)
-            }
-        }
-    }
+    // 平台原生 TabView 驱动的页面固定到指定 tab，不使用 Compose 底部导航，也不允许横向手势滑动
     // 切换语言后重建界面子树以重新解析字符串资源，分页与筛选状态保留在重建范围之外
     key(AppLocale.current) {
         val copiedMessage = stringResource(Res.string.vault_otp_copied)
@@ -168,6 +151,7 @@ internal fun MainScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
+                userScrollEnabled = fixedTabIndex == null,
             ) { page ->
                 when (page) {
                     0 -> VaultHomePage(
