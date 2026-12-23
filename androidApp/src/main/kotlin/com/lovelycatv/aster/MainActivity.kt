@@ -1,18 +1,24 @@
 package com.lovelycatv.aster
 
 import android.os.Bundle
-import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.fragment.app.FragmentActivity
+import com.lovelycatv.aster.crypto.AndroidBiometricContext
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 禁止截屏与录屏，同时让系统最近任务预览留白
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE,
-        )
         setContent { App() }
+    }
+
+    // 生物识别提示需要前台 Activity 承载，恢复期间登记自身
+    override fun onResume() {
+        super.onResume()
+        AndroidBiometricContext.attach(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        AndroidBiometricContext.detach(this)
     }
 }

@@ -64,6 +64,9 @@
     <string name="vault_unlock_title">解锁保险库</string>
     <string name="vault_unlock_action">解锁</string>
     <string name="vault_unlock_system_action">使用设备密钥解锁</string>
+    <string name="vault_unlock_face_action">使用 Face ID 解锁</string>
+    <string name="vault_unlock_fingerprint_action">使用 Touch ID 解锁</string>
+    <string name="vault_unlock_biometric_action">使用生物识别解锁</string>
     <string name="vault_action_lock">锁定</string>
 
     <string name="vault_manage_title">保险库</string>

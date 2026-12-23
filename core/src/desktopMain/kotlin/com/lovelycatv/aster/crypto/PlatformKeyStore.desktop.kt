@@ -4,9 +4,11 @@ package com.lovelycatv.aster.crypto
 actual class PlatformKeyStore actual constructor() {
     actual fun isAvailable(): Boolean = false
 
-    actual fun wrap(vaultId: String, dataKey: ByteArray): String? = null
+    actual fun systemUnlockMethod(): SystemUnlockMethod? = null
 
-    actual fun unwrap(vaultId: String, wrapped: String): ByteArray? = null
+    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): String? = null
+
+    actual suspend fun unwrap(vaultId: String, wrapped: String): ByteArray? = null
 
     actual fun remove(vaultId: String) = Unit
 }

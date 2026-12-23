@@ -1,20 +1,20 @@
 package com.lovelycatv.aster.autofill
 
+import android.app.PendingIntent
 import android.app.assist.AssistStructure
+import android.content.Intent
 import android.os.Build
 import android.os.CancellationSignal
 import android.service.autofill.AutofillService
-import android.service.autofill.Dataset
 import android.service.autofill.FillCallback
 import android.service.autofill.FillRequest
 import android.service.autofill.FillResponse
 import android.service.autofill.SaveCallback
 import android.service.autofill.SaveRequest
 import android.view.View
-import android.view.autofill.AutofillId
-import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
+import com.lovelycatv.aster.R
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
@@ -22,7 +22,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -38,6 +37,9 @@ class AsterAutofillService : AutofillService(), KoinComponent {
     private val itemService: ItemService by inject()
     private val typeDefinitionService: TypeDefinitionService by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val responseBuilder by lazy {
+        AutofillResponseBuilder(applicationContext, itemService, typeDefinitionService)
+    }
 
     override fun onFillRequest(
         request: FillRequest,
@@ -71,45 +73,43 @@ class AsterAutofillService : AutofillService(), KoinComponent {
         callback.onSuccess()
     }
 
-    private suspend fun buildResponse(fields: List<Field>): FillResponse? {
-        // 1. 读取当前保险库的条目与类型定义，没有保险库时不提供候选
+    private suspend fun buildResponse(fields: List<AutofillTargetField>): FillResponse? {
+        // 1. 读取当前保险库，没有保险库时不提供候选
         val vault = vaultService.currentVault() ?: return null
-        if (!vaultService.isVaultUnlocked(vault.id)) {
-            vaultService.unlockVaultWithSystemKey(vault.id)
+
+        // 2. 库已解锁时直接生成数据集，未解锁时返回认证响应
+        if (vaultService.isVaultUnlocked(vault.id)) {
+            return responseBuilder.build(vault.id, fields)
         }
-        val details = itemService.observeItemDetails(vault.id).first()
-        val definitions = typeDefinitionService.listDefinitions()
-
-        // 2. 依据类型定义的 provides(ProvideType.Autofill) 映射生成候选
-        val candidates = AutofillCandidateMapper.fromDetails(details, definitions)
-
-        // 3. 逐个候选生成数据集，无匹配字段的候选不生成数据集
-        val datasets = candidates.mapNotNull { candidate -> buildDataset(candidate, fields) }
-
-        // 4. 无数据集时返回 null，系统不展示候选列表
-        if (datasets.isEmpty()) return null
-        val responseBuilder = FillResponse.Builder()
-        datasets.forEach { dataset -> responseBuilder.addDataset(dataset) }
-        return responseBuilder.build()
+        return buildAuthenticationResponse(fields)
     }
 
-    private fun buildDataset(candidate: AutofillCandidate, fields: List<Field>): Dataset? {
-        // 1. 候选的下拉展示视图使用条目名称
-        val presentation = presentationFor(candidate.title)
-
-        // 2. 逐个请求字段写入对应 View 的 autofillId，未匹配的字段跳过
-        val datasetBuilder = Dataset.Builder()
-        var assigned = false
-        fields.forEach { field ->
-            // 在字段可接受的类型中取候选提供的首个值
-            val value = field.types.firstNotNullOfOrNull { type -> candidate.values[type] }
-                ?: return@forEach
-            datasetBuilder.setValue(field.autofillId, AutofillValue.forText(value), presentation)
-            assigned = true
+    private suspend fun buildAuthenticationResponse(fields: List<AutofillTargetField>): FillResponse {
+        // 1. 解锁界面按字段标识与匹配类型重建数据集
+        val intent = Intent(this, AutofillUnlockActivity::class.java).apply {
+            putParcelableArrayListExtra(
+                AutofillUnlockActivity.EXTRA_AUTOFILL_IDS,
+                ArrayList(fields.map { field -> field.autofillId }),
+            )
+            putStringArrayListExtra(
+                AutofillUnlockActivity.EXTRA_FIELD_TYPES,
+                ArrayList(fields.map { field -> field.types.joinToString(",") { type -> type.name } }),
+            )
         }
 
-        // 3. 至少写入一个字段时生成数据集，否则返回 null
-        return if (assigned) datasetBuilder.build() else null
+        // 2. 平台在触发时向 Intent 补全参数，PendingIntent 必须可变
+        val intentSender = PendingIntent.getActivity(
+            this,
+            0,
+            intent,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
+        ).intentSender
+
+        // 3. 认证提示条目展示解锁动作
+        val presentation = presentationFor(getString(R.string.autofill_unlock_action))
+        return FillResponse.Builder()
+            .setAuthentication(fields.map { field -> field.autofillId }.toTypedArray(), intentSender, presentation)
+            .build()
     }
 
     private fun presentationFor(title: String): RemoteViews =
@@ -117,8 +117,8 @@ class AsterAutofillService : AutofillService(), KoinComponent {
             setTextViewText(android.R.id.text1, title)
         }
 
-    private fun collectFields(structure: AssistStructure): List<Field> {
-        val fields = mutableListOf<Field>()
+    private fun collectFields(structure: AssistStructure): List<AutofillTargetField> {
+        val fields = mutableListOf<AutofillTargetField>()
         for (index in 0 until structure.windowNodeCount) {
             val root = structure.getWindowNodeAt(index).rootViewNode ?: continue
             collectNode(root, fields)
@@ -126,13 +126,13 @@ class AsterAutofillService : AutofillService(), KoinComponent {
         return fields
     }
 
-    private fun collectNode(node: AssistStructure.ViewNode, fields: MutableList<Field>) {
+    private fun collectNode(node: AssistStructure.ViewNode, fields: MutableList<AutofillTargetField>) {
         val autofillId = node.autofillId
         val hints = node.autofillHints
         if (autofillId != null && hints != null && node.autofillType == View.AUTOFILL_TYPE_TEXT) {
             val types = hints.mapNotNull { hint -> mapHint(hint) }.toSet()
             if (types.isNotEmpty()) {
-                fields += Field(autofillId, types)
+                fields += AutofillTargetField(autofillId, types)
             }
         }
         for (index in 0 until node.childCount) {
@@ -152,9 +152,4 @@ class AsterAutofillService : AutofillService(), KoinComponent {
         "postalAddress", "streetAddress", "address" -> AutofillFieldType.ADDRESS
         else -> null
     }
-
-    private data class Field(
-        val autofillId: AutofillId,
-        val types: Set<AutofillFieldType>,
-    )
 }

@@ -1,6 +1,7 @@
 package com.lovelycatv.aster.db.service
 
 import com.lovelycatv.aster.crypto.PlatformKeyStore
+import com.lovelycatv.aster.crypto.SystemUnlockMethod
 import com.lovelycatv.aster.crypto.VaultCrypto
 import com.lovelycatv.aster.db.AsterDatabase
 import com.lovelycatv.aster.db.entity.ItemEntity
@@ -133,7 +134,7 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
         return true
     }
 
-    /** 以系统密钥包装解锁 [vaultId]。 */
+    /** 以系统密钥包装解锁 [vaultId]，用户校验未通过或密钥失效时返回 false。 */
     suspend fun unlockVaultWithSystemKey(vaultId: String): Boolean {
         // 1. 取系统密钥包装，缺失时无法解锁
         val wrapper = vaultKeyDao.find(vaultId, VaultKeyWrapperType.SYSTEM) ?: return false
@@ -205,9 +206,13 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
 
     fun observeUnlockedVaultIds(): StateFlow<Set<String>> = session.unlockedVaultIds
 
-    suspend fun hasSystemKeyWrapper(vaultId: String): Boolean {
-        if (!PlatformKeyStore().isAvailable()) return false
-        return vaultKeyDao.find(vaultId, VaultKeyWrapperType.SYSTEM) != null
+    /** 系统密钥解锁的校验方式，缺少系统密钥包装或当前不可用时返回 null。 */
+    suspend fun systemUnlockMethod(vaultId: String): SystemUnlockMethod? {
+        // 1. 缺少系统密钥包装时无法以系统密钥解锁
+        if (vaultKeyDao.find(vaultId, VaultKeyWrapperType.SYSTEM) == null) return null
+
+        // 2. 取平台当前可用的校验方式，平台密钥库不可用或生物识别不可用时为 null
+        return PlatformKeyStore().systemUnlockMethod()
     }
 
     suspend fun deleteVault(vaultId: String, password: String): VaultCreationResult {

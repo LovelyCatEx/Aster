@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.tooling.preview.Preview
+import com.lovelycatv.aster.crypto.SystemUnlockMethod
 import com.lovelycatv.aster.db.entity.VaultEntity
 import com.lovelycatv.aster.db.service.EnumDefinitionService
 import com.lovelycatv.aster.db.service.ItemService
@@ -153,13 +154,13 @@ fun App(fixedTabIndex: Int? = null) {
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else if (vault.id !in unlockedVaultIds) {
-                        var systemUnlockAvailable by remember(vault.id) { mutableStateOf(false) }
+                        var systemUnlockMethod by remember(vault.id) { mutableStateOf<SystemUnlockMethod?>(null) }
                         LaunchedEffect(vault.id) {
-                            systemUnlockAvailable = vaultService.hasSystemKeyWrapper(vault.id)
+                            systemUnlockMethod = vaultService.systemUnlockMethod(vault.id)
                         }
                         VaultUnlockScreen(
                             vaultName = vault.name,
-                            systemUnlockAvailable = systemUnlockAvailable,
+                            systemUnlockMethod = systemUnlockMethod,
                             onUnlock = { password -> vaultService.unlockVault(vault.id, password) },
                             onSystemUnlock = { vaultService.unlockVaultWithSystemKey(vault.id) },
                             modifier = Modifier.fillMaxSize(),

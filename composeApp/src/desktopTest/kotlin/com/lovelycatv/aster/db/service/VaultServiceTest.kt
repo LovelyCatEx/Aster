@@ -233,7 +233,7 @@ class VaultServiceTest {
             val service = VaultService(database, VaultSession())
             val created = service.createVault("Personal", PASSWORD, now = 1L)
             assertIs<VaultCreationResult.Created>(created)
-            assertTrue(!service.hasSystemKeyWrapper(created.vault.id))
+            assertNull(service.systemUnlockMethod(created.vault.id))
 
             service.lockVault(created.vault.id)
             assertTrue(!service.unlockVaultWithSystemKey(created.vault.id))

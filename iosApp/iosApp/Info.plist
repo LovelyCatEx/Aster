@@ -4,5 +4,7 @@
     <dict>
         <key>CADisableMinimumFrameDurationOnPhone</key>
         <true/>
+        <key>NSFaceIDUsageDescription</key>
+        <string>Unlock the vault with Face ID.</string>
     </dict>
 </plist>

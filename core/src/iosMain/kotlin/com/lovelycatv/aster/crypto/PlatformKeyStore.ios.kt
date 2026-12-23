@@ -12,8 +12,11 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import platform.CoreFoundation.CFDictionaryCreate
 import platform.CoreFoundation.CFDictionaryRef
+import platform.CoreFoundation.CFRelease
 import platform.CoreFoundation.CFStringRef
 import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFTypeRefVar
@@ -23,14 +26,20 @@ import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSData
 import platform.Foundation.create
+import platform.LocalAuthentication.LAContext
+import platform.LocalAuthentication.LABiometryTypeFaceID
+import platform.LocalAuthentication.LABiometryTypeTouchID
+import platform.LocalAuthentication.LAPolicyDeviceOwnerAuthenticationWithBiometrics
+import platform.Security.SecAccessControlCreateWithFlags
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.errSecDuplicateItem
 import platform.Security.errSecSuccess
+import platform.Security.kSecAccessControlBiometryCurrentSet
+import platform.Security.kSecAttrAccessControl
 import platform.Security.kSecAttrAccessGroup
-import platform.Security.kSecAttrAccessible
-import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+import platform.Security.kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
 import platform.Security.kSecAttrAccount
 import platform.Security.kSecAttrService
 import platform.Security.kSecClass
@@ -44,33 +53,54 @@ import platform.posix.memcpy
 /**
  * iOS 平台密钥库，以 Keychain 中每库一把 32 字节随机包装密钥包装数据密钥。
  *
- * 条目归属共享访问组，主应用与自动填充扩展共用同一把包装密钥。
+ * 条目归属共享访问组，主应用与自动填充扩展共用同一把包装密钥；
+ * 条目绑定当前录入的生物识别，读取时由系统发起人脸或指纹校验。
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 actual class PlatformKeyStore actual constructor() {
     actual fun isAvailable(): Boolean = true
 
-    actual fun wrap(vaultId: String, dataKey: ByteArray): String? =
+    actual fun systemUnlockMethod(): SystemUnlockMethod? {
+        // 1. 查询当前设备的生物识别可用性，未录入或不可用时无法解锁
+        val context = LAContext()
+        val available = context.canEvaluatePolicy(
+            LAPolicyDeviceOwnerAuthenticationWithBiometrics,
+            null,
+        )
+        if (!available) return null
+
+        // 2. 按生物识别类型返回对应解锁方式
+        return when (context.biometryType) {
+            LABiometryTypeFaceID -> SystemUnlockMethod.BIOMETRIC_FACE
+            LABiometryTypeTouchID -> SystemUnlockMethod.BIOMETRIC_FINGERPRINT
+            else -> null
+        }
+    }
+
+    // Keychain 读取在系统校验提示期间阻塞调用线程，放到后台线程执行
+    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): String? = withContext(Dispatchers.Default) {
         try {
             // 1. 读取该库的包装密钥，缺失时生成并写入 Keychain
-            val key = loadKey(vaultId) ?: createKey(vaultId) ?: return null
+            val key = loadKey(vaultId) ?: createKey(vaultId) ?: return@withContext null
 
             // 2. 以包装密钥加密数据密钥
             VaultCrypto.wrapWithKey(key, dataKey)
         } catch (_: Exception) {
             null
         }
+    }
 
-    actual fun unwrap(vaultId: String, wrapped: String): ByteArray? =
+    actual suspend fun unwrap(vaultId: String, wrapped: String): ByteArray? = withContext(Dispatchers.Default) {
         try {
             // 1. 读取该库的包装密钥，缺失即无法还原
-            val key = loadKey(vaultId) ?: return null
+            val key = loadKey(vaultId) ?: return@withContext null
 
             // 2. 以包装密钥解开包装串
             VaultCrypto.unwrapWithKey(key, wrapped)
         } catch (_: Exception) {
             null
         }
+    }
 
     actual fun remove(vaultId: String) {
         withDictionary(vaultId) { query -> SecItemDelete(query) }
@@ -96,19 +126,28 @@ actual class PlatformKeyStore actual constructor() {
         // 1. 生成 32 字节随机包装密钥
         val key = randomBytes(KEY_SIZE)
 
-        // 2. 以条目数据形式写入 Keychain
+        // 2. 构造绑定当前录入生物识别的访问控制，录入变更后条目失效
+        val accessControl = SecAccessControlCreateWithFlags(
+            kCFAllocatorDefault,
+            kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
+            kSecAccessControlBiometryCurrentSet,
+            null,
+        ) ?: return null
+
+        // 3. 以条目数据形式写入 Keychain
         val cfData = CFBridgingRetain(key.toNSData())
         val status = try {
             withDictionary(
                 vaultId,
-                kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+                kSecAttrAccessControl to accessControl,
                 kSecValueData to cfData,
             ) { query -> SecItemAdd(query, null) }
         } finally {
             CFBridgingRelease(cfData)
+            CFRelease(accessControl)
         }
 
-        // 3. 条目已存在时回读既有密钥
+        // 4. 条目已存在时回读既有密钥
         return when (status) {
             errSecSuccess -> key
             errSecDuplicateItem -> loadKey(vaultId)

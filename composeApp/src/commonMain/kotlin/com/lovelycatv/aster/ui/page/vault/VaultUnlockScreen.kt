@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,11 +26,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.lovelycatv.aster.crypto.SystemUnlockMethod
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_password_label
 import com.lovelycatv.aster.resources.vault_password_recovery_hint
 import com.lovelycatv.aster.resources.vault_password_wrong
 import com.lovelycatv.aster.resources.vault_unlock_action
+import com.lovelycatv.aster.resources.vault_unlock_biometric_action
+import com.lovelycatv.aster.resources.vault_unlock_face_action
+import com.lovelycatv.aster.resources.vault_unlock_fingerprint_action
 import com.lovelycatv.aster.resources.vault_unlock_system_action
 import com.lovelycatv.aster.resources.vault_unlock_title
 import com.lovelycatv.aster.ui.theme.AsterTheme
@@ -38,9 +43,9 @@ import org.jetbrains.compose.resources.stringResource
 
 // 当前库未解锁时的解锁页，不提供关闭与返回，解锁成功后由上层切换到首页
 @Composable
-internal fun VaultUnlockScreen(
+fun VaultUnlockScreen(
     vaultName: String,
-    systemUnlockAvailable: Boolean,
+    systemUnlockMethod: SystemUnlockMethod?,
     onUnlock: suspend (String) -> Boolean,
     onSystemUnlock: suspend () -> Boolean,
     modifier: Modifier = Modifier,
@@ -48,7 +53,25 @@ internal fun VaultUnlockScreen(
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
+    var autoPrompted by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
+    val systemUnlockLabel = when (systemUnlockMethod) {
+        SystemUnlockMethod.BIOMETRIC_FACE -> Res.string.vault_unlock_face_action
+        SystemUnlockMethod.BIOMETRIC_FINGERPRINT -> Res.string.vault_unlock_fingerprint_action
+        SystemUnlockMethod.BIOMETRIC -> Res.string.vault_unlock_biometric_action
+        SystemUnlockMethod.DEVICE_KEY -> Res.string.vault_unlock_system_action
+        null -> null
+    }
+    // 生物识别解锁在解锁页出现时自动发起一次，取消或失败后由按钮重新发起
+    LaunchedEffect(systemUnlockMethod) {
+        val biometric = systemUnlockMethod == SystemUnlockMethod.BIOMETRIC_FACE ||
+            systemUnlockMethod == SystemUnlockMethod.BIOMETRIC_FINGERPRINT ||
+            systemUnlockMethod == SystemUnlockMethod.BIOMETRIC
+        if (biometric && !autoPrompted) {
+            autoPrompted = true
+            onSystemUnlock()
+        }
+    }
     Scaffold(modifier = modifier) { innerPadding ->
         Column(
             modifier = Modifier
@@ -98,17 +121,15 @@ internal fun VaultUnlockScreen(
             ) {
                 Text(text = stringResource(Res.string.vault_unlock_action))
             }
-            if (systemUnlockAvailable) {
+            if (systemUnlockLabel != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 TextButton(
                     onClick = {
-                        scope.launch {
-                            failed = !onSystemUnlock()
-                        }
+                        scope.launch { onSystemUnlock() }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(text = stringResource(Res.string.vault_unlock_system_action))
+                    Text(text = stringResource(systemUnlockLabel))
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
@@ -128,7 +149,7 @@ private fun VaultUnlockScreenPreview() {
     AsterTheme {
         VaultUnlockScreen(
             vaultName = "My vault",
-            systemUnlockAvailable = true,
+            systemUnlockMethod = SystemUnlockMethod.BIOMETRIC_FACE,
             onUnlock = { false },
             onSystemUnlock = { false },
             modifier = Modifier.fillMaxSize(),

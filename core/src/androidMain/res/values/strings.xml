@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="biometric_prompt_title">Unlock vault</string>
+    <string name="biometric_prompt_negative">Use master password</string>
+</resources>
