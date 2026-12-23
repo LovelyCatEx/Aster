@@ -465,7 +465,7 @@ private fun SchemaTextInput(
     }
     val filteredChange: (String) -> Unit = { input ->
         val next = when {
-            isCardNumber -> input.filter(Char::isDigit).take(field.format.orEmpty().count { it == '#' })
+            isCardNumber -> input.filter(Char::isDigit).take(CARD_NUMBER_MAX_DIGITS)
             field.kind == SchemaFieldKind.DATE -> input.filter(Char::isDigit).take(dateLength)
             field.kind == SchemaFieldKind.NUMBER -> input.filter(Char::isDigit)
             field.kind == SchemaFieldKind.PHONE -> input.filter { char ->
@@ -686,6 +686,9 @@ private fun storedFieldValue(
         else -> raw.trim()
     }
 }
+
+// 支付卡号长度上限为 19 位（ISO/IEC 7812），展示按 4 位分组由 CardNumberTransformation 生成
+private const val CARD_NUMBER_MAX_DIGITS = 19
 
 private const val PASSWORD_ALPHABET =
     "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*"

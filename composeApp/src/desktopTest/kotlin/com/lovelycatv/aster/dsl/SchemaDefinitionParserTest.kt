@@ -135,7 +135,7 @@ class SchemaDefinitionParserTest {
         assertFalse(network.required)
 
         val cardNumber = schema.fields.first { it.key == "card_number" }
-        assertEquals("#### #### #### ####", cardNumber.format)
+        assertEquals("#### #### #### #### ###", cardNumber.format)
         assertTrue(cardNumber.protected)
         assertTrue(cardNumber.required)
 

@@ -3,7 +3,7 @@ type(
     label = "{{schema.aster.bank_card.name}}",
     subtitle = "{{schema.aster.bank_card.subtitle}}",
     icon = icon("card")
-) version 1 {
+) version 2 {
     field(
         key = "card_kind",
         type = enum("debit" to "{{schema.aster.bank_card.field.card_kind.option.debit}}", "credit" to "{{schema.aster.bank_card.field.card_kind.option.credit}}"),
@@ -17,7 +17,7 @@ type(
         label = "{{schema.aster.bank_card.field.network.label}}"
     );
     field(key = "cardholder", type = text(), label = "{{schema.aster.bank_card.field.cardholder.label}}");
-    field(key = "card_number", type = text(format = "#### #### #### ####"), label = "{{schema.aster.bank_card.field.card_number.label}}") {
+    field(key = "card_number", type = text(format = "#### #### #### #### ###"), label = "{{schema.aster.bank_card.field.card_number.label}}") {
         protected();
         required()
     };
