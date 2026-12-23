@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.ui.page.main.item.AddItemSheet
 import com.lovelycatv.aster.ui.page.main.item.ItemDetailScreen
 import com.lovelycatv.aster.ui.page.main.item.ItemEditorScreen
+import com.lovelycatv.aster.ui.syncNativeTabBarVisible
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.launch
 import kotlinx.serialization.modules.SerializersModule
@@ -67,6 +69,14 @@ internal fun MainHost(
     )
     LaunchedEffect(typeDefinitionService) {
         typeDefinitions = typeDefinitionService.listDefinitions()
+    }
+    // 原生底部导航仅在内层路由为首页时显示，进入条目详情与编辑后隐藏
+    val onHome = backStack.lastOrNull() is MainHomeRoute
+    LaunchedEffect(onHome) {
+        syncNativeTabBarVisible(onHome)
+    }
+    DisposableEffect(Unit) {
+        onDispose { syncNativeTabBarVisible(false) }
     }
     NavDisplay(
         backStack = backStack,

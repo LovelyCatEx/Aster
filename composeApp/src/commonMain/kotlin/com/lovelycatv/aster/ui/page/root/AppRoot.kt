@@ -56,11 +56,11 @@ internal fun AppRoot(
         typeDefinitionService.syncBuiltinDefinitions(BuiltinTypeCatalog.readAll(), currentTimeMillis())
         definitionsReady = true
     }
-    // 底部导航只在进入保险库主页后显示，引导页与解锁页不显示
-    val tabBarVisible = definitionsReady && currentVaultResolved &&
+    // 底部导航只在进入保险库主页后显示，引导页与解锁页不显示；进入根导航后由 RootHost 按当前路由接管
+    val rootVisible = definitionsReady && currentVaultResolved &&
         currentVault?.id?.let { vaultId -> vaultId in unlockedVaultIds } == true
-    LaunchedEffect(tabBarVisible) {
-        syncNativeTabBarVisible(tabBarVisible)
+    LaunchedEffect(rootVisible) {
+        if (!rootVisible) syncNativeTabBarVisible(false)
     }
     Box(modifier = modifier.fillMaxSize()) {
         if (definitionsReady && currentVaultResolved) {

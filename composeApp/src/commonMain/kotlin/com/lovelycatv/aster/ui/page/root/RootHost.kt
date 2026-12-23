@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import com.lovelycatv.aster.ui.page.main.MainHost
 import com.lovelycatv.aster.ui.page.main.rememberVaultHomeState
 import com.lovelycatv.aster.ui.page.unlock.VaultPasswordDialog
 import com.lovelycatv.aster.ui.page.vaultmanage.VaultManageScreen
+import com.lovelycatv.aster.ui.syncNativeTabBarVisible
 import com.lovelycatv.aster.util.Debouncer
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.launch
@@ -66,6 +68,11 @@ internal fun RootHost(
         configuration = rootNavConfiguration,
         MainRoute,
     )
+    // 离开主界面根路由后隐藏底部导航，主界面内部路由由 MainHost 同步
+    val inMainRoot = backStack.lastOrNull() is MainRoute
+    LaunchedEffect(inMainRoot) {
+        if (!inMainRoot) syncNativeTabBarVisible(false)
+    }
     val selectVault: (String) -> Unit = { vaultId ->
         scope.launch {
             vaultService.selectVault(vaultId)
