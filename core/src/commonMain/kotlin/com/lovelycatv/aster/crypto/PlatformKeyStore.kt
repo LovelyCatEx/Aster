@@ -1,0 +1,20 @@
+package com.lovelycatv.aster.crypto
+
+/**
+ * 平台密钥库，用系统持有的密钥为数据密钥提供二次包装。
+ *
+ * 条目以 [vaultId] 标识，由 [wrap] 写入、[unwrap] 还原、[remove] 删除。
+ */
+expect class PlatformKeyStore() {
+    /** 平台密钥库在本平台是否可用。 */
+    fun isAvailable(): Boolean
+
+    /** 包装 [dataKey] 并返回可持久化的密文，不可用或失败时返回 null。 */
+    fun wrap(vaultId: String, dataKey: ByteArray): String?
+
+    /** 还原 [wrap] 生成的密文，不可用或失败时返回 null。 */
+    fun unwrap(vaultId: String, wrapped: String): ByteArray?
+
+    /** 删除 [vaultId] 对应的包装条目。 */
+    fun remove(vaultId: String)
+}

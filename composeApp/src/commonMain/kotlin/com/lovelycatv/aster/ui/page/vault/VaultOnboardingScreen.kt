@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,11 @@ import com.lovelycatv.aster.resources.vault_manage_name_label
 import com.lovelycatv.aster.resources.vault_onboarding_action_create
 import com.lovelycatv.aster.resources.vault_onboarding_description
 import com.lovelycatv.aster.resources.vault_onboarding_title
+import com.lovelycatv.aster.resources.vault_password_confirm_label
+import com.lovelycatv.aster.resources.vault_password_empty
+import com.lovelycatv.aster.resources.vault_password_label
+import com.lovelycatv.aster.resources.vault_password_mismatch
+import com.lovelycatv.aster.resources.vault_password_recovery_hint
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlinx.coroutines.launch
@@ -41,13 +47,18 @@ import org.jetbrains.compose.resources.stringResource
 // 无保险库时的引导页，不提供关闭与返回，创建成功后由上层切换到首页
 @Composable
 internal fun VaultOnboardingScreen(
-    onCreateVault: suspend (String) -> VaultCreationResult,
+    onCreateVault: suspend (String, String) -> VaultCreationResult,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<VaultCreationResult?>(null) }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var nameError by remember { mutableStateOf<VaultCreationResult?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
+    val passwordEmptyMessage = stringResource(Res.string.vault_password_empty)
+    val passwordMismatchMessage = stringResource(Res.string.vault_password_mismatch)
     Scaffold(modifier = modifier) { innerPadding ->
         Column(
             modifier = Modifier
@@ -84,24 +95,80 @@ internal fun VaultOnboardingScreen(
                 value = name,
                 onValueChange = { input ->
                     name = input
-                    error = null
+                    nameError = null
                 },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(text = stringResource(Res.string.vault_manage_name_label)) },
                 singleLine = true,
-                isError = error != null,
-                supportingText = VaultNameErrorText(error)?.let { message ->
+                isError = nameError != null,
+                supportingText = VaultNameErrorText(nameError)?.let { message ->
                     { Text(text = message) }
                 },
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedTextField(
+                value = password,
+                onValueChange = { input ->
+                    password = input
+                    passwordError = null
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(text = stringResource(Res.string.vault_password_label)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                isError = passwordError != null,
+                supportingText = passwordError?.let { message ->
+                    { Text(text = message) }
+                },
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedTextField(
+                value = confirmPassword,
+                onValueChange = { input ->
+                    confirmPassword = input
+                    passwordError = null
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(text = stringResource(Res.string.vault_password_confirm_label)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                isError = passwordError != null,
+                supportingText = passwordError?.let { message ->
+                    { Text(text = message) }
+                },
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.vault_password_recovery_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(16.dp))
             Button(
                 onClick = {
                     scope.launch {
-                        when (val result = onCreateVault(name)) {
+                        nameError = null
+                        passwordError = null
+                        // 1. 本地校验主密码非空且两次输入一致，避免无效的密钥派生
+                        if (password.isBlank()) {
+                            passwordError = passwordEmptyMessage
+                            return@launch
+                        }
+                        if (password != confirmPassword) {
+                            passwordError = passwordMismatchMessage
+                            return@launch
+                        }
+
+                        // 2. 提交给服务，名称与密码的服务端校验结果分别回显到对应输入框
+                        when (val result = onCreateVault(name, password)) {
                             is VaultCreationResult.Created -> Unit
-                            VaultCreationResult.BlankName, VaultCreationResult.DuplicateName -> error = result
-                            else -> error = null
+                            VaultCreationResult.BlankName, VaultCreationResult.DuplicateName -> {
+                                nameError = result
+                            }
+
+                            VaultCreationResult.EmptyPassword -> passwordError = passwordEmptyMessage
+                            else -> Unit
                         }
                     }
                 },
@@ -118,7 +185,7 @@ internal fun VaultOnboardingScreen(
 private fun VaultOnboardingScreenPreview() {
     AsterTheme {
         VaultOnboardingScreen(
-            onCreateVault = { VaultCreationResult.BlankName },
+            onCreateVault = { _, _ -> VaultCreationResult.BlankName },
             modifier = Modifier.fillMaxSize(),
         )
     }

@@ -36,6 +36,9 @@ import com.lovelycatv.aster.resources.vault_host_category_all
 import com.lovelycatv.aster.resources.vault_host_network_other
 import com.lovelycatv.aster.resources.vault_host_network_unionpay
 import com.lovelycatv.aster.resources.vault_host_one_time_password
+import com.lovelycatv.aster.resources.vault_password_wrong
+import com.lovelycatv.aster.resources.vault_unlock_action
+import com.lovelycatv.aster.resources.vault_unlock_title
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -281,6 +284,21 @@ internal fun VaultHost(
             selectedVaultId = vaultId
         }
     }
+    // 待输入主密码后才能切换的目标库，已解锁的库直接切换
+    var unlockTargetId by remember { mutableStateOf<String?>(null) }
+    var unlockReturnsBack by remember { mutableStateOf(false) }
+    var unlockError by remember { mutableStateOf<String?>(null) }
+    val passwordWrongMessage = stringResource(Res.string.vault_password_wrong)
+    val switchVault: (Boolean, String) -> Unit = { fromManage, vaultId ->
+        if (vaultService.isVaultUnlocked(vaultId)) {
+            selectVault(vaultId)
+            if (fromManage) backStack.removeLastOrNull()
+        } else {
+            unlockTargetId = vaultId
+            unlockReturnsBack = fromManage
+            unlockError = null
+        }
+    }
     LaunchedEffect(typeDefinitionService) {
         typeDefinitions = typeDefinitionService.listDefinitions()
     }
@@ -305,7 +323,8 @@ internal fun VaultHost(
                                 itemService.setFavorite(itemId, favorite)
                             }
                         },
-                        onSelectVault = selectVault,
+                        onSelectVault = { vaultId -> switchVault(false, vaultId) },
+                        onLock = { vaultService.lockVault(homeState.vaultId) },
                         onManageVaults = { backStack.add(VaultManageRoute) },
                         fixedTabIndex = fixedTabIndex,
                         modifier = Modifier.fillMaxSize(),
@@ -328,18 +347,15 @@ internal fun VaultHost(
                     vaults = homeState.vaults,
                     currentVaultId = homeState.vaultId,
                     onBack = { backStack.removeLastOrNull() },
-                    onSelectVault = { vaultId ->
-                        selectVault(vaultId)
-                        backStack.removeLastOrNull()
-                    },
-                    onCreateVault = { name ->
-                        vaultService.createVault(name, currentTimeMillis())
+                    onSelectVault = { vaultId -> switchVault(true, vaultId) },
+                    onCreateVault = { name, password ->
+                        vaultService.createVault(name, password, currentTimeMillis())
                     },
                     onRenameVault = { vaultId, name ->
                         vaultService.renameVault(vaultId, name, currentTimeMillis())
                     },
-                    onDeleteVault = { vaultId ->
-                        vaultService.deleteVault(vaultId)
+                    onDeleteVault = { vaultId, password ->
+                        vaultService.deleteVault(vaultId, password)
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -417,6 +433,30 @@ internal fun VaultHost(
             }
         },
     )
+    unlockTargetId?.let { vaultId ->
+        VaultPasswordDialog(
+            title = homeState.vaults.firstOrNull { vault -> vault.id == vaultId }?.name.orEmpty(),
+            message = stringResource(Res.string.vault_unlock_title),
+            confirmLabel = stringResource(Res.string.vault_unlock_action),
+            error = unlockError,
+            onDismiss = {
+                unlockTargetId = null
+                unlockError = null
+            },
+            onConfirm = { password ->
+                scope.launch {
+                    if (vaultService.unlockVault(vaultId, password)) {
+                        selectVault(vaultId)
+                        if (unlockReturnsBack) backStack.removeLastOrNull()
+                        unlockTargetId = null
+                        unlockError = null
+                    } else {
+                        unlockError = passwordWrongMessage
+                    }
+                }
+            },
+        )
+    }
 }
 
 @Composable

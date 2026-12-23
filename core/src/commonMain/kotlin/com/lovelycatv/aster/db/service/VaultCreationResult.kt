@@ -30,4 +30,10 @@ sealed interface VaultCreationResult {
 
     /** 目标保险库不存在。 */
     data object NotFound : VaultCreationResult
+
+    /** 主密码为空。 */
+    data object EmptyPassword : VaultCreationResult
+
+    /** 主密码与保险库密钥包装不匹配。 */
+    data object WrongPassword : VaultCreationResult
 }

@@ -2,10 +2,10 @@ package com.lovelycatv.aster.ui.page.vault
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.lovelycatv.aster.crypto.VaultCrypto
 import com.lovelycatv.aster.db.AsterDatabase
-import com.lovelycatv.aster.db.entity.ItemEntity
-import com.lovelycatv.aster.db.entity.ItemFieldEntity
 import com.lovelycatv.aster.db.service.ItemService
+import com.lovelycatv.aster.db.service.VaultSession
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class VaultHomeUiMapperTest {
     private fun definition(typeId: String, displayName: String) = SchemaTypeDefinition(
@@ -21,6 +22,9 @@ class VaultHomeUiMapperTest {
         version = 1,
         fields = emptyList(),
     )
+
+    private fun unlockedSession(): VaultSession =
+        VaultSession().apply { unlock(VAULT_ID, VaultCrypto.generateDataKey()) }
 
     private val texts = VaultHomeTexts(
         categoryAll = "All",
@@ -36,53 +40,30 @@ class VaultHomeUiMapperTest {
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
         try {
-            database.itemDao().insert(
-                ItemEntity(
-                    id = "item-login",
-                    vaultId = "vault_default",
-                    typeId = BuiltinTypeIds.LOGIN,
-                    title = "Personal email",
-                    createdAt = 1L,
-                    updatedAt = 2L,
+            val service = ItemService(database, unlockedSession())
+            service.createItem(
+                vaultId = VAULT_ID,
+                typeId = BuiltinTypeIds.BANK_CARD,
+                title = "Everyday card",
+                fields = mapOf(
+                    "network" to "VISA",
+                    "card_number" to "4242 4242 4242 4829",
                 ),
+                now = 1L,
             )
-            database.itemDao().insert(
-                ItemEntity(
-                    id = "item-card",
-                    vaultId = "vault_default",
-                    typeId = BuiltinTypeIds.BANK_CARD,
-                    title = "Everyday card",
-                    createdAt = 1L,
-                    updatedAt = 1L,
-                ),
-            )
-            database.itemFieldDao().insertAll(
-                listOf(
-                    ItemFieldEntity(
-                        id = "field-email",
-                        itemId = "item-login",
-                        fieldKey = "email",
-                        value = "alex@example.com",
-                    ),
-                    ItemFieldEntity(
-                        id = "field-network",
-                        itemId = "item-card",
-                        fieldKey = "network",
-                        value = "VISA",
-                    ),
-                    ItemFieldEntity(
-                        id = "field-card-number",
-                        itemId = "item-card",
-                        fieldKey = "card_number",
-                        value = "4242 4242 4242 4829",
-                    ),
-                ),
+            service.createItem(
+                vaultId = VAULT_ID,
+                typeId = BuiltinTypeIds.LOGIN,
+                title = "Personal email",
+                fields = mapOf("email" to "alex@example.com"),
+                now = 2L,
             )
 
-            val service = ItemService(database)
-            val details = service.observeItemDetails("vault_default").first()
+            val details = service.observeItemDetails(VAULT_ID).first()
+            val emailItemId = details.first { detail -> detail.item.typeId == BuiltinTypeIds.LOGIN }.item.id
+            val cardItemId = details.first { detail -> detail.item.typeId == BuiltinTypeIds.BANK_CARD }.item.id
             val state = VaultHomeUiMapper.map(
-                vaultId = "vault_default",
+                vaultId = VAULT_ID,
                 vaultName = "默认保险库",
                 details = details,
                 definitions = listOf(
@@ -110,7 +91,7 @@ class VaultHomeUiMapperTest {
                 ),
                 state.categories.map { it.label },
             )
-            assertEquals(listOf("item-login", "item-card"), state.items.map { it.id })
+            assertEquals(listOf(emailItemId, cardItemId), state.items.map { it.id })
             assertEquals(listOf("Personal email", "Everyday card"), state.items.map { it.title })
             assertEquals("alex@example.com", state.items[0].subtitle)
             assertEquals("Visa  ••••  4829", state.items[1].subtitle)
@@ -120,17 +101,17 @@ class VaultHomeUiMapperTest {
     }
 
     @Test
-    fun createItemPersistsItemAndNonBlankFields() = runBlocking {
+    fun createItemPersistsEncryptedTitleAndNonBlankFields() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
         try {
-            val service = ItemService(database)
-            assertEquals(emptyList(), service.observeItemDetails("vault_default").first())
+            val service = ItemService(database, unlockedSession())
+            assertEquals(emptyList(), service.observeItemDetails(VAULT_ID).first())
 
             service.createItem(
-                vaultId = "vault_default",
+                vaultId = VAULT_ID,
                 typeId = BuiltinTypeIds.LOGIN,
                 title = "GitHub",
                 fields = mapOf(
@@ -141,11 +122,14 @@ class VaultHomeUiMapperTest {
                 now = 10L,
             )
 
-            val details = service.observeItemDetails("vault_default").first()
+            val details = service.observeItemDetails(VAULT_ID).first()
             assertEquals(1, details.size)
             assertEquals("GitHub", details[0].item.title)
             assertEquals(setOf("username", "password"), details[0].fields.map { it.fieldKey }.toSet())
             assertEquals("octocat", details[0].fields.first { it.fieldKey == "username" }.value)
+
+            val stored = database.itemDao().findById(details[0].item.id)
+            assertTrue(stored != null && stored.title != "GitHub")
         } finally {
             database.close()
         }
@@ -158,15 +142,15 @@ class VaultHomeUiMapperTest {
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
         try {
-            val service = ItemService(database)
+            val service = ItemService(database, unlockedSession())
             service.createItem(
-                vaultId = "vault_default",
+                vaultId = VAULT_ID,
                 typeId = BuiltinTypeIds.LOGIN,
                 title = "GitHub",
                 fields = mapOf("username" to "octocat", "password" to "secret"),
                 now = 10L,
             )
-            val itemId = service.observeItemDetails("vault_default").first().single().item.id
+            val itemId = service.observeItemDetails(VAULT_ID).first().single().item.id
 
             service.updateItem(
                 itemId = itemId,
@@ -192,9 +176,9 @@ class VaultHomeUiMapperTest {
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
         try {
-            val service = ItemService(database)
+            val service = ItemService(database, unlockedSession())
             service.createItem(
-                vaultId = "vault_default",
+                vaultId = VAULT_ID,
                 typeId = BuiltinTypeIds.TOTP,
                 title = "GitHub authenticator",
                 fields = mapOf(
@@ -204,18 +188,18 @@ class VaultHomeUiMapperTest {
                 ),
                 now = 1L,
             )
-            val totpId = service.observeItemDetails("vault_default").first().single().item.id
+            val totpId = service.observeItemDetails(VAULT_ID).first().single().item.id
             service.createItem(
-                vaultId = "vault_default",
+                vaultId = VAULT_ID,
                 typeId = BuiltinTypeIds.LOGIN,
                 title = "GitHub",
                 fields = mapOf("username" to "alex", "password" to "secret", "totp" to totpId),
                 now = 2L,
             )
 
-            val details = service.observeItemDetails("vault_default").first()
+            val details = service.observeItemDetails(VAULT_ID).first()
             val state = VaultHomeUiMapper.map(
-                vaultId = "vault_default",
+                vaultId = VAULT_ID,
                 vaultName = "默认保险库",
                 details = details,
                 definitions = listOf(
@@ -232,5 +216,9 @@ class VaultHomeUiMapperTest {
         } finally {
             database.close()
         }
+    }
+
+    private companion object {
+        const val VAULT_ID = "vault_default"
     }
 }

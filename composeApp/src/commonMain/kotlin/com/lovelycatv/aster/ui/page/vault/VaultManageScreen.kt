@@ -2,6 +2,7 @@ package com.lovelycatv.aster.ui.page.vault
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.db.service.VaultCreationResult
@@ -40,7 +42,11 @@ import com.lovelycatv.aster.resources.vault_manage_item_count
 import com.lovelycatv.aster.resources.vault_manage_name_label
 import com.lovelycatv.aster.resources.vault_manage_rename_title
 import com.lovelycatv.aster.resources.vault_manage_title
-import com.lovelycatv.aster.ui.component.AsterConfirmDialog
+import com.lovelycatv.aster.resources.vault_password_confirm_label
+import com.lovelycatv.aster.resources.vault_password_empty
+import com.lovelycatv.aster.resources.vault_password_label
+import com.lovelycatv.aster.resources.vault_password_mismatch
+import com.lovelycatv.aster.resources.vault_password_wrong
 import com.lovelycatv.aster.ui.component.AsterDialogOption
 import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
@@ -56,18 +62,20 @@ internal fun VaultManageScreen(
     currentVaultId: String,
     onBack: () -> Unit,
     onSelectVault: (String) -> Unit,
-    onCreateVault: suspend (String) -> VaultCreationResult,
+    onCreateVault: suspend (String, String) -> VaultCreationResult,
     onRenameVault: suspend (String, String) -> VaultCreationResult,
-    onDeleteVault: suspend (String) -> VaultCreationResult,
+    onDeleteVault: suspend (String, String) -> VaultCreationResult,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     var showCreateDialog by remember { mutableStateOf(false) }
-    var createError by remember { mutableStateOf<VaultCreationResult?>(null) }
     var actionTarget by remember { mutableStateOf<VaultSummaryUi?>(null) }
     var renameTarget by remember { mutableStateOf<VaultSummaryUi?>(null) }
     var renameError by remember { mutableStateOf<VaultCreationResult?>(null) }
     var deleteTarget by remember { mutableStateOf<VaultSummaryUi?>(null) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
+    val passwordEmptyMessage = stringResource(Res.string.vault_password_empty)
+    val passwordWrongMessage = stringResource(Res.string.vault_password_wrong)
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -138,31 +146,11 @@ internal fun VaultManageScreen(
         )
     }
     if (showCreateDialog) {
-        VaultNameDialog(
+        VaultCreateDialog(
             title = stringResource(Res.string.vault_manage_create_title),
             confirmLabel = stringResource(Res.string.vault_manage_action_create),
-            initialName = "",
-            error = VaultNameErrorText(createError),
-            onDismiss = {
-                showCreateDialog = false
-                createError = null
-            },
-            onConfirm = { name ->
-                scope.launch {
-                    when (val result = onCreateVault(name)) {
-                        is VaultCreationResult.Created -> {
-                            showCreateDialog = false
-                            createError = null
-                        }
-
-                        VaultCreationResult.BlankName, VaultCreationResult.DuplicateName -> {
-                            createError = result
-                        }
-
-                        else -> createError = null
-                    }
-                }
-            },
+            onCreateVault = onCreateVault,
+            onDismiss = { showCreateDialog = false },
         )
     }
     renameTarget?.let { vault ->
@@ -194,16 +182,29 @@ internal fun VaultManageScreen(
         )
     }
     deleteTarget?.let { vault ->
-        AsterConfirmDialog(
+        VaultPasswordDialog(
             title = stringResource(Res.string.vault_manage_delete_title),
             message = stringResource(Res.string.vault_manage_delete_message, vault.name, vault.itemCount),
             confirmLabel = stringResource(Res.string.vault_action_delete),
-            dismissLabel = stringResource(Res.string.vault_action_cancel),
-            onConfirm = {
+            error = deleteError,
+            onDismiss = {
                 deleteTarget = null
-                scope.launch { onDeleteVault(vault.id) }
+                deleteError = null
             },
-            onDismiss = { deleteTarget = null },
+            onConfirm = { password ->
+                scope.launch {
+                    when (onDeleteVault(vault.id, password)) {
+                        is VaultCreationResult.Deleted -> {
+                            deleteTarget = null
+                            deleteError = null
+                        }
+
+                        VaultCreationResult.EmptyPassword -> deleteError = passwordEmptyMessage
+                        VaultCreationResult.WrongPassword -> deleteError = passwordWrongMessage
+                        else -> deleteError = null
+                    }
+                }
+            },
         )
     }
 }
@@ -232,6 +233,107 @@ private fun VaultManageRow(
             }
         } else {
             null
+        },
+    )
+}
+
+@Composable
+private fun VaultCreateDialog(
+    title: String,
+    confirmLabel: String,
+    onCreateVault: suspend (String, String) -> VaultCreationResult,
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var nameError by remember { mutableStateOf<VaultCreationResult?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    val passwordEmptyMessage = stringResource(Res.string.vault_password_empty)
+    val passwordMismatchMessage = stringResource(Res.string.vault_password_mismatch)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { input ->
+                        name = input
+                        nameError = null
+                    },
+                    label = { Text(text = stringResource(Res.string.vault_manage_name_label)) },
+                    singleLine = true,
+                    isError = nameError != null,
+                    supportingText = VaultNameErrorText(nameError)?.let { message ->
+                        { Text(text = message) }
+                    },
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { input ->
+                        password = input
+                        passwordError = null
+                    },
+                    label = { Text(text = stringResource(Res.string.vault_password_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    isError = passwordError != null,
+                    supportingText = passwordError?.let { message ->
+                        { Text(text = message) }
+                    },
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { input ->
+                        confirmPassword = input
+                        passwordError = null
+                    },
+                    label = { Text(text = stringResource(Res.string.vault_password_confirm_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    isError = passwordError != null,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        nameError = null
+                        passwordError = null
+
+                        // 1. 本地校验主密码非空且两次输入一致，避免无效的密钥派生
+                        if (password.isBlank()) {
+                            passwordError = passwordEmptyMessage
+                            return@launch
+                        }
+                        if (password != confirmPassword) {
+                            passwordError = passwordMismatchMessage
+                            return@launch
+                        }
+
+                        // 2. 提交给服务，校验结果回显到对应输入框，成功后关闭对话框
+                        when (val result = onCreateVault(name, password)) {
+                            is VaultCreationResult.Created -> onDismiss()
+                            VaultCreationResult.BlankName, VaultCreationResult.DuplicateName -> {
+                                nameError = result
+                            }
+
+                            VaultCreationResult.EmptyPassword -> passwordError = passwordEmptyMessage
+                            else -> Unit
+                        }
+                    }
+                },
+            ) {
+                Text(text = confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.vault_action_cancel))
+            }
         },
     )
 }
@@ -286,9 +388,9 @@ private fun VaultManageScreenPreview() {
             currentVaultId = "vault_default",
             onBack = {},
             onSelectVault = {},
-            onCreateVault = { VaultCreationResult.BlankName },
+            onCreateVault = { _, _ -> VaultCreationResult.BlankName },
             onRenameVault = { _, _ -> VaultCreationResult.NotFound },
-            onDeleteVault = { VaultCreationResult.NotFound },
+            onDeleteVault = { _, _ -> VaultCreationResult.NotFound },
             modifier = Modifier.fillMaxSize(),
         )
     }

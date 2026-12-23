@@ -18,6 +18,9 @@ interface ItemDao {
     @Query("SELECT * FROM item WHERE id = :itemId")
     fun observeById(itemId: String): Flow<ItemEntity?>
 
+    @Query("SELECT * FROM item WHERE id = :itemId")
+    suspend fun findById(itemId: String): ItemEntity?
+
     @Query("UPDATE item SET title = :title, updated_at = :updatedAt WHERE id = :itemId")
     suspend fun updateTitle(itemId: String, title: String, updatedAt: Long)
 

@@ -5,6 +5,7 @@ import com.lovelycatv.aster.db.service.ItemDetail
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
+import com.lovelycatv.aster.db.service.VaultSession
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.flow.first
 
@@ -15,8 +16,9 @@ import kotlinx.coroutines.flow.first
  */
 object AutofillBridge {
     private val database by lazy { createAsterDatabase() }
-    private val vaultService by lazy { VaultService(database) }
-    private val itemService by lazy { ItemService(database) }
+    private val session by lazy { VaultSession() }
+    private val vaultService by lazy { VaultService(database, session) }
+    private val itemService by lazy { ItemService(database, session) }
     private val typeDefinitionService by lazy {
         TypeDefinitionService(database.typeDefinitionDao(), database.enumDefinitionDao())
     }
@@ -60,7 +62,13 @@ object AutofillBridge {
     }
 
     private suspend fun loadDetails(): List<ItemDetail> {
+        // 1. 读取当前保险库，没有库时无条目
         val vault = vaultService.currentVault() ?: return emptyList()
+
+        // 2. 库未解锁时尝试系统密钥解锁，仍锁定时读取结果为空列表
+        if (!vaultService.isVaultUnlocked(vault.id)) {
+            vaultService.unlockVaultWithSystemKey(vault.id)
+        }
         return itemService.observeItemDetails(vault.id).first()
     }
 }

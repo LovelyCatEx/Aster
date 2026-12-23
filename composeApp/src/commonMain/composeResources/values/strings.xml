@@ -48,8 +48,19 @@
     <string name="vault_detail_delete_message">“%1$s” and all its fields will be permanently deleted.</string>
 
     <string name="vault_onboarding_title">Create a vault</string>
-    <string name="vault_onboarding_description">Create the first vault to store items on this device.</string>
+    <string name="vault_onboarding_description">Create the first vault and set a master password to encrypt item contents on this device.</string>
     <string name="vault_onboarding_action_create">Create</string>
+
+    <string name="vault_password_label">Master password</string>
+    <string name="vault_password_confirm_label">Confirm master password</string>
+    <string name="vault_password_empty">Master password is required.</string>
+    <string name="vault_password_mismatch">Master passwords do not match.</string>
+    <string name="vault_password_wrong">Incorrect master password.</string>
+    <string name="vault_password_recovery_hint">The master password cannot be recovered. Keep it safe.</string>
+    <string name="vault_unlock_title">Unlock vault</string>
+    <string name="vault_unlock_action">Unlock</string>
+    <string name="vault_unlock_system_action">Unlock with device key</string>
+    <string name="vault_action_lock">Lock</string>
 
     <string name="vault_manage_title">Vaults</string>
     <string name="vault_manage_switch_title">Switch vault</string>

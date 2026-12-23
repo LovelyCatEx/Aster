@@ -1,5 +1,6 @@
 package com.lovelycatv.aster.db.service
 
+import com.lovelycatv.aster.crypto.VaultCrypto
 import com.lovelycatv.aster.db.AsterDatabase
 import com.lovelycatv.aster.db.entity.ItemEntity
 import com.lovelycatv.aster.db.entity.ItemFieldEntity
@@ -10,7 +11,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlin.random.Random
 
-class ItemService(private val database: AsterDatabase) {
+/** 条目数据服务：以所在库的数据密钥加解密条目标题与字段值。 */
+class ItemService(private val database: AsterDatabase, private val session: VaultSession) {
     private val itemDao = database.itemDao()
     private val itemFieldDao = database.itemFieldDao()
 
@@ -22,12 +24,11 @@ class ItemService(private val database: AsterDatabase) {
                 flowOf(emptyList())
             } else {
                 itemFieldDao.observeByItemIds(itemIds).map { fields ->
-                    val fieldsByItem = fields.groupBy { it.itemId }
-                    items.map { item ->
-                        ItemDetail(
-                            item = item,
-                            fields = fieldsByItem[item.id].orEmpty(),
-                        )
+                    // 每次发射重新取会话密钥，锁定后立即不再输出明文
+                    val dataKey = session.dataKey(vaultId) ?: return@map emptyList()
+                    val fieldsByItem = fields.groupBy { field -> field.itemId }
+                    items.mapNotNull { item ->
+                        decryptDetail(item, fieldsByItem[item.id].orEmpty(), dataKey)
                     }
                 }
             }
@@ -40,7 +41,8 @@ class ItemService(private val database: AsterDatabase) {
                 flowOf(null)
             } else {
                 itemFieldDao.observeByItemId(itemId).map { fields ->
-                    ItemDetail(item = item, fields = fields)
+                    val dataKey = session.dataKey(item.vaultId) ?: return@map null
+                    decryptDetail(item, fields, dataKey)
                 }
             }
         }
@@ -52,6 +54,10 @@ class ItemService(private val database: AsterDatabase) {
         fields: Map<String, String>,
         now: Long,
     ) {
+        // 1. 未解锁的库不写入条目
+        val dataKey = session.dataKey(vaultId) ?: return
+
+        // 2. 生成条目与字段的密文实体，空值字段不落库
         val itemId = newId("item", now)
         val fieldEntities = fields
             .filterValues { it.isNotBlank() }
@@ -60,7 +66,7 @@ class ItemService(private val database: AsterDatabase) {
                     id = newId("field", now),
                     itemId = itemId,
                     fieldKey = fieldKey,
-                    value = value,
+                    value = VaultCrypto.encryptField(dataKey, value),
                 )
             }
         itemDao.insert(
@@ -68,7 +74,7 @@ class ItemService(private val database: AsterDatabase) {
                 id = itemId,
                 vaultId = vaultId,
                 typeId = typeId,
-                title = title.trim(),
+                title = VaultCrypto.encryptField(dataKey, title.trim()),
                 createdAt = now,
                 updatedAt = now,
             ),
@@ -84,7 +90,12 @@ class ItemService(private val database: AsterDatabase) {
         fields: Map<String, String>,
         now: Long,
     ) {
-        itemDao.updateTitle(itemId = itemId, title = title.trim(), updatedAt = now)
+        // 1. 按条目所属库取数据密钥，条目缺失或库未解锁时忽略更新
+        val vaultId = itemDao.findById(itemId)?.vaultId ?: return
+        val dataKey = session.dataKey(vaultId) ?: return
+
+        // 2. 更新标题密文并重建字段密文，空值字段不落库
+        itemDao.updateTitle(itemId = itemId, title = VaultCrypto.encryptField(dataKey, title.trim()), updatedAt = now)
         itemFieldDao.deleteByItemId(itemId)
         val fieldEntities = fields
             .filterValues { it.isNotBlank() }
@@ -93,7 +104,7 @@ class ItemService(private val database: AsterDatabase) {
                     id = newId("field", now),
                     itemId = itemId,
                     fieldKey = fieldKey,
-                    value = value,
+                    value = VaultCrypto.encryptField(dataKey, value),
                 )
             }
         if (fieldEntities.isNotEmpty()) {
@@ -108,6 +119,16 @@ class ItemService(private val database: AsterDatabase) {
     suspend fun deleteItem(itemId: String) {
         itemFieldDao.deleteByItemId(itemId)
         itemDao.deleteById(itemId)
+    }
+
+    // 标题解密失败时丢弃该条目，字段解密失败时丢弃该字段
+    private fun decryptDetail(item: ItemEntity, fields: List<ItemFieldEntity>, dataKey: ByteArray): ItemDetail? {
+        val title = VaultCrypto.decryptField(dataKey, item.title) ?: return null
+        val decryptedFields = fields.mapNotNull { field ->
+            val value = VaultCrypto.decryptField(dataKey, field.value) ?: return@mapNotNull null
+            field.copy(value = value)
+        }
+        return ItemDetail(item = item.copy(title = title), fields = decryptedFields)
     }
 
     private fun newId(prefix: String, now: Long): String =

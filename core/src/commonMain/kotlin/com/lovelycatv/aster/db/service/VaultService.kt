@@ -1,22 +1,35 @@
 package com.lovelycatv.aster.db.service
 
+import com.lovelycatv.aster.crypto.PlatformKeyStore
+import com.lovelycatv.aster.crypto.VaultCrypto
 import com.lovelycatv.aster.db.AsterDatabase
 import com.lovelycatv.aster.db.entity.ItemEntity
 import com.lovelycatv.aster.db.entity.PreferenceEntity
 import com.lovelycatv.aster.db.entity.VaultEntity
+import com.lovelycatv.aster.db.entity.VaultKeyEntity
+import com.lovelycatv.aster.db.entity.VaultKeyWrapperType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlin.random.Random
 
-/** 保险库数据服务：当前库选择、新建、重命名与级联删除。 */
-class VaultService(private val database: AsterDatabase) {
+/** 保险库数据服务：当前库选择、新建、重命名、解锁与级联删除。 */
+class VaultService(private val database: AsterDatabase, private val session: VaultSession) {
     private val vaultDao = database.vaultDao()
     private val itemDao = database.itemDao()
     private val itemFieldDao = database.itemFieldDao()
     private val preferenceDao = database.preferenceDao()
+    private val vaultKeyDao = database.vaultKeyDao()
 
     suspend fun listVaults(): List<VaultEntity> = vaultDao.all()
 
     fun observeVaults(): Flow<List<VaultEntity>> = vaultDao.observeAll()
+
+    /** 观察当前库，选中项无效时回落到最早创建的库。 */
+    fun observeCurrentVault(): Flow<VaultEntity?> =
+        combine(vaultDao.observeAll(), preferenceDao.observeValue(SELECTED_VAULT_KEY)) { vaults, selectedId ->
+            vaults.firstOrNull { vault -> vault.id == selectedId } ?: vaults.firstOrNull()
+        }
 
     suspend fun currentVault(): VaultEntity? {
         // 1. 读取偏好中的当前库标识，指向已删除的库时视为无效
@@ -40,20 +53,56 @@ class VaultService(private val database: AsterDatabase) {
         preferenceDao.put(PreferenceEntity(itemKey = SELECTED_VAULT_KEY, itemValue = vaultId))
     }
 
-    suspend fun createVault(name: String, now: Long): VaultCreationResult {
+    suspend fun createVault(name: String, password: String, now: Long): VaultCreationResult {
         // 1. 名称去空格后校验非空且不与已有库重名
         val trimmed = name.trim()
         if (trimmed.isBlank()) return VaultCreationResult.BlankName
         if (vaultDao.all().any { vault -> vault.name == trimmed }) return VaultCreationResult.DuplicateName
 
-        // 2. 写入新库并返回结果
+        // 2. 空密码无法派生包装密钥
+        if (password.isBlank()) return VaultCreationResult.EmptyPassword
+
+        // 3. 生成数据密钥并写入主密码包装
+        val vaultId = newVaultId(now)
+        val dataKey = VaultCrypto.generateDataKey()
+        vaultKeyDao.insert(
+            VaultKeyEntity(
+                id = newKeyId(now),
+                vaultId = vaultId,
+                wrapperType = VaultKeyWrapperType.PASSWORD,
+                payload = VaultCrypto.createPasswordWrapper(password, dataKey),
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+
+        // 4. 平台密钥库可用时追加系统密钥包装，包装失败不阻断新建
+        val keyStore = PlatformKeyStore()
+        if (keyStore.isAvailable()) {
+            val wrapped = keyStore.wrap(vaultId, dataKey)
+            if (wrapped != null) {
+                vaultKeyDao.insert(
+                    VaultKeyEntity(
+                        id = newKeyId(now),
+                        vaultId = vaultId,
+                        wrapperType = VaultKeyWrapperType.SYSTEM,
+                        payload = wrapped,
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                )
+            }
+        }
+
+        // 5. 写入新库并在会话中解锁
         val vault = VaultEntity(
-            id = newVaultId(now),
+            id = vaultId,
             name = trimmed,
             createdAt = now,
             updatedAt = now,
         )
         vaultDao.insert(vault)
+        session.unlock(vault.id, dataKey)
         return VaultCreationResult.Created(vault)
     }
 
@@ -71,20 +120,79 @@ class VaultService(private val database: AsterDatabase) {
         return VaultCreationResult.Renamed(vault.copy(name = trimmed, updatedAt = now))
     }
 
-    suspend fun deleteVault(vaultId: String): VaultCreationResult {
+    /** 以主密码解开主密码包装并解锁 [vaultId]。 */
+    suspend fun unlockVault(vaultId: String, password: String): Boolean {
+        // 1. 取主密码包装，缺失时无法解锁
+        val wrapper = vaultKeyDao.find(vaultId, VaultKeyWrapperType.PASSWORD) ?: return false
+
+        // 2. 解开包装还原数据密钥，校验失败视为密码错误
+        val dataKey = VaultCrypto.unwrapPasswordWrapper(password, wrapper.payload) ?: return false
+
+        // 3. 记录到会话
+        session.unlock(vaultId, dataKey)
+        return true
+    }
+
+    /** 以系统密钥包装解锁 [vaultId]。 */
+    suspend fun unlockVaultWithSystemKey(vaultId: String): Boolean {
+        // 1. 取系统密钥包装，缺失时无法解锁
+        val wrapper = vaultKeyDao.find(vaultId, VaultKeyWrapperType.SYSTEM) ?: return false
+
+        // 2. 平台密钥库不可用时无法还原
+        val keyStore = PlatformKeyStore()
+        if (!keyStore.isAvailable()) return false
+
+        // 3. 还原数据密钥并记录到会话
+        val dataKey = keyStore.unwrap(vaultId, wrapper.payload) ?: return false
+        session.unlock(vaultId, dataKey)
+        return true
+    }
+
+    fun lockVault(vaultId: String) = session.lock(vaultId)
+
+    fun lockAll() = session.lockAll()
+
+    fun isVaultUnlocked(vaultId: String): Boolean = session.dataKey(vaultId) != null
+
+    fun observeUnlockedVaultIds(): StateFlow<Set<String>> = session.unlockedVaultIds
+
+    suspend fun hasSystemKeyWrapper(vaultId: String): Boolean {
+        if (!PlatformKeyStore().isAvailable()) return false
+        return vaultKeyDao.find(vaultId, VaultKeyWrapperType.SYSTEM) != null
+    }
+
+    suspend fun deleteVault(vaultId: String, password: String): VaultCreationResult {
         // 1. 目标不存在时返回未找到
         val all = vaultDao.all()
         if (all.none { vault -> vault.id == vaultId }) return VaultCreationResult.NotFound
 
-        // 2. 逐表删除该库的字段、条目与库本身
+        // 2. 空密码直接返回未填写，不执行密钥派生
+        if (password.isBlank()) return VaultCreationResult.EmptyPassword
+
+        // 3. 校验主密码包装，密码不符时拒绝删除
+        val wrapper = vaultKeyDao.find(vaultId, VaultKeyWrapperType.PASSWORD)
+        if (wrapper == null) return VaultCreationResult.WrongPassword
+        if (VaultCrypto.unwrapPasswordWrapper(password, wrapper.payload) == null) {
+            return VaultCreationResult.WrongPassword
+        }
+
+        // 4. 逐表删除该库的字段、条目、密钥包装与库本身
         val itemIds = itemDao.allByVault(vaultId).map(ItemEntity::id)
         if (itemIds.isNotEmpty()) {
             itemFieldDao.deleteByItemIds(itemIds)
         }
         itemDao.deleteByVault(vaultId)
+        vaultKeyDao.deleteByVault(vaultId)
         vaultDao.deleteById(vaultId)
 
-        // 3. 删除的是当前库时把选中项回落到剩余库中最早创建的一个，没有剩余库时结果为 null
+        // 5. 清除会话中的数据密钥与平台密钥库中的包装
+        session.lock(vaultId)
+        val keyStore = PlatformKeyStore()
+        if (keyStore.isAvailable()) {
+            keyStore.remove(vaultId)
+        }
+
+        // 6. 删除的是当前库时把选中项回落到剩余库中最早创建的一个，没有剩余库时结果为 null
         val fallback = all.filter { vault -> vault.id != vaultId }.minByOrNull { vault -> vault.createdAt }
         val selectedId = preferenceDao.find(SELECTED_VAULT_KEY)?.itemValue
         if (fallback != null && (selectedId == vaultId || selectedId == null)) {
@@ -97,6 +205,9 @@ class VaultService(private val database: AsterDatabase) {
 
     private fun newVaultId(now: Long): String =
         "vault-$now-${Random.nextLong().toULong().toString(16)}"
+
+    private fun newKeyId(now: Long): String =
+        "vault-key-$now-${Random.nextLong().toULong().toString(16)}"
 
     companion object {
         const val SELECTED_VAULT_KEY = "selected_vault_id"

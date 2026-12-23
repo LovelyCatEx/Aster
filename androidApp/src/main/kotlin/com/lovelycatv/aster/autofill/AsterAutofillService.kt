@@ -74,6 +74,9 @@ class AsterAutofillService : AutofillService(), KoinComponent {
     private suspend fun buildResponse(fields: List<Field>): FillResponse? {
         // 1. 读取当前保险库的条目与类型定义，没有保险库时不提供候选
         val vault = vaultService.currentVault() ?: return null
+        if (!vaultService.isVaultUnlocked(vault.id)) {
+            vaultService.unlockVaultWithSystemKey(vault.id)
+        }
         val details = itemService.observeItemDetails(vault.id).first()
         val definitions = typeDefinitionService.listDefinitions()
 

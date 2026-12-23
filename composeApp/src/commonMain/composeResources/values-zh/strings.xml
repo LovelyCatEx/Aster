@@ -48,8 +48,19 @@
     <string name="vault_detail_delete_message">“%1$s”及其字段将被永久删除。</string>
 
     <string name="vault_onboarding_title">创建保险库</string>
-    <string name="vault_onboarding_description">创建首个保险库以保存本机条目。</string>
+    <string name="vault_onboarding_description">创建首个保险库并设置主密码，条目内容使用主密码加密保存。</string>
     <string name="vault_onboarding_action_create">创建</string>
+
+    <string name="vault_password_label">主密码</string>
+    <string name="vault_password_confirm_label">确认主密码</string>
+    <string name="vault_password_empty">主密码不能为空</string>
+    <string name="vault_password_mismatch">两次输入的主密码不一致</string>
+    <string name="vault_password_wrong">主密码错误</string>
+    <string name="vault_password_recovery_hint">主密码无法找回，请妥善保管。</string>
+    <string name="vault_unlock_title">解锁保险库</string>
+    <string name="vault_unlock_action">解锁</string>
+    <string name="vault_unlock_system_action">使用设备密钥解锁</string>
+    <string name="vault_action_lock">锁定</string>
 
     <string name="vault_manage_title">保险库</string>
     <string name="vault_manage_switch_title">切换保险库</string>

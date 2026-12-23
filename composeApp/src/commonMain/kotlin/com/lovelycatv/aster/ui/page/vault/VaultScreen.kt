@@ -64,6 +64,7 @@ import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.AddIcon
+import com.lovelycatv.aster.ui.component.icon.LockIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
@@ -88,6 +89,7 @@ internal fun VaultScreen(
     onItemDelete: (String) -> Unit = {},
     onItemFavoriteChange: (String, Boolean) -> Unit = { _, _ -> },
     onSelectVault: (String) -> Unit = {},
+    onLock: () -> Unit = {},
     onManageVaults: () -> Unit = {},
     fixedTabIndex: Int? = null,
 ) {
@@ -145,6 +147,9 @@ internal fun VaultScreen(
                     },
                     actions = {
                         if (pagerState.currentPage == 0) {
+                            IconButton(onClick = onLock) {
+                                LockIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                            }
                             IconButton(onClick = onAddClick) {
                                 AddIcon(iconSize = 24.dp, tint = LocalContentColor.current)
                             }

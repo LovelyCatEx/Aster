@@ -3,6 +3,7 @@ package com.lovelycatv.aster.db.service
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.lovelycatv.aster.db.AsterDatabase
+import com.lovelycatv.aster.db.entity.VaultKeyWrapperType
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -23,16 +24,19 @@ class VaultServiceTest {
     fun createsVaultAndRejectsBlankOrDuplicateName() = runBlocking {
         val database = createDatabase()
         try {
-            val service = VaultService(database)
+            val service = VaultService(database, VaultSession())
 
-            val blank = service.createVault("   ", now = 1L)
+            val blank = service.createVault("   ", PASSWORD, now = 1L)
             assertEquals(VaultCreationResult.BlankName, blank)
 
-            val created = service.createVault("  Work  ", now = 2L)
+            val emptyPassword = service.createVault("Work", "  ", now = 1L)
+            assertEquals(VaultCreationResult.EmptyPassword, emptyPassword)
+
+            val created = service.createVault("  Work  ", PASSWORD, now = 2L)
             assertIs<VaultCreationResult.Created>(created)
             assertEquals("Work", created.vault.name)
 
-            val duplicate = service.createVault("Work", now = 3L)
+            val duplicate = service.createVault("Work", PASSWORD, now = 3L)
             assertEquals(VaultCreationResult.DuplicateName, duplicate)
             assertEquals(1, service.listVaults().size)
         } finally {
@@ -44,10 +48,10 @@ class VaultServiceTest {
     fun renamesVaultAndRejectsDuplicateName() = runBlocking {
         val database = createDatabase()
         try {
-            val service = VaultService(database)
-            val personal = service.createVault("Personal", now = 1L)
+            val service = VaultService(database, VaultSession())
+            val personal = service.createVault("Personal", PASSWORD, now = 1L)
             assertIs<VaultCreationResult.Created>(personal)
-            val work = service.createVault("Work", now = 2L)
+            val work = service.createVault("Work", PASSWORD, now = 2L)
             assertIs<VaultCreationResult.Created>(work)
 
             val blank = service.renameVault(personal.vault.id, "  ", now = 3L)
@@ -71,14 +75,37 @@ class VaultServiceTest {
     }
 
     @Test
+    fun unlocksVaultWithMasterPassword() = runBlocking {
+        val database = createDatabase()
+        try {
+            val service = VaultService(database, VaultSession())
+            val created = service.createVault("Personal", PASSWORD, now = 1L)
+            assertIs<VaultCreationResult.Created>(created)
+            assertTrue(service.isVaultUnlocked(created.vault.id))
+
+            service.lockVault(created.vault.id)
+            assertTrue(!service.isVaultUnlocked(created.vault.id))
+
+            assertTrue(!service.unlockVault(created.vault.id, "wrong-password"))
+            assertTrue(!service.isVaultUnlocked(created.vault.id))
+
+            assertTrue(service.unlockVault(created.vault.id, PASSWORD))
+            assertTrue(service.isVaultUnlocked(created.vault.id))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun deletesVaultWithItemsAndFields() = runBlocking {
         val database = createDatabase()
         try {
-            val vaultService = VaultService(database)
-            val itemService = ItemService(database)
-            val personal = vaultService.createVault("Personal", now = 1L)
+            val session = VaultSession()
+            val vaultService = VaultService(database, session)
+            val itemService = ItemService(database, session)
+            val personal = vaultService.createVault("Personal", PASSWORD, now = 1L)
             assertIs<VaultCreationResult.Created>(personal)
-            val work = vaultService.createVault("Work", now = 2L)
+            val work = vaultService.createVault("Work", PASSWORD, now = 2L)
             assertIs<VaultCreationResult.Created>(work)
             itemService.createItem(
                 vaultId = work.vault.id,
@@ -95,13 +122,22 @@ class VaultServiceTest {
                 now = 4L,
             )
             val workItemId = database.itemDao().allByVault(work.vault.id).single().id
+            assertTrue(database.vaultKeyDao().find(work.vault.id, VaultKeyWrapperType.PASSWORD) != null)
 
-            val deleted = vaultService.deleteVault(work.vault.id)
-            assertIs<VaultCreationResult.Deleted>(deleted)
-            assertEquals(personal.vault.id, deleted.fallbackVaultId)
+            val deleted = vaultService.deleteVault(work.vault.id, "wrong-password")
+            assertEquals(VaultCreationResult.WrongPassword, deleted)
+            assertEquals(2, vaultService.listVaults().size)
+            assertEquals(1, vaultService.itemCount(work.vault.id))
+            assertTrue(database.vaultKeyDao().find(work.vault.id, VaultKeyWrapperType.PASSWORD) != null)
+
+            val deletedOk = vaultService.deleteVault(work.vault.id, PASSWORD)
+            assertIs<VaultCreationResult.Deleted>(deletedOk)
+            assertEquals(personal.vault.id, deletedOk.fallbackVaultId)
             assertEquals(listOf(personal.vault.id), vaultService.listVaults().map { vault -> vault.id })
             assertTrue(database.itemDao().allByVault(work.vault.id).isEmpty())
             assertTrue(database.itemFieldDao().observeByItemId(workItemId).first().isEmpty())
+            assertNull(database.vaultKeyDao().find(work.vault.id, VaultKeyWrapperType.PASSWORD))
+            assertTrue(!vaultService.isVaultUnlocked(work.vault.id))
             assertEquals(1, vaultService.itemCount(personal.vault.id))
         } finally {
             database.close()
@@ -112,11 +148,11 @@ class VaultServiceTest {
     fun deletesLastVaultAndLeavesNoCurrentVault() = runBlocking {
         val database = createDatabase()
         try {
-            val service = VaultService(database)
-            val only = service.createVault("Personal", now = 1L)
+            val service = VaultService(database, VaultSession())
+            val only = service.createVault("Personal", PASSWORD, now = 1L)
             assertIs<VaultCreationResult.Created>(only)
 
-            val deleted = service.deleteVault(only.vault.id)
+            val deleted = service.deleteVault(only.vault.id, PASSWORD)
             assertIs<VaultCreationResult.Deleted>(deleted)
             assertNull(deleted.fallbackVaultId)
             assertTrue(service.listVaults().isEmpty())
@@ -127,16 +163,44 @@ class VaultServiceTest {
     }
 
     @Test
+    fun deleteRejectsUnknownVault() = runBlocking {
+        val database = createDatabase()
+        try {
+            val service = VaultService(database, VaultSession())
+            assertEquals(VaultCreationResult.NotFound, service.deleteVault("vault-missing", PASSWORD))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun deleteRejectsBlankPassword() = runBlocking {
+        val database = createDatabase()
+        try {
+            val service = VaultService(database, VaultSession())
+            val created = service.createVault("Personal", PASSWORD, now = 1L)
+            assertIs<VaultCreationResult.Created>(created)
+
+            val deleted = service.deleteVault(created.vault.id, "   ")
+            assertEquals(VaultCreationResult.EmptyPassword, deleted)
+            assertEquals(1, service.listVaults().size)
+            assertTrue(database.vaultKeyDao().find(created.vault.id, VaultKeyWrapperType.PASSWORD) != null)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun keepsSelectedVaultAcrossServiceInstances() = runBlocking {
         val database = createDatabase()
         try {
-            val service = VaultService(database)
-            service.createVault("Personal", now = 1L)
-            val work = service.createVault("Work", now = 2L)
+            val service = VaultService(database, VaultSession())
+            service.createVault("Personal", PASSWORD, now = 1L)
+            val work = service.createVault("Work", PASSWORD, now = 2L)
             assertIs<VaultCreationResult.Created>(work)
             service.selectVault(work.vault.id)
 
-            val reopened = VaultService(database)
+            val reopened = VaultService(database, VaultSession())
             assertEquals(work.vault.id, reopened.currentVault()?.id)
         } finally {
             database.close()
@@ -147,18 +211,39 @@ class VaultServiceTest {
     fun fallsBackToEarliestVaultWhenSelectedVaultDeleted() = runBlocking {
         val database = createDatabase()
         try {
-            val service = VaultService(database)
-            val personal = service.createVault("Personal", now = 1L)
+            val service = VaultService(database, VaultSession())
+            val personal = service.createVault("Personal", PASSWORD, now = 1L)
             assertIs<VaultCreationResult.Created>(personal)
-            val work = service.createVault("Work", now = 2L)
+            val work = service.createVault("Work", PASSWORD, now = 2L)
             assertIs<VaultCreationResult.Created>(work)
             service.selectVault(work.vault.id)
 
-            val deleted = service.deleteVault(work.vault.id)
+            val deleted = service.deleteVault(work.vault.id, PASSWORD)
             assertIs<VaultCreationResult.Deleted>(deleted)
             assertEquals(personal.vault.id, service.currentVault()?.id)
         } finally {
             database.close()
         }
+    }
+
+    @Test
+    fun systemKeyUnlockIsUnavailableOnDesktop() = runBlocking {
+        val database = createDatabase()
+        try {
+            val service = VaultService(database, VaultSession())
+            val created = service.createVault("Personal", PASSWORD, now = 1L)
+            assertIs<VaultCreationResult.Created>(created)
+            assertTrue(!service.hasSystemKeyWrapper(created.vault.id))
+
+            service.lockVault(created.vault.id)
+            assertTrue(!service.unlockVaultWithSystemKey(created.vault.id))
+            assertTrue(!service.isVaultUnlocked(created.vault.id))
+        } finally {
+            database.close()
+        }
+    }
+
+    private companion object {
+        const val PASSWORD = "master-password"
     }
 }

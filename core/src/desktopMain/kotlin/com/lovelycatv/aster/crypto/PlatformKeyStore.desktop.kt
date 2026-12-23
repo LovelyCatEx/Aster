@@ -1,0 +1,12 @@
+package com.lovelycatv.aster.crypto
+
+// 桌面端没有系统级密钥库，平台包装能力不可用
+actual class PlatformKeyStore actual constructor() {
+    actual fun isAvailable(): Boolean = false
+
+    actual fun wrap(vaultId: String, dataKey: ByteArray): String? = null
+
+    actual fun unwrap(vaultId: String, wrapped: String): ByteArray? = null
+
+    actual fun remove(vaultId: String) = Unit
+}

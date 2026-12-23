@@ -30,6 +30,7 @@ import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.page.vault.VaultHost
 import com.lovelycatv.aster.ui.page.vault.VaultOnboardingScreen
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
+import com.lovelycatv.aster.ui.page.vault.VaultUnlockScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
 import com.lovelycatv.aster.ui.syncNativeTabTitles
 import com.lovelycatv.aster.ui.syncNativeTheme
@@ -48,9 +49,17 @@ fun App(fixedTabIndex: Int? = null) {
     val enumDefinitionService: EnumDefinitionService = koinInject()
     val preferenceService: PreferenceService = koinInject()
     var definitionsReady by remember { mutableStateOf(false) }
-    var vaults by remember { mutableStateOf<List<VaultEntity>?>(null) }
+    var currentVault by remember { mutableStateOf<VaultEntity?>(null) }
+    var currentVaultResolved by remember { mutableStateOf(false) }
+    var unlockedVaultIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(vaultService) {
-        vaultService.observeVaults().collect { entities -> vaults = entities }
+        vaultService.observeCurrentVault().collect { entity ->
+            currentVault = entity
+            currentVaultResolved = true
+        }
+    }
+    LaunchedEffect(vaultService) {
+        vaultService.observeUnlockedVaultIds().collect { ids -> unlockedVaultIds = ids }
     }
     LaunchedEffect(typeDefinitionService, enumDefinitionService) {
         I18nCatalogs.preload()
@@ -96,13 +105,26 @@ fun App(fixedTabIndex: Int? = null) {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
-            val vaultList = vaults
-            if (definitionsReady && vaultList != null) {
-                if (vaultList.isEmpty()) {
+            if (definitionsReady && currentVaultResolved) {
+                val vault = currentVault
+                if (vault == null) {
+                    // 无库时进入引导，当前库未解锁时进入解锁页，解锁后进入主页
                     VaultOnboardingScreen(
-                        onCreateVault = { name ->
-                            vaultService.createVault(name, currentTimeMillis())
+                        onCreateVault = { name, password ->
+                            vaultService.createVault(name, password, currentTimeMillis())
                         },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (vault.id !in unlockedVaultIds) {
+                    var systemUnlockAvailable by remember(vault.id) { mutableStateOf(false) }
+                    LaunchedEffect(vault.id) {
+                        systemUnlockAvailable = vaultService.hasSystemKeyWrapper(vault.id)
+                    }
+                    VaultUnlockScreen(
+                        vaultName = vault.name,
+                        systemUnlockAvailable = systemUnlockAvailable,
+                        onUnlock = { password -> vaultService.unlockVault(vault.id, password) },
+                        onSystemUnlock = { vaultService.unlockVaultWithSystemKey(vault.id) },
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
