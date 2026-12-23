@@ -1,0 +1,92 @@
+package com.lovelycatv.aster.autofill
+
+import com.lovelycatv.aster.db.entity.ItemEntity
+import com.lovelycatv.aster.db.entity.ItemFieldEntity
+import com.lovelycatv.aster.db.service.ItemDetail
+import com.lovelycatv.aster.dsl.BuiltinTypeIds
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class OneTimeCodeResolverTest {
+    private fun detail(id: String, typeId: String, vararg fields: Pair<String, String>) = ItemDetail(
+        item = ItemEntity(
+            id = id,
+            vaultId = "vault_default",
+            typeId = typeId,
+            title = id,
+            createdAt = 1L,
+            updatedAt = 1L,
+        ),
+        fields = fields.map { (key, value) ->
+            ItemFieldEntity(
+                id = "$id-$key",
+                itemId = id,
+                fieldKey = key,
+                value = value,
+            )
+        },
+    )
+
+    private val loginGitHub = detail(
+        "item-login",
+        BuiltinTypeIds.LOGIN,
+        "host" to "https://www.github.com/login",
+        "totp" to "item-totp-github",
+    )
+
+    private val totpGitHub = detail(
+        "item-totp-github",
+        BuiltinTypeIds.TOTP,
+        "issuer" to "GitHub",
+        "account" to "alex",
+        "secret" to "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    )
+
+    private val totpOther = detail(
+        "item-totp-other",
+        BuiltinTypeIds.TOTP,
+        "issuer" to "Example",
+        "account" to "other",
+        "secret" to "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    )
+
+    @Test
+    fun matchesCandidateByLinkedHostDomain() {
+        val candidates = OneTimeCodeResolver.candidates(
+            listOf(loginGitHub, totpGitHub, totpOther),
+            "github.com",
+        )
+
+        assertEquals(1, candidates.size)
+        assertEquals("item-totp-github", candidates[0].recordId)
+        assertEquals(listOf("github.com"), candidates[0].serviceIdentifiers)
+        assertEquals("GitHub · alex", candidates[0].label)
+    }
+
+    @Test
+    fun matchesCandidateByIssuerLabelWhenNoLinkedHost() {
+        val candidates = OneTimeCodeResolver.candidates(
+            listOf(loginGitHub, totpGitHub, totpOther),
+            "accounts.example.com",
+        )
+
+        assertEquals(1, candidates.size)
+        assertEquals("item-totp-other", candidates[0].recordId)
+    }
+
+    @Test
+    fun returnsAllCandidatesWithoutSiteAndNoneWhenNoMatch() {
+        val details = listOf(loginGitHub, totpGitHub, totpOther)
+        assertEquals(2, OneTimeCodeResolver.candidates(details, null).size)
+        assertTrue(OneTimeCodeResolver.candidates(details, "unmatched.org").isEmpty())
+    }
+
+    @Test
+    fun generatesCodeForKnownRecordOnly() {
+        val details = listOf(loginGitHub, totpGitHub, totpOther)
+        assertEquals("287082", OneTimeCodeResolver.generateCode(details, "item-totp-github", 59L))
+        assertNull(OneTimeCodeResolver.generateCode(details, "item-missing", 59L))
+    }
+}

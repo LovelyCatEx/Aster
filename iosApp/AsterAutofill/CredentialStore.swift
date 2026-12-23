@@ -11,10 +11,25 @@ enum CredentialStore {
         }
     }
 
-    static func loadOneTimeCodes(completion: @escaping ([String]) -> Void) {
-        AutofillBridge.shared.loadOneTimeCodes { codes, _ in
+    static func loadOneTimeCodeCandidates(
+        serviceIdentifier: String?,
+        completion: @escaping ([OneTimeCodeCandidate]) -> Void
+    ) {
+        AutofillBridge.shared.loadOneTimeCodeCandidates(serviceIdentifier: serviceIdentifier) { candidates, _ in
             DispatchQueue.main.async {
-                completion(codes ?? [])
+                completion(candidates ?? [])
+            }
+        }
+    }
+
+    static func loadOneTimeCode(
+        recordId: String?,
+        serviceIdentifier: String?,
+        completion: @escaping (String?) -> Void
+    ) {
+        AutofillBridge.shared.loadOneTimeCode(recordId: recordId, serviceIdentifier: serviceIdentifier) { code, _ in
+            DispatchQueue.main.async {
+                completion(code)
             }
         }
     }

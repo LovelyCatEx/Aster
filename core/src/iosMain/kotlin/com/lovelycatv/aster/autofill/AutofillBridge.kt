@@ -1,12 +1,10 @@
 package com.lovelycatv.aster.autofill
 
 import com.lovelycatv.aster.db.createAsterDatabase
+import com.lovelycatv.aster.db.service.ItemDetail
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
-import com.lovelycatv.aster.dsl.BuiltinTypeIds
-import com.lovelycatv.aster.otp.TotpGenerator
-import com.lovelycatv.aster.otp.TotpSpec
 import com.lovelycatv.aster.util.currentTimeMillis
 import kotlinx.coroutines.flow.first
 
@@ -23,8 +21,7 @@ object AutofillBridge {
 
     suspend fun loadPasswordCandidates(): List<PasswordCandidate> {
         // 1. 读取默认保险库的条目与类型定义
-        val vault = vaultService.ensureDefaultVault(currentTimeMillis())
-        val details = itemService.observeItemDetails(vault.id).first()
+        val details = loadDetails()
         val definitions = typeDefinitionService.listDefinitions()
 
         // 2. 按 provides 映射生成候选项，仅保留同时具备用户名与密码的条目
@@ -35,19 +32,33 @@ object AutofillBridge {
         }
     }
 
-    suspend fun loadOneTimeCodes(): List<String> {
-        // 1. 读取默认保险库的条目
-        val vault = vaultService.ensureDefaultVault(currentTimeMillis())
-        val details = itemService.observeItemDetails(vault.id).first()
+    suspend fun loadOneTimeCodeCandidates(serviceIdentifier: String?): List<OneTimeCodeCandidate> {
+        // 1. 读取默认保险库的全部条目
+        val details = loadDetails()
 
-        // 2. 逐个 TOTP 条目按字段生成当前验证码
+        // 2. 优先返回按站点匹配的验证器候选，无匹配时返回全部候选供手动选择
+        val matched = OneTimeCodeResolver.candidates(details, serviceIdentifier)
+        if (serviceIdentifier.isNullOrBlank() || matched.isNotEmpty()) return matched
+        return OneTimeCodeResolver.candidates(details, null)
+    }
+
+    suspend fun loadOneTimeCode(recordId: String?, serviceIdentifier: String?): String? {
+        // 1. 读取默认保险库的全部条目
+        val details = loadDetails()
         val nowSeconds = currentTimeMillis() / 1000
-        return details
-            .filter { detail -> detail.item.typeId == BuiltinTypeIds.TOTP }
-            .mapNotNull { detail ->
-                val values = detail.fields.associate { field -> field.fieldKey to field.value }
-                val spec = TotpSpec.fromValues(values) ?: return@mapNotNull null
-                TotpGenerator.generate(spec, nowSeconds)?.code
-            }
+
+        // 2. 按身份记录中的条目 id 直接定位验证器
+        if (!recordId.isNullOrBlank()) {
+            return OneTimeCodeResolver.generateCode(details, recordId, nowSeconds)
+        }
+
+        // 3. 无条目 id 时按站点匹配，命中首个候选
+        val candidate = OneTimeCodeResolver.candidates(details, serviceIdentifier).firstOrNull() ?: return null
+        return OneTimeCodeResolver.generateCode(details, candidate.recordId, nowSeconds)
+    }
+
+    private suspend fun loadDetails(): List<ItemDetail> {
+        val vault = vaultService.ensureDefaultVault(currentTimeMillis())
+        return itemService.observeItemDetails(vault.id).first()
     }
 }
