@@ -2,6 +2,7 @@ package com.lovelycatv.aster.ui.page.main
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,7 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -43,6 +47,7 @@ import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_action_delete
+import com.lovelycatv.aster.resources.vault_action_select
 import com.lovelycatv.aster.resources.vault_detail_delete_message
 import com.lovelycatv.aster.resources.vault_detail_delete_title
 import com.lovelycatv.aster.resources.vault_manage_entry
@@ -50,6 +55,7 @@ import com.lovelycatv.aster.resources.vault_manage_switch_title
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.resources.vault_selection_count
 import com.lovelycatv.aster.resources.vault_selection_delete_message
+import com.lovelycatv.aster.resources.vault_sort_title
 import com.lovelycatv.aster.resources.vault_tab_favorites
 import com.lovelycatv.aster.resources.vault_tab_security
 import com.lovelycatv.aster.resources.vault_tab_settings
@@ -58,8 +64,10 @@ import com.lovelycatv.aster.ui.SystemBackHandler
 import com.lovelycatv.aster.ui.component.AsterConfirmDialog
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.AddIcon
+import com.lovelycatv.aster.ui.component.icon.CheckIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
 import com.lovelycatv.aster.ui.component.icon.LockIcon
+import com.lovelycatv.aster.ui.component.icon.MoreIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
@@ -82,6 +90,7 @@ internal fun MainScreen(
     onItemClick: (String) -> Unit = {},
     onItemsDelete: (Set<String>) -> Unit = {},
     onItemsFavoriteChange: (Set<String>, Boolean) -> Unit = { _, _ -> },
+    onItemsReorder: (List<String>) -> Unit = {},
     onSelectVault: (String) -> Unit = {},
     onLock: () -> Unit = {},
     onManageVaults: () -> Unit = {},
@@ -94,6 +103,11 @@ internal fun MainScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(false) }
+    // 排序模式下的待应用顺序，确认后才写入数据库
+    var pendingOrder by remember { mutableStateOf<List<String>?>(null) }
+    var actionMenuExpanded by remember { mutableStateOf(false) }
     var pendingDeleteIds by remember { mutableStateOf(emptySet<String>()) }
     var showVaultSwitchSheet by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -102,21 +116,72 @@ internal fun MainScreen(
     val securityTitle = stringResource(Res.string.vault_tab_security)
     val settingsTitle = stringResource(Res.string.vault_tab_settings)
     val titles = listOf(state.vaultName, favoritesTitle, securityTitle, settingsTitle)
-    // 选中集合非空即处于选择模式，取消选中最后一项后自动退出
-    val selectionMode = selectedIds.isNotEmpty()
+    // 选择模式与选中集合分开记录，从菜单进入选择模式时可以没有任何选中项
     val selectedItems = state.items.filter { item -> item.id in selectedIds }
     val allSelectedFavorite = selectedItems.isNotEmpty() && selectedItems.all { item -> item.favorite }
     val onItemLongClick: (VaultItemUi) -> Unit = { item ->
-        if (selectedIds.isEmpty()) selectedIds = setOf(item.id)
+        if (!selectionMode && !sortMode) {
+            selectionMode = true
+            selectedIds = setOf(item.id)
+        }
     }
     val onItemSelectToggle: (String) -> Unit = { itemId ->
         selectedIds = if (itemId in selectedIds) selectedIds - itemId else selectedIds + itemId
+        // 取消最后一项后自动退出选择模式
+        if (selectedIds.isEmpty()) selectionMode = false
     }
-    val exitSelection: () -> Unit = { selectedIds = emptySet() }
-    // 切 tab 或切库后清空选择，避免跨页面执行批量操作
-    LaunchedEffect(pagerState.currentPage) { selectedIds = emptySet() }
-    LaunchedEffect(state.vaultId) { selectedIds = emptySet() }
-    SystemBackHandler(enabled = selectionMode) { selectedIds = emptySet() }
+    val exitSelection: () -> Unit = {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
+    // 只重排当前可见条目，其余条目保持原位，得到整个库的新顺序
+    val onReorderVisible: (List<String>) -> Unit = { orderedIds ->
+        val visibleIds = orderedIds.toSet()
+        if (state.items.count { item -> item.id in visibleIds } == orderedIds.size) {
+            val next = orderedIds.iterator()
+            onItemsReorder(
+                state.items.map { item -> if (item.id in visibleIds) next.next() else item.id },
+            )
+        }
+    }
+    // 左上角关闭与返回键放弃本次排序
+    val cancelSortMode: () -> Unit = {
+        sortMode = false
+        pendingOrder = null
+    }
+    // 右上角确认才把待应用顺序写库，写库完成前保留待应用顺序以免列表回跳
+    val applySortMode: () -> Unit = {
+        pendingOrder?.let { order -> onReorderVisible(order) }
+        sortMode = false
+    }
+    // 数据库顺序追上待应用顺序后清除，筛选变化时不再适用当前顺序
+    LaunchedEffect(state.items, pendingOrder) {
+        val order = pendingOrder ?: return@LaunchedEffect
+        val pendingIds = order.toSet()
+        val current = state.items.map { item -> item.id }.filter { id -> id in pendingIds }
+        if (current == order) pendingOrder = null
+    }
+    LaunchedEffect(query, selectedCategoryTypeId) { pendingOrder = null }
+    // 切 tab 或切库后清空选择与排序状态，避免跨页面执行批量操作
+    LaunchedEffect(pagerState.currentPage) {
+        selectionMode = false
+        sortMode = false
+        pendingOrder = null
+        selectedIds = emptySet()
+    }
+    LaunchedEffect(state.vaultId) {
+        selectionMode = false
+        sortMode = false
+        pendingOrder = null
+        selectedIds = emptySet()
+    }
+    SystemBackHandler(enabled = selectionMode || sortMode) {
+        if (sortMode) {
+            cancelSortMode()
+        } else {
+            exitSelection()
+        }
+    }
     // 平台原生 TabView 驱动的页面固定到指定 tab，不使用 Compose 底部导航，也不允许横向手势滑动
     // 切换语言后重建界面子树以重新解析字符串资源，分页与筛选状态保留在重建范围之外
     key(AppLocale.current) {
@@ -132,55 +197,97 @@ internal fun MainScreen(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 AsterTopAppBar(
-                    title = if (selectionMode) {
-                        stringResource(Res.string.vault_selection_count, selectedIds.size)
-                    } else {
-                        titles[pagerState.currentPage]
+                    title = when {
+                        sortMode -> stringResource(Res.string.vault_sort_title)
+                        selectionMode -> stringResource(Res.string.vault_selection_count, selectedIds.size)
+                        else -> titles[pagerState.currentPage]
                     },
-                    navigationIcon = if (selectionMode) {
+                    navigationIcon = if (sortMode || selectionMode) {
                         {
-                            IconButton(onClick = exitSelection) {
+                            IconButton(onClick = if (sortMode) cancelSortMode else exitSelection) {
                                 CloseIcon(iconSize = 24.dp, tint = LocalContentColor.current)
                             }
                         }
                     } else {
                         null
                     },
-                    onTitleClick = if (!selectionMode && pagerState.currentPage == 0) {
+                    onTitleClick = if (!sortMode && !selectionMode && pagerState.currentPage == 0) {
                         { showVaultSwitchSheet = true }
                     } else {
                         null
                     },
                     actions = {
-                        if (selectionMode) {
-                            IconButton(
-                                onClick = {
-                                    onItemsFavoriteChange(selectedIds, !allSelectedFavorite)
-                                    selectedIds = emptySet()
-                                },
-                            ) {
-                                StarIcon(
-                                    iconSize = 24.dp,
-                                    tint = LocalContentColor.current,
-                                    filled = allSelectedFavorite,
-                                )
+                        when {
+                            sortMode -> {
+                                IconButton(onClick = applySortMode) {
+                                    CheckIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                                }
                             }
-                            IconButton(onClick = { pendingDeleteIds = selectedIds }) {
-                                TrashIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                            selectionMode -> {
+                                IconButton(
+                                    onClick = {
+                                        onItemsFavoriteChange(selectedIds, !allSelectedFavorite)
+                                        exitSelection()
+                                    },
+                                ) {
+                                    StarIcon(
+                                        iconSize = 24.dp,
+                                        tint = LocalContentColor.current,
+                                        filled = allSelectedFavorite,
+                                    )
+                                }
+                                IconButton(onClick = { pendingDeleteIds = selectedIds }) {
+                                    TrashIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                                }
                             }
-                        } else if (pagerState.currentPage == 0) {
-                            IconButton(onClick = onLock) {
-                                LockIcon(iconSize = 24.dp, tint = LocalContentColor.current)
-                            }
-                            IconButton(onClick = onAddClick) {
-                                AddIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+
+                            else -> {
+                                if (pagerState.currentPage == 0) {
+                                    IconButton(onClick = onLock) {
+                                        LockIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                                    }
+                                }
+                                // 条目列表所在的两个 tab 提供多选与排序入口
+                                if (pagerState.currentPage <= 1) {
+                                    Box {
+                                        IconButton(onClick = { actionMenuExpanded = true }) {
+                                            MoreIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                                        }
+                                        DropdownMenu(
+                                            expanded = actionMenuExpanded,
+                                            onDismissRequest = { actionMenuExpanded = false },
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(text = stringResource(Res.string.vault_action_select)) },
+                                                onClick = {
+                                                    actionMenuExpanded = false
+                                                    selectionMode = true
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(text = stringResource(Res.string.vault_sort_title)) },
+                                                onClick = {
+                                                    actionMenuExpanded = false
+                                                    sortMode = true
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     },
                 )
             },
+            floatingActionButton = {
+                if (pagerState.currentPage == 0 && !selectionMode && !sortMode) {
+                    FloatingActionButton(onClick = onAddClick) {
+                        AddIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                    }
+                }
+            },
             bottomBar = {
-                if (fixedTabIndex == null && !selectionMode) {
+                if (fixedTabIndex == null && !selectionMode && !sortMode) {
                     VaultNavigationBar(
                         selectedIndex = pagerState.currentPage,
                         onSelect = { index ->
@@ -195,7 +302,7 @@ internal fun MainScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                userScrollEnabled = fixedTabIndex == null && !selectionMode,
+                userScrollEnabled = fixedTabIndex == null && !selectionMode && !sortMode,
             ) { page ->
                 when (page) {
                     0 -> VaultHomePage(
@@ -209,6 +316,9 @@ internal fun MainScreen(
                         onItemLongClick = onItemLongClick,
                         selectedIds = selectedIds,
                         onItemSelectToggle = onItemSelectToggle,
+                        sortMode = sortMode,
+                        order = pendingOrder,
+                        onOrderChange = { order -> pendingOrder = order },
                     )
 
                     1 -> FavoritesScreen(
@@ -218,6 +328,9 @@ internal fun MainScreen(
                         onItemLongClick = onItemLongClick,
                         selectedIds = selectedIds,
                         onItemSelectToggle = onItemSelectToggle,
+                        sortMode = sortMode,
+                        order = pendingOrder,
+                        onOrderChange = { order -> pendingOrder = order },
                     )
 
                     2 -> SecurityScreen()
@@ -261,7 +374,7 @@ internal fun MainScreen(
                 onConfirm = {
                     onItemsDelete(pendingDeleteIds)
                     pendingDeleteIds = emptySet()
-                    selectedIds = emptySet()
+                    exitSelection()
                 },
                 onDismiss = { pendingDeleteIds = emptySet() },
             )

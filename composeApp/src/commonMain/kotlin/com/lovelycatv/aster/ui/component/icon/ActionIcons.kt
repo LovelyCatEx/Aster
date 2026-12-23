@@ -49,19 +49,6 @@ fun FilterIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SortIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
-    IconCanvas(iconSize, modifier) { u ->
-        val s = iconStroke(u, 1.7f)
-        drawLine(tint, Offset(9f * u, 18f * u), Offset(9f * u, 6f * u), s.width, StrokeCap.Round)
-        drawLine(tint, Offset(6f * u, 9f * u), Offset(9f * u, 6f * u), s.width, StrokeCap.Round)
-        drawLine(tint, Offset(12f * u, 9f * u), Offset(9f * u, 6f * u), s.width, StrokeCap.Round)
-        drawLine(tint, Offset(15f * u, 6f * u), Offset(15f * u, 18f * u), s.width, StrokeCap.Round)
-        drawLine(tint, Offset(12f * u, 15f * u), Offset(15f * u, 18f * u), s.width, StrokeCap.Round)
-        drawLine(tint, Offset(18f * u, 15f * u), Offset(15f * u, 18f * u), s.width, StrokeCap.Round)
-    }
-}
-
-@Composable
 fun ChevronRightIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
     IconCanvas(iconSize, modifier) { u ->
         val s = iconStroke(u, 1.9f)
@@ -160,6 +147,15 @@ fun VisibleIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
         }
         drawPath(eye, tint, style = s)
         drawCircle(color = tint, radius = 2.6f * u, center = Offset(12f * u, 12f * u), style = s)
+    }
+}
+
+@Composable
+fun CheckIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 2f)
+        drawLine(tint, Offset(5f * u, 12.5f * u), Offset(10f * u, 17.5f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(10f * u, 17.5f * u), Offset(19f * u, 7f * u), s.width, StrokeCap.Round)
     }
 }
 
@@ -309,5 +305,24 @@ fun ScanIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
             drawPath(path, tint, style = s)
         }
         drawLine(tint, Offset(7f * u, 12f * u), Offset(17f * u, 12f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun MoreIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        listOf(6f, 12f, 18f).forEach { x ->
+            drawCircle(color = tint, radius = 1.8f * u, center = Offset(x * u, 12f * u))
+        }
+    }
+}
+
+@Composable
+fun DragHandleIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        listOf(8f, 12f, 16f).forEach { y ->
+            drawLine(tint, Offset(5f * u, y * u), Offset(19f * u, y * u), s.width, StrokeCap.Round)
+        }
     }
 }

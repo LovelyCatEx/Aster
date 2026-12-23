@@ -9,7 +9,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -29,12 +36,19 @@ internal fun FavoritesScreen(
     onItemLongClick: (VaultItemUi) -> Unit,
     selectedIds: Set<String>,
     onItemSelectToggle: (String) -> Unit,
+    sortMode: Boolean,
+    order: List<String>?,
+    onOrderChange: (List<String>?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scrollState = rememberScrollState()
+    // 页面可视区域，拖拽排序判断自动滚动方向时使用
+    var viewport by remember { mutableStateOf<Rect?>(null) }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .onGloballyPositioned { coordinates -> viewport = coordinates.boundsInRoot() }
+            .verticalScroll(scrollState)
             .padding(16.dp),
     ) {
         if (items.isEmpty()) {
@@ -55,6 +69,11 @@ internal fun FavoritesScreen(
                 onItemLongClick = onItemLongClick,
                 selectedIds = selectedIds,
                 onItemSelectToggle = onItemSelectToggle,
+                sortMode = sortMode,
+                order = order,
+                onOrderChange = onOrderChange,
+                scrollState = scrollState,
+                viewport = { viewport },
             )
         }
     }
@@ -71,6 +90,9 @@ private fun FavoritesScreenPreview() {
             onItemLongClick = {},
             selectedIds = emptySet(),
             onItemSelectToggle = {},
+            sortMode = false,
+            order = null,
+            onOrderChange = {},
             modifier = Modifier.fillMaxSize(),
         )
     }

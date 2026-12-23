@@ -102,6 +102,9 @@ internal fun MainHost(
                                 }
                             }
                         },
+                        onItemsReorder = { itemIds ->
+                            scope.launch { itemService.reorderItems(itemIds) }
+                        },
                         onSelectVault = onSelectVault,
                         onLock = onLock,
                         onManageVaults = onManageVaults,

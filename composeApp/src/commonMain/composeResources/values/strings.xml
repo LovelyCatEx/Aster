@@ -2,14 +2,15 @@
     <string name="vault_home_personal_space">PERSONAL SPACE</string>
     <string name="vault_home_search_placeholder">Search vault</string>
     <string name="vault_home_all_items">All items</string>
-    <string name="vault_home_recently_used">Recently used</string>
     <string name="vault_home_no_items">No items yet</string>
     <string name="vault_favorites_empty">No favorites yet</string>
     <string name="vault_otp_copied">Verification code copied</string>
     <string name="vault_copied">Copied</string>
     <string name="vault_action_delete">Delete</string>
+    <string name="vault_action_select">Select</string>
     <string name="vault_action_cancel">Cancel</string>
     <string name="vault_selection_count">%1$d selected</string>
+    <string name="vault_sort_title">Sort</string>
 
     <string name="vault_tab_vault">Vault</string>
     <string name="vault_tab_favorites">Favorites</string>

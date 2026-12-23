@@ -69,12 +69,16 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
                     value = VaultCrypto.encryptField(dataKey, value),
                 )
             }
+
+        // 3. 新条目插入列表顶部，排序值取当前最小值减一
+        val sortOrder = (itemDao.minSortOrder(vaultId) ?: 0L) - 1L
         itemDao.insert(
             ItemEntity(
                 id = itemId,
                 vaultId = vaultId,
                 typeId = typeId,
                 title = VaultCrypto.encryptField(dataKey, title.trim()),
+                sortOrder = sortOrder,
                 createdAt = now,
                 updatedAt = now,
             ),
@@ -114,6 +118,12 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
 
     suspend fun setFavorite(itemId: String, favorite: Boolean) {
         itemDao.updateFavorite(itemId = itemId, favorite = favorite)
+    }
+
+    suspend fun reorderItems(orderedIds: List<String>) {
+        orderedIds.forEachIndexed { index, itemId ->
+            itemDao.updateSortOrder(itemId = itemId, sortOrder = index.toLong())
+        }
     }
 
     suspend fun deleteItem(itemId: String) {

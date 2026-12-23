@@ -101,6 +101,37 @@ class VaultHomeUiMapperTest {
     }
 
     @Test
+    fun reorderItemsKeepsManualOrderAndNewItemStaysOnTop() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
+        try {
+            val service = ItemService(database, unlockedSession())
+            service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "First", emptyMap(), 1L)
+            service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "Second", emptyMap(), 2L)
+            service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "Third", emptyMap(), 3L)
+            val created = service.observeItemDetails(VAULT_ID).first()
+            assertEquals(listOf("Third", "Second", "First"), created.map { it.item.title })
+
+            // 1. 反向排序写入后列表按新顺序输出
+            service.reorderItems(created.map { detail -> detail.item.id }.reversed())
+            val reordered = service.observeItemDetails(VAULT_ID).first()
+            assertEquals(listOf("First", "Second", "Third"), reordered.map { it.item.title })
+
+            // 2. 新建条目仍然插在列表顶部
+            service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "Fourth", emptyMap(), 4L)
+            val afterCreate = service.observeItemDetails(VAULT_ID).first()
+            assertEquals(
+                listOf("Fourth", "First", "Second", "Third"),
+                afterCreate.map { it.item.title },
+            )
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun createItemPersistsEncryptedTitleAndNonBlankFields() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
             .setDriver(BundledSQLiteDriver())

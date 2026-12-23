@@ -12,7 +12,7 @@ interface ItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: ItemEntity)
 
-    @Query("SELECT * FROM item WHERE vault_id = :vaultId ORDER BY updated_at DESC")
+    @Query("SELECT * FROM item WHERE vault_id = :vaultId ORDER BY sort_order ASC, updated_at DESC")
     fun observeByVault(vaultId: String): Flow<List<ItemEntity>>
 
     @Query("SELECT * FROM item WHERE id = :itemId")
@@ -26,6 +26,12 @@ interface ItemDao {
 
     @Query("UPDATE item SET favorite = :favorite WHERE id = :itemId")
     suspend fun updateFavorite(itemId: String, favorite: Boolean)
+
+    @Query("UPDATE item SET sort_order = :sortOrder WHERE id = :itemId")
+    suspend fun updateSortOrder(itemId: String, sortOrder: Long)
+
+    @Query("SELECT MIN(sort_order) FROM item WHERE vault_id = :vaultId")
+    suspend fun minSortOrder(vaultId: String): Long?
 
     @Query("DELETE FROM item WHERE id = :itemId")
     suspend fun deleteById(itemId: String)

@@ -1,5 +1,6 @@
 package com.lovelycatv.aster.ui.page.main.vault
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,18 +14,22 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_home_all_items
 import com.lovelycatv.aster.resources.vault_home_no_items
-import com.lovelycatv.aster.resources.vault_home_recently_used
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
 import com.lovelycatv.aster.ui.component.AsterSearchField
-import com.lovelycatv.aster.ui.component.icon.SortIcon
 import com.lovelycatv.aster.ui.page.main.VaultCategoryUi
 import com.lovelycatv.aster.ui.page.main.VaultHomeUiState
 import com.lovelycatv.aster.ui.page.main.VaultItemCardList
@@ -43,7 +48,13 @@ internal fun VaultHomePage(
     onItemLongClick: (VaultItemUi) -> Unit,
     selectedIds: Set<String>,
     onItemSelectToggle: (String) -> Unit,
+    sortMode: Boolean,
+    order: List<String>?,
+    onOrderChange: (List<String>?) -> Unit,
 ) {
+    val scrollState = rememberScrollState()
+    // 页面可视区域，拖拽排序判断自动滚动方向时使用
+    var viewport by remember { mutableStateOf<Rect?>(null) }
     val visibleItems = state.items.filter { item ->
         val matchesCategory = selectedCategoryTypeId == null || item.typeId == selectedCategoryTypeId
         val matchesQuery = query.isBlank() ||
@@ -54,7 +65,8 @@ internal fun VaultHomePage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .onGloballyPositioned { coordinates -> viewport = coordinates.boundsInRoot() }
+            .verticalScroll(scrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -75,6 +87,11 @@ internal fun VaultHomePage(
             onItemLongClick = onItemLongClick,
             selectedIds = selectedIds,
             onItemSelectToggle = onItemSelectToggle,
+            sortMode = sortMode,
+            order = order,
+            onOrderChange = onOrderChange,
+            scrollState = scrollState,
+            viewport = viewport,
         )
     }
 }
@@ -114,24 +131,18 @@ private fun VaultItemList(
     onItemLongClick: (VaultItemUi) -> Unit,
     selectedIds: Set<String>,
     onItemSelectToggle: (String) -> Unit,
+    sortMode: Boolean,
+    order: List<String>?,
+    onOrderChange: (List<String>?) -> Unit,
+    scrollState: ScrollState,
+    viewport: Rect?,
 ) {
     val typography = MaterialTheme.typography
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.vault_home_all_items),
-                style = typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(Res.string.vault_home_recently_used),
-                style = typography.labelMedium,
-            )
-            SortIcon(iconSize = 24.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(
+            text = stringResource(Res.string.vault_home_all_items),
+            style = typography.titleMedium,
+        )
         if (items.isEmpty()) {
             Text(
                 text = stringResource(Res.string.vault_home_no_items),
@@ -146,6 +157,11 @@ private fun VaultItemList(
                 onItemLongClick = onItemLongClick,
                 selectedIds = selectedIds,
                 onItemSelectToggle = onItemSelectToggle,
+                sortMode = sortMode,
+                order = order,
+                onOrderChange = onOrderChange,
+                scrollState = scrollState,
+                viewport = { viewport },
             )
         }
     }
