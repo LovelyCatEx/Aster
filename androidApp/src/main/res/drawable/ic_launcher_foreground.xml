@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 64 单位原稿按 1.125 倍缩放并平移 (18, 18)，图案落在 72dp 安全区内 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M39.375,37.125H68.625A6.75,6.75 0 0 1 75.375,43.875V64.125A6.75,6.75 0 0 1 68.625,70.875H39.375A6.75,6.75 0 0 1 32.625,64.125V43.875A6.75,6.75 0 0 1 39.375,37.125Z" />
+    <path
+        android:fillColor="#FF2563EB"
+        android:pathData="M32.625,46.6875H75.375V50.0625H32.625Z" />
+    <path
+        android:fillColor="#FF2563EB"
+        android:pathData="M39.9375,59.625A5.0625,5.0625 0 1 0 50.0625,59.625A5.0625,5.0625 0 1 0 39.9375,59.625Z" />
+    <path
+        android:fillColor="#FF2563EB"
+        android:pathData="M55.6875,55.6875H66.9375A1.6875,1.6875 0 0 1 68.625,57.375A1.6875,1.6875 0 0 1 66.9375,59.0625H55.6875A1.6875,1.6875 0 0 1 54,57.375A1.6875,1.6875 0 0 1 55.6875,55.6875Z" />
+    <path
+        android:fillColor="#FF2563EB"
+        android:pathData="M55.6875,61.875H61.3125A1.6875,1.6875 0 0 1 63,63.5625A1.6875,1.6875 0 0 1 61.3125,65.25H55.6875A1.6875,1.6875 0 0 1 54,63.5625A1.6875,1.6875 0 0 1 55.6875,61.875Z" />
+</vector>

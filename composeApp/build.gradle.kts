@@ -95,6 +95,12 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "Aster"
             packageVersion = "1.0.0"
+            macOS {
+                iconFile.set(project.file("icons/Aster.icns"))
+            }
+            windows {
+                iconFile.set(project.file("icons/Aster.ico"))
+            }
         }
     }
 }
