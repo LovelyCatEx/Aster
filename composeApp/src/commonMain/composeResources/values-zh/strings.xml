@@ -48,6 +48,7 @@
     <string name="vault_detail_delete_message">“%1$s”及其字段将被永久删除。</string>
 
     <string name="vault_onboarding_title">创建保险库</string>
+    <string name="vault_onboarding_default_name">默认密码库</string>
     <string name="vault_onboarding_description">创建首个保险库并设置主密码，条目内容使用主密码加密保存。</string>
     <string name="vault_onboarding_action_create">创建</string>
 

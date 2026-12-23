@@ -32,6 +32,7 @@ import com.lovelycatv.aster.db.service.VaultCreationResult
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_manage_name_label
 import com.lovelycatv.aster.resources.vault_onboarding_action_create
+import com.lovelycatv.aster.resources.vault_onboarding_default_name
 import com.lovelycatv.aster.resources.vault_onboarding_description
 import com.lovelycatv.aster.resources.vault_onboarding_title
 import com.lovelycatv.aster.resources.vault_password_confirm_label
@@ -51,7 +52,8 @@ internal fun VaultOnboardingScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
+    val defaultName = stringResource(Res.string.vault_onboarding_default_name)
+    var name by remember(defaultName) { mutableStateOf(defaultName) }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var nameError by remember { mutableStateOf<VaultCreationResult?>(null) }
