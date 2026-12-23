@@ -26,5 +26,11 @@ type(
         requiredWhen(card_kind == credit && network in [visa, mastercard])
     };
     field(key = "expiry", type = date(format = "MM/yy"), label = "{{schema.aster.bank_card.field.expiry.label}}");
-    field(key = "notes", type = multiline(), label = "{{schema.aster.bank_card.field.notes.label}}")
+    field(key = "notes", type = multiline(), label = "{{schema.aster.bank_card.field.notes.label}}");
+    provides(ProvideType.Autofill) {
+        cardNumber = "card_number";
+        cardHolder = "cardholder";
+        cardExpiry = "expiry";
+        cardCvv = "cvv"
+    }
 }

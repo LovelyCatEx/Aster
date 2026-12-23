@@ -18,8 +18,10 @@ type(
     field(key = "totp", type = reference("aster.totp"), label = "{{schema.aster.login.field.totp.label}}");
     field(key = "notes", type = multiline(), label = "{{schema.aster.login.field.notes.label}}");
     require(atLeastOne(username, email, phone));
-    provides(autofill) {
-        username = coalesce(username, email, phone);
-        password = password
+    provides(ProvideType.Autofill) {
+        username = ["username", "email", "phone"];
+        password = "password";
+        email = "email";
+        phone = "phone"
     }
 }

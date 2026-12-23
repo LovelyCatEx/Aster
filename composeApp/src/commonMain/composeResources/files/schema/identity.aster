@@ -20,5 +20,11 @@ type(
         protected()
     };
     field(key = "notes", type = multiline(), label = "{{schema.aster.identity.field.notes.label}}");
-    require(atLeastOne(email, phone))
+    require(atLeastOne(email, phone));
+    provides(ProvideType.Autofill) {
+        fullName = "full_name";
+        email = "email";
+        phone = "phone";
+        address = "address"
+    }
 }

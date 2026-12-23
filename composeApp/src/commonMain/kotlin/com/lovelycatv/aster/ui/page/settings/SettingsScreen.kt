@@ -35,7 +35,8 @@ import com.lovelycatv.aster.resources.settings_appearance_dialog_subtitle
 import com.lovelycatv.aster.resources.settings_appearance_light
 import com.lovelycatv.aster.resources.settings_appearance_system
 import com.lovelycatv.aster.resources.settings_autofill
-import com.lovelycatv.aster.resources.settings_autofill_enabled
+import com.lovelycatv.aster.resources.settings_autofill_open_settings
+import com.lovelycatv.aster.resources.settings_autofill_unsupported
 import com.lovelycatv.aster.resources.settings_backup_sync
 import com.lovelycatv.aster.resources.settings_backup_up_to_date
 import com.lovelycatv.aster.resources.settings_coming_soon_message
@@ -75,6 +76,7 @@ internal fun SettingsScreen(
     modifier: Modifier = Modifier,
     onSelectLanguage: (String) -> Unit = {},
     onSelectAppearance: (String) -> Unit = {},
+    onEnableAutofill: () -> Unit = {},
 ) {
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
@@ -104,7 +106,14 @@ internal fun SettingsScreen(
                 SettingsRow(
                     icon = { KeyIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
                     label = stringResource(Res.string.settings_autofill),
-                    value = stringResource(Res.string.settings_autofill_enabled),
+                    value = stringResource(
+                        if (state.autofillSupported) {
+                            Res.string.settings_autofill_open_settings
+                        } else {
+                            Res.string.settings_autofill_unsupported
+                        },
+                    ),
+                    onClick = if (state.autofillSupported) onEnableAutofill else ({}),
                 )
             }
             SettingsSection(title = stringResource(Res.string.settings_your_data)) {

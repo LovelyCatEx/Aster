@@ -88,7 +88,7 @@ listLiteral
     ;
 
 identifier
-    : IDENT
+    : IDENT ( DOT IDENT )*
     | VERSION
     ;
 
@@ -125,6 +125,7 @@ STAR   : '*' ;
 SLASH  : '/' ;
 PLUS   : '+' ;
 MINUS  : '-' ;
+DOT    : '.' ;
 
 VERSION : 'version' ;
 TRUE    : 'true' ;

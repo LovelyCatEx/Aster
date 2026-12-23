@@ -90,7 +90,7 @@ class SchemaDefinitionParserTest {
     }
 
     @Test
-    fun parsesTypeSubtitleAndIcon() {
+    fun parsesTypeSubtitleAndIcon() = runBlocking {
         val schema = SchemaDefinitionParser.parse(BuiltinTypeCatalog.read(BuiltinTypeIds.LOGIN))
         assertEquals("{{schema.aster.login.subtitle}}", schema.subtitle)
         assertEquals("key", schema.icon)

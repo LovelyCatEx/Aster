@@ -1,5 +1,6 @@
 package com.lovelycatv.aster.dsl
 
+import com.lovelycatv.aster.autofill.AutofillFieldType
 import com.lovelycatv.aster.schema.generated.AsterSchemaLexer
 import com.lovelycatv.aster.schema.generated.AsterSchemaParser
 import com.lovelycatv.aster.schema.generated.AsterSchemaParser.AtomContext
@@ -17,6 +18,7 @@ import com.lovelycatv.aster.schema.generated.AsterSchemaParser.NamedArgumentCont
 import com.lovelycatv.aster.schema.generated.AsterSchemaParser.NotContext
 import com.lovelycatv.aster.schema.generated.AsterSchemaParser.ParenthesizedContext
 import com.lovelycatv.aster.schema.generated.AsterSchemaParser.PositionalArgumentContext
+import com.lovelycatv.aster.schema.generated.AsterSchemaParser.SAtomContext
 import org.antlr.v4.kotlinruntime.BaseErrorListener
 import org.antlr.v4.kotlinruntime.CharStreams
 import org.antlr.v4.kotlinruntime.CommonTokenStream
@@ -56,12 +58,19 @@ object SchemaDefinitionParser {
         val block = call.block ?: error("type 声明缺少定义块")
         val fields = mutableListOf<SchemaFieldDefinition>()
         val requirements = mutableListOf<SchemaRequirement>()
+        val autofill = mutableMapOf<AutofillFieldType, List<String>>()
         block.statement().forEach { statement ->
             val statementCall = statement.call()?.let(::parseCall) ?: return@forEach
             when (statementCall.name) {
                 "field" -> fields += parseField(statementCall)
                 "require" -> parseRequirement(statementCall)?.let { requirement ->
                     requirements += requirement
+                }
+
+                "provides" -> parseProvides(statementCall)?.let { (kind, mappings) ->
+                    if (kind == "ProvideType.Autofill") {
+                        autofill.putAll(mappings)
+                    }
                 }
             }
         }
@@ -73,7 +82,34 @@ object SchemaDefinitionParser {
             requirements = requirements,
             subtitle = subtitle,
             icon = icon,
+            autofill = autofill,
         )
+    }
+
+    // provides(ProvideType.Autofill) { 输入框类型 = 字段或字段列表 }
+    private fun parseProvides(call: ParsedCall): Pair<String, Map<AutofillFieldType, List<String>>>? {
+        val kind = call.arguments.firstOrNull()?.expression?.let(::expressionIdentifier) ?: return null
+        val block = call.block ?: return null
+        val mappings = mutableMapOf<AutofillFieldType, List<String>>()
+        block.statement().forEach { statement ->
+            val assignment = statement.assignment() ?: return@forEach
+            val type = AutofillFieldType.fromKey(assignment.IDENT().text) ?: return@forEach
+            val keys = parseFieldKeyList(assignment.statementValue())
+            if (keys.isNotEmpty()) {
+                mappings[type] = keys
+            }
+        }
+        return kind to mappings
+    }
+
+    // 赋值右侧只接受字符串或字符串列表，列表按顺序作为取值回退
+    private fun parseFieldKeyList(value: AsterSchemaParser.StatementValueContext): List<String> {
+        val atom = value as? SAtomContext ?: return emptyList()
+        return when (val primary = atom.primary()) {
+            is LiteralValueContext -> listOfNotNull(primary.literal().STRING()?.let { token -> unquote(token.text) })
+            is ListValueContext -> primary.listLiteral().expression().mapNotNull(::expressionString)
+            else -> emptyList()
+        }
     }
 
     // 图标以 icon = icon("key") 声明，名称由预设图标库解释

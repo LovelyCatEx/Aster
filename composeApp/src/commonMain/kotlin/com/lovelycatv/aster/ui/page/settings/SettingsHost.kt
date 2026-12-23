@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.lovelycatv.aster.autofill.isAutofillSupported
+import com.lovelycatv.aster.autofill.requestEnableAutofillService
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.PreferenceService
 import com.lovelycatv.aster.db.service.VaultService
@@ -36,6 +38,7 @@ internal fun SettingsHost(
             itemCount = itemCount,
             languageTag = AppLocale.current,
             appearanceTag = AppThemeMode.current,
+            autofillSupported = isAutofillSupported(),
         ),
         onSelectLanguage = { tag ->
             scope.launch {
@@ -50,6 +53,7 @@ internal fun SettingsHost(
                 AppThemeMode.apply(tag)
             }
         },
+        onEnableAutofill = ::requestEnableAutofillService,
         modifier = modifier,
     )
 }

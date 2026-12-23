@@ -70,7 +70,8 @@
     <string name="settings_language_confirm">确认</string>
     <string name="settings_language_cancel">取消</string>
     <string name="settings_autofill">自动填充密码</string>
-    <string name="settings_autofill_enabled">已开启</string>
+    <string name="settings_autofill_open_settings">前往系统设置开启</string>
+    <string name="settings_autofill_unsupported">当前系统不支持</string>
     <string name="settings_coming_soon_title">敬请期待</string>
     <string name="settings_coming_soon_message">该功能尚未开放。</string>
     <string name="settings_your_data">数据</string>

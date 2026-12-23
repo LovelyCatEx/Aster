@@ -70,7 +70,8 @@
     <string name="settings_language_confirm">Confirm</string>
     <string name="settings_language_cancel">Cancel</string>
     <string name="settings_autofill">Autofill passwords</string>
-    <string name="settings_autofill_enabled">Enabled</string>
+    <string name="settings_autofill_open_settings">Open system settings</string>
+    <string name="settings_autofill_unsupported">Not supported on this device</string>
     <string name="settings_coming_soon_title">Coming soon</string>
     <string name="settings_coming_soon_message">This feature is not available yet.</string>
     <string name="settings_your_data">Data</string>
