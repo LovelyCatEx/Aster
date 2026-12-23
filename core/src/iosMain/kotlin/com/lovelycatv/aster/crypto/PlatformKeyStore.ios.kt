@@ -38,7 +38,6 @@ import platform.Security.errSecDuplicateItem
 import platform.Security.errSecSuccess
 import platform.Security.kSecAccessControlBiometryCurrentSet
 import platform.Security.kSecAttrAccessControl
-import platform.Security.kSecAttrAccessGroup
 import platform.Security.kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
 import platform.Security.kSecAttrAccount
 import platform.Security.kSecAttrService
@@ -53,8 +52,7 @@ import platform.posix.memcpy
 /**
  * iOS 平台密钥库，以 Keychain 中每库一把 32 字节随机包装密钥包装数据密钥。
  *
- * 条目归属共享访问组，主应用与自动填充扩展共用同一把包装密钥；
- * 条目绑定当前录入的生物识别，读取时由系统发起人脸或指纹校验。
+ * 条目归属应用默认访问组，绑定当前录入的生物识别，读取时由系统发起人脸或指纹校验。
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 actual class PlatformKeyStore actual constructor() {
@@ -160,17 +158,15 @@ actual class PlatformKeyStore actual constructor() {
         vararg extra: Pair<CFStringRef?, CFTypeRef?>,
         block: MemScope.(CFDictionaryRef?) -> T,
     ): T = memScoped {
-        // 1. 保留账户、服务与访问组字符串的 CoreFoundation 引用
+        // 1. 保留账户与服务字符串的 CoreFoundation 引用
         val cfAccount = CFBridgingRetain(vaultId)
         val cfService = CFBridgingRetain(SERVICE)
-        val cfAccessGroup = CFBridgingRetain(ACCESS_GROUP)
         try {
-            // 2. 合并类别、服务、账户、访问组与本次操作的附加项
+            // 2. 合并类别、服务、账户与本次操作的附加项
             val entries = mapOf<CFStringRef?, CFTypeRef?>(
                 kSecClass to kSecClassGenericPassword,
                 kSecAttrService to cfService,
                 kSecAttrAccount to cfAccount,
-                kSecAttrAccessGroup to cfAccessGroup,
             ) + mapOf(*extra)
 
             // 3. 构造字典并执行操作，结束后释放字典
@@ -183,7 +179,6 @@ actual class PlatformKeyStore actual constructor() {
         } finally {
             CFBridgingRelease(cfAccount)
             CFBridgingRelease(cfService)
-            CFBridgingRelease(cfAccessGroup)
         }
     }
 
@@ -215,7 +210,6 @@ actual class PlatformKeyStore actual constructor() {
 
     private companion object {
         const val SERVICE = "com.lovelycatv.aster.system-key"
-        const val ACCESS_GROUP = "group.com.lovelycatv.aster"
         const val KEY_SIZE = 32
     }
 }
