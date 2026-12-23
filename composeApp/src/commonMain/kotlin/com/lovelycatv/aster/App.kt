@@ -20,16 +20,23 @@ import com.lovelycatv.aster.db.service.VaultService
 import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.i18n.I18nCatalogs
 import com.lovelycatv.aster.dsl.BuiltinTypeCatalog
+import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_tab_favorites
+import com.lovelycatv.aster.resources.vault_tab_security
+import com.lovelycatv.aster.resources.vault_tab_settings
+import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.page.vault.VaultHost
 import com.lovelycatv.aster.ui.page.vault.VaultScreen
 import com.lovelycatv.aster.ui.page.vault.previewVaultHomeState
+import com.lovelycatv.aster.ui.syncNativeTabTitles
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import com.lovelycatv.aster.util.currentTimeMillis
+import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 
 @Composable
-fun App() {
+fun App(fixedTabIndex: Int? = null) {
     val vaultService: VaultService = koinInject()
     val itemService: ItemService = koinInject()
     val typeDefinitionService: TypeDefinitionService = koinInject()
@@ -47,6 +54,17 @@ fun App() {
         preferenceService.getString(AppLocale.PREFERENCE_KEY)?.let(AppLocale::apply)
         preferenceService.getString(AppThemeMode.PREFERENCE_KEY)?.let(AppThemeMode::apply)
     }
+    LaunchedEffect(AppLocale.current) {
+        // 把当前语言的底部导航标签同步给平台原生导航
+        syncNativeTabTitles(
+            listOf(
+                getString(Res.string.vault_tab_vault),
+                getString(Res.string.vault_tab_favorites),
+                getString(Res.string.vault_tab_security),
+                getString(Res.string.vault_tab_settings),
+            ),
+        )
+    }
     val darkTheme = when (AppThemeMode.current) {
         AppThemeMode.LIGHT -> false
         AppThemeMode.DARK -> true
@@ -62,6 +80,7 @@ fun App() {
                     vaultService = vaultService,
                     itemService = itemService,
                     typeDefinitionService = typeDefinitionService,
+                    fixedTabIndex = fixedTabIndex,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

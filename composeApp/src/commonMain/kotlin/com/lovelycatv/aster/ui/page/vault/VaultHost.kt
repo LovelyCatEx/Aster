@@ -224,6 +224,7 @@ internal fun VaultHost(
     itemService: ItemService,
     typeDefinitionService: TypeDefinitionService,
     modifier: Modifier = Modifier,
+    fixedTabIndex: Int? = null,
 ) {
     val homeState = rememberVaultHomeState(vaultService, itemService, typeDefinitionService)
     var showAddSheet by remember { mutableStateOf(false) }
@@ -259,6 +260,7 @@ internal fun VaultHost(
                                 itemService.setFavorite(itemId, favorite)
                             }
                         },
+                        fixedTabIndex = fixedTabIndex,
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (showAddSheet) {
