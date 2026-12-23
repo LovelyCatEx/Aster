@@ -34,7 +34,9 @@
 | `iosApp/` | iOS 的 Xcode 工程与 SwiftUI 壳 |
 | `iosApp/AsterAutofill/` | iOS 自动填充扩展（凭据提供控制器、`AsterCore` 桥接调用与 entitlements） |
 | `.claude/skills/figma-design/` | 从 Figma 读取设计稿并按项目定义实现的技能说明 |
-| `.claude/rules/` | 项目内编码规范：类型定义 DSL 与 iOS 桥接 |
+| `.claude/skills/writing-skills/` | 编写技能说明（`SKILL.md`）的规范与流程 |
+| `.claude/skills/writing-rules/` | 编写路径作用域规则（`.claude/rules/`）的规范与流程 |
+| `.claude/rules/` | 项目内编码规范：类型定义 DSL、iOS 桥接与配色角色 |
 
 ## 数据模型（MVP）
 
@@ -87,7 +89,7 @@
 Material 3 样式规则：
 
 - 界面按 Material 3 默认样式实现：间距、尺寸、圆角、字重与字距使用组件默认值，不引入自定义 token 体系；确需指定时直接写 `dp` 或 `sp`。
-- 颜色只使用 `MaterialTheme.colorScheme` 标准角色，容器层级用 `surfaceContainerLowest` 至 `surfaceContainerHighest` 表达，不写色值。
+- 颜色只使用 `MaterialTheme.colorScheme` 标准角色，容器层级用 `surfaceContainerLowest` 至 `surfaceContainerHighest` 表达，不写色值；各角色的用途与选用按 `.claude/rules/color-roles.md` 执行。
 - 字体只使用 `MaterialTheme.typography` 槽位，形状只使用 `MaterialTheme.shapes` 槽位。
 - 页面骨架用 `Scaffold` 承载 `TopAppBar` 与 `NavigationBar`，内容区按 `paddingValues` 留白。
 - 顶栏统一使用 `ui/component/AsterTopAppBar.kt` 的 `AsterTopAppBar`，保持 Material 3 `TopAppBar` 默认容器色与高度，不改成透明或与页面同色。
@@ -95,6 +97,7 @@ Material 3 样式规则：
 - 禁止把设计稿画板尺寸写死为窗口尺寸或容器上限，界面按实际空间自适应。
 - 图标使用 `ui/component/icon/` 的 Canvas 自绘，按 24×24 网格绘制，默认 24dp，颜色由调用方传入。
 - 从 Figma 读取设计稿按 `.claude/skills/figma-design/SKILL.md` 执行，项目已有定义是基准。
+- 新增或修改 `.claude/skills/` 下的技能按 `.claude/skills/writing-skills/SKILL.md` 执行，新增或修改 `.claude/rules/` 下的规则按 `.claude/skills/writing-rules/SKILL.md` 执行。
 
 ### 界面文案
 
