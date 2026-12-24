@@ -7,7 +7,7 @@ object IosTabTitles {
     private var currentTitles: List<String> = listOf(
         "Vault",
         "Favorites",
-        "Authenticator",
+        "OTP",
         "Cards",
         "Notes",
         "Generator",

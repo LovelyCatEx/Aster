@@ -14,7 +14,7 @@
 
     <string name="vault_tab_vault">Vault</string>
     <string name="vault_tab_favorites">Favorites</string>
-    <string name="vault_tab_authenticator">Authenticator</string>
+    <string name="vault_tab_authenticator">OTP</string>
     <string name="vault_tab_card">Cards</string>
     <string name="vault_tab_note">Notes</string>
     <string name="vault_tab_generator">Generator</string>

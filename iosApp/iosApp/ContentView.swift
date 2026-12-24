@@ -21,7 +21,7 @@ struct ComposeView: UIViewControllerRepresentable {
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var tabTitles: [String] = [
-        "Vault", "Favorites", "Authenticator", "Cards", "Notes", "Generator", "Settings",
+        "Vault", "Favorites", "OTP", "Cards", "Notes", "Generator", "Settings",
     ]
     @State private var selectedTab: Int = 0
     @State private var tabBarVisible: Bool = false
