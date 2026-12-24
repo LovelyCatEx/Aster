@@ -20,6 +20,7 @@
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/dsl/` | DSL 解析器与类型定义模型 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/otp/` | TOTP 生成与 otpauth URI 解析 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/generator/` | 随机密码与口令生成、熵估计与强度等级 |
+| `core/src/commonMain/kotlin/com/lovelycatv/aster/backup/` | `.asterbackup` 备份格式、导出与导入服务、文件读写平台能力 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/autofill/` | 自动填充字段映射与平台能力接口 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/common/` | 跨模块共享的通用数据模型、静态数据与通用算法工具 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/util/` | 跨平台通用工具与平台相关能力的接口声明 |

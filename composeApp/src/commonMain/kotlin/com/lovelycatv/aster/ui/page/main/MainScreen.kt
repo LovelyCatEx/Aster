@@ -348,6 +348,7 @@ internal fun MainScreen(
                     2 -> GeneratorScreen(onCopied = { showMessage(generatedCopiedMessage) })
 
                     else -> SettingsHost(
+                        vaultId = state.vaultId,
                         vaultName = state.vaultName,
                         itemCount = state.totalCount,
                         onManageVaults = onManageVaults,

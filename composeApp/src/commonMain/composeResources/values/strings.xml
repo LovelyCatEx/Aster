@@ -138,10 +138,20 @@
     <string name="settings_your_data">Data</string>
     <string name="settings_personal_vault">Personal vault</string>
     <string name="settings_personal_vault_items">%1$d items</string>
-    <string name="settings_import_export">Import / export</string>
     <string name="settings_backup_sync">Backup &amp; sync</string>
     <string name="settings_backup_up_to_date">Up to date</string>
     <string name="settings_help_support">Help &amp; support</string>
     <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_version_note">Vault 1.0.0</string>
+
+    <string name="settings_backup_export">Export backup</string>
+    <string name="settings_backup_import">Import backup</string>
+    <string name="backup_export_title">Export backup</string>
+    <string name="backup_export_success">Backup saved as %1$s</string>
+    <string name="backup_export_failed">Backup could not be saved.</string>
+    <string name="backup_import_title">Import backup</string>
+    <string name="backup_import_success">Imported %1$d items into %2$d vaults</string>
+    <string name="backup_import_invalid_file">The file is not a valid Aster backup.</string>
+    <string name="backup_import_unsupported_version">The backup was created by a newer version of the app.</string>
+    <string name="backup_import_empty">The backup contains no vaults.</string>
 </resources>

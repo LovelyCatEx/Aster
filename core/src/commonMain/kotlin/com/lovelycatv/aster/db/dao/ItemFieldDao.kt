@@ -15,6 +15,9 @@ interface ItemFieldDao {
     @Query("SELECT * FROM item_field WHERE item_id IN (:itemIds)")
     fun observeByItemIds(itemIds: List<String>): Flow<List<ItemFieldEntity>>
 
+    @Query("SELECT * FROM item_field WHERE item_id IN (:itemIds)")
+    suspend fun allByItemIds(itemIds: List<String>): List<ItemFieldEntity>
+
     @Query("SELECT * FROM item_field WHERE item_id = :itemId")
     fun observeByItemId(itemId: String): Flow<List<ItemFieldEntity>>
 

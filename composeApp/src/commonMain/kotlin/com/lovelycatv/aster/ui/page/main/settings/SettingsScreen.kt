@@ -24,14 +24,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.lovelycatv.aster.backup.BackupImportResult
 import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.backup_export_failed
+import com.lovelycatv.aster.resources.backup_export_success
+import com.lovelycatv.aster.resources.backup_export_title
+import com.lovelycatv.aster.resources.backup_import_empty
+import com.lovelycatv.aster.resources.backup_import_invalid_file
+import com.lovelycatv.aster.resources.backup_import_success
+import com.lovelycatv.aster.resources.backup_import_title
+import com.lovelycatv.aster.resources.backup_import_unsupported_version
 import com.lovelycatv.aster.resources.settings_appearance
 import com.lovelycatv.aster.resources.settings_appearance_dark
 import com.lovelycatv.aster.resources.settings_appearance_dialog_subtitle
@@ -47,6 +57,8 @@ import com.lovelycatv.aster.resources.auto_lock_never
 import com.lovelycatv.aster.resources.settings_autofill
 import com.lovelycatv.aster.resources.settings_autofill_open_settings
 import com.lovelycatv.aster.resources.settings_autofill_unsupported
+import com.lovelycatv.aster.resources.settings_backup_export
+import com.lovelycatv.aster.resources.settings_backup_import
 import com.lovelycatv.aster.resources.settings_backup_sync
 import com.lovelycatv.aster.resources.settings_backup_up_to_date
 import com.lovelycatv.aster.resources.settings_coming_soon_message
@@ -54,7 +66,6 @@ import com.lovelycatv.aster.resources.settings_coming_soon_title
 import com.lovelycatv.aster.resources.settings_dialog_cancel
 import com.lovelycatv.aster.resources.settings_dialog_confirm
 import com.lovelycatv.aster.resources.settings_help_support
-import com.lovelycatv.aster.resources.settings_import_export
 import com.lovelycatv.aster.resources.settings_language
 import com.lovelycatv.aster.resources.settings_language_cancel
 import com.lovelycatv.aster.resources.settings_language_chinese
@@ -79,7 +90,9 @@ import com.lovelycatv.aster.ui.component.icon.ShieldIcon
 import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
 
 @Composable
 internal fun SettingsScreen(
@@ -90,11 +103,16 @@ internal fun SettingsScreen(
     onSelectAutoLock: (String) -> Unit = {},
     onEnableAutofill: () -> Unit = {},
     onManageVaults: () -> Unit = {},
+    onExportBackup: suspend () -> String? = { null },
+    onPickBackup: suspend () -> String? = { null },
+    onImportBackup: suspend (String) -> BackupImportResult = { BackupImportResult.InvalidFile },
 ) {
+    val scope = rememberCoroutineScope()
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
     var showAutoLockDialog by remember { mutableStateOf(false) }
     var showComingSoonDialog by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<BackupNotice?>(null) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -145,8 +163,29 @@ internal fun SettingsScreen(
                 )
                 SettingsRow(
                     icon = { DocumentIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
-                    label = stringResource(Res.string.settings_import_export),
-                    onClick = { showComingSoonDialog = true },
+                    label = stringResource(Res.string.settings_backup_export),
+                    onClick = {
+                        scope.launch {
+                            val fileName = onExportBackup()
+                            notice = if (fileName == null) BackupNotice.ExportFailed else BackupNotice.Exported(fileName)
+                        }
+                    },
+                )
+                SettingsRow(
+                    icon = { DocumentIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
+                    label = stringResource(Res.string.settings_backup_import),
+                    onClick = {
+                        scope.launch {
+                            val content = onPickBackup() ?: return@launch
+                            val result = onImportBackup(content)
+                            notice = when (result) {
+                                is BackupImportResult.Success ->
+                                    BackupNotice.Imported(result.vaultNames.size, result.itemCount)
+
+                                else -> BackupNotice.ImportFailed(result)
+                            }
+                        }
+                    },
                 )
                 SettingsRow(
                     icon = { ShieldIcon(iconSize = 24.dp, tint = LocalContentColor.current, checked = true) },
@@ -193,6 +232,14 @@ internal fun SettingsScreen(
                 message = stringResource(Res.string.settings_coming_soon_message),
                 confirmLabel = stringResource(Res.string.settings_dialog_confirm),
                 onConfirm = { showComingSoonDialog = false },
+            )
+        }
+        notice?.let { current ->
+            AsterMessageDialog(
+                title = backupNoticeTitle(current),
+                message = backupNoticeMessage(current),
+                confirmLabel = stringResource(Res.string.settings_dialog_confirm),
+                onConfirm = { notice = null },
             )
         }
     }
@@ -407,5 +454,39 @@ private fun SettingsScreenPreview() {
             state = previewSettingsState,
             modifier = Modifier.fillMaxSize(),
         )
+    }
+}
+
+// 数据区的备份提示，导出与导入各自对应一条文案
+private sealed interface BackupNotice {
+    // 导出成功，携带保存后的文件名
+    data class Exported(val fileName: String) : BackupNotice
+
+    // 导入成功，携带新建库数量与条目总数
+    data class Imported(val vaultCount: Int, val itemCount: Int) : BackupNotice
+
+    // 导出失败
+    data object ExportFailed : BackupNotice
+
+    // 导入失败，携带服务返回的原因
+    data class ImportFailed(val result: BackupImportResult) : BackupNotice
+}
+
+@Composable
+private fun backupNoticeTitle(notice: BackupNotice): String = when (notice) {
+    is BackupNotice.Imported, is BackupNotice.ImportFailed -> stringResource(Res.string.backup_import_title)
+    else -> stringResource(Res.string.backup_export_title)
+}
+
+@Composable
+private fun backupNoticeMessage(notice: BackupNotice): String = when (notice) {
+    is BackupNotice.Exported -> stringResource(Res.string.backup_export_success, notice.fileName)
+    BackupNotice.ExportFailed -> stringResource(Res.string.backup_export_failed)
+    is BackupNotice.Imported -> stringResource(Res.string.backup_import_success, notice.itemCount, notice.vaultCount)
+    is BackupNotice.ImportFailed -> when (notice.result) {
+        BackupImportResult.InvalidFile -> stringResource(Res.string.backup_import_invalid_file)
+        BackupImportResult.UnsupportedVersion -> stringResource(Res.string.backup_import_unsupported_version)
+        BackupImportResult.EmptyBackup -> stringResource(Res.string.backup_import_empty)
+        is BackupImportResult.Success -> ""
     }
 }
