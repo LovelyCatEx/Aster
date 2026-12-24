@@ -69,6 +69,7 @@ import com.lovelycatv.aster.generator.PasswordSpec
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_editor_edit_item
+import com.lovelycatv.aster.resources.vault_editor_email_invalid
 import com.lovelycatv.aster.resources.vault_editor_generate_password
 import com.lovelycatv.aster.resources.vault_editor_item_name
 import com.lovelycatv.aster.resources.vault_editor_new_item
@@ -94,6 +95,7 @@ import com.lovelycatv.aster.ui.component.icon.GlobeIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.LockIcon
+import com.lovelycatv.aster.ui.component.icon.MailIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.PersonIcon
 import com.lovelycatv.aster.ui.component.icon.QrCodeIcon
@@ -157,6 +159,7 @@ internal fun ItemEditorScreen(
     } else {
         null
     }
+    val emailInvalidMessage = stringResource(Res.string.vault_editor_email_invalid)
 
     Scaffold(
         modifier = modifier,
@@ -243,7 +246,13 @@ internal fun ItemEditorScreen(
                         onValueChange = { value ->
                             values = applyFieldValue(schema.typeId, field.key, value, values)
                         },
-                        error = if (isTotpSecret) totpSecretError else null,
+                        error = when {
+                            isTotpSecret -> totpSecretError
+                            field.kind == SchemaFieldKind.EMAIL &&
+                                !isFieldValueValid(field, values[field.key].orEmpty()) -> emailInvalidMessage
+
+                            else -> null
+                        },
                         referenceTitle = referenceTitle,
                         leading = fieldLeadingIcon(
                             field = field,
@@ -333,6 +342,10 @@ private fun fieldLeadingIcon(
 
         field.kind == SchemaFieldKind.URL -> {
             { GlobeIcon(iconSize = 24.dp, tint = tint) }
+        }
+
+        field.kind == SchemaFieldKind.EMAIL -> {
+            { MailIcon(iconSize = 24.dp, tint = tint) }
         }
 
         field.kind == SchemaFieldKind.MULTILINE || field.kind == SchemaFieldKind.NUMBER -> {
@@ -771,6 +784,7 @@ private fun isFieldValueValid(
         }
 
         field.kind == SchemaFieldKind.NUMBER -> value.all(Char::isDigit)
+        field.kind == SchemaFieldKind.EMAIL -> EMAIL_PATTERN.matches(value.trim())
         field.kind == SchemaFieldKind.PHONE -> {
             value.startsWith("+") &&
                 value.drop(1).all(Char::isDigit) &&
@@ -816,6 +830,9 @@ private fun storedFieldValue(
 
 // 支付卡号长度上限为 19 位（ISO/IEC 7812），展示按 4 位分组由 CardNumberTransformation 生成
 private const val CARD_NUMBER_MAX_DIGITS = 19
+
+// 邮箱只校验常见写法：单层 @、域名带点、无空白字符
+private val EMAIL_PATTERN = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
 
 private class CardNumberTransformation(private val revealed: Boolean) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {

@@ -46,6 +46,7 @@
     <string name="vault_editor_save_button">Save %1$s</string>
     <string name="vault_editor_reference_placeholder">Reference %1$s</string>
     <string name="vault_editor_totp_secret_invalid">Secret must be Base32 or a valid otpauth link.</string>
+    <string name="vault_editor_email_invalid">Email address format is invalid.</string>
     <string name="vault_scanner_title">Scan QR code</string>
     <string name="vault_scanner_permission_denied">Camera permission is required to scan QR codes.</string>
     <string name="vault_scanner_invalid_code">The QR code is not a valid otpauth link.</string>

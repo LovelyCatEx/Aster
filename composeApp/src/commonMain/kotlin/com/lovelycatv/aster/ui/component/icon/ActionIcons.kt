@@ -259,6 +259,22 @@ fun GlobeIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun MailIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(3.5f * u, 5.5f * u),
+            size = Size(17f * u, 13f * u),
+            cornerRadius = CornerRadius(2.5f * u, 2.5f * u),
+            style = s,
+        )
+        drawLine(tint, Offset(4.5f * u, 8f * u), Offset(12f * u, 13f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(19.5f * u, 8f * u), Offset(12f * u, 13f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
 fun QrCodeIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
     IconCanvas(iconSize, modifier) { u ->
         val s = iconStroke(u, 1.8f)

@@ -46,6 +46,7 @@
     <string name="vault_editor_save_button">保存%1$s</string>
     <string name="vault_editor_reference_placeholder">引用 %1$s</string>
     <string name="vault_editor_totp_secret_invalid">密钥须为 Base32 编码或有效的 otpauth 链接。</string>
+    <string name="vault_editor_email_invalid">邮箱地址格式不正确</string>
     <string name="vault_scanner_title">扫描二维码</string>
     <string name="vault_scanner_permission_denied">需要相机权限才能扫描二维码。</string>
     <string name="vault_scanner_invalid_code">二维码不是有效的 otpauth 链接。</string>
