@@ -13,7 +13,7 @@ paths:
 
 - `ui/theme/`：只放主题配置（`AsterTheme`：完整 Material 3 色彩角色、默认 `Shapes` 与 `Typography`），不依赖其它界面层，不新建 token 对象。
 - `ui/component/`：跨页面复用的通用组件，命名描述 UI 语义，不使用业务或页面词汇，不放业务数据；自绘图标集中在 `ui/component/icon/`。
-- `ui/page/` 固定为一个根加四个页面目录。`root/` 是应用根：`AppRoot` 按类型定义就绪状态与当前库解锁状态在引导、解锁与主界面之间切换，`RootHost` 用 `NavDisplay` 承载根级路由（主界面、保险库管理与切换未解锁库的解锁页）。`onboarding/`（无库引导）、`unlock/`（解锁与主密码弹窗）、`main/`（主界面）、`vaultmanage/`（保险库管理）与根平级；`main/` 下的 `vault`、`favorites`、`generator`、`settings` 是四个子页面，`item` 放条目详情与编辑，`folder` 放文件夹的命名、选择与删除弹窗，`MainHost` 承载主界面内部的返回栈，子页面不进入根级路由。
+- `ui/page/` 固定为一个根加四个页面目录。`root/` 是应用根：`AppRoot` 按类型定义就绪状态与当前库解锁状态在引导、解锁与主界面之间切换，`RootHost` 用 `NavDisplay` 承载根级路由（主界面、保险库管理与切换未解锁库的解锁页）。`onboarding/`（无库引导）、`unlock/`（解锁与主密码弹窗）、`main/`（主界面）、`vaultmanage/`（保险库管理）与根平级；`main/` 下的 `vault`、`favorites`、`typeitems`、`generator`、`settings` 是五个子页面，`typeitems` 展示按文件夹路径展平分组后的指定类型条目，`item` 放条目详情与编辑，`folder` 放文件夹的命名、选择与删除弹窗，`MainHost` 承载主界面内部的返回栈，子页面不进入根级路由。
 
 ## 页面组织
 

@@ -14,6 +14,9 @@
 
     <string name="vault_tab_vault">保险库</string>
     <string name="vault_tab_favorites">收藏</string>
+    <string name="vault_tab_authenticator">验证器</string>
+    <string name="vault_tab_card">银行卡</string>
+    <string name="vault_tab_note">笔记</string>
     <string name="vault_tab_generator">生成器</string>
     <string name="vault_tab_settings">设置</string>
     <string name="vault_tab_favorites_description">收藏的条目显示在此。</string>

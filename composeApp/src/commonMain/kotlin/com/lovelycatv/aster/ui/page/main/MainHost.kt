@@ -65,7 +65,7 @@ private sealed interface FolderNameTarget {
     data class Rename(val folderId: Long, val name: String) : FolderNameTarget
 }
 
-// 主界面自身的返回栈：四个子页面的容器与条目详情、条目编辑、文件夹内容
+// 主界面自身的返回栈：五个子页面的容器与条目详情、条目编辑、文件夹内容
 @Composable
 internal fun MainHost(
     homeState: VaultHomeUiState,

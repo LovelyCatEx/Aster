@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.i18n.AppLocale
+import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import com.lovelycatv.aster.dsl.InternalTypeIds
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
@@ -61,16 +62,22 @@ import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.resources.vault_selection_count
 import com.lovelycatv.aster.resources.vault_selection_delete_message
 import com.lovelycatv.aster.resources.vault_sort_title
+import com.lovelycatv.aster.resources.vault_tab_authenticator
+import com.lovelycatv.aster.resources.vault_tab_card
 import com.lovelycatv.aster.resources.vault_tab_favorites
 import com.lovelycatv.aster.resources.vault_tab_generator
+import com.lovelycatv.aster.resources.vault_tab_note
 import com.lovelycatv.aster.resources.vault_tab_settings
 import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.SystemBackHandler
 import com.lovelycatv.aster.ui.component.AsterConfirmDialog
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.AddIcon
+import com.lovelycatv.aster.ui.component.icon.CardIcon
 import com.lovelycatv.aster.ui.component.icon.CheckIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
+import com.lovelycatv.aster.ui.component.icon.ClockIcon
+import com.lovelycatv.aster.ui.component.icon.DocumentIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.LockIcon
 import com.lovelycatv.aster.ui.component.icon.MoreIcon
@@ -82,6 +89,7 @@ import com.lovelycatv.aster.ui.component.icon.TrashIcon
 import com.lovelycatv.aster.ui.page.main.favorites.FavoritesScreen
 import com.lovelycatv.aster.ui.page.main.generator.GeneratorScreen
 import com.lovelycatv.aster.ui.page.main.settings.SettingsHost
+import com.lovelycatv.aster.ui.page.main.typeitems.VaultTypeItemsScreen
 import com.lovelycatv.aster.ui.page.main.vault.VaultHomePage
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlinx.coroutines.launch
@@ -132,9 +140,20 @@ internal fun MainScreen(
         }
     }
     val favoritesTitle = stringResource(Res.string.vault_tab_favorites)
+    val authenticatorTitle = stringResource(Res.string.vault_tab_authenticator)
+    val cardTitle = stringResource(Res.string.vault_tab_card)
+    val noteTitle = stringResource(Res.string.vault_tab_note)
     val generatorTitle = stringResource(Res.string.vault_tab_generator)
     val settingsTitle = stringResource(Res.string.vault_tab_settings)
-    val titles = listOf(state.vaultName, favoritesTitle, generatorTitle, settingsTitle)
+    val titles = listOf(
+        state.vaultName,
+        favoritesTitle,
+        authenticatorTitle,
+        cardTitle,
+        noteTitle,
+        generatorTitle,
+        settingsTitle,
+    )
     // 选择模式与选中集合分开记录，从菜单进入选择模式时可以没有任何选中项
     val selectedItems = state.items.filter { item -> item.id in selectedIds }
     val allSelectedFavorite = selectedItems.isNotEmpty() && selectedItems.all { item -> item.favorite }
@@ -386,7 +405,28 @@ internal fun MainScreen(
                         onOrderChange = { order -> pendingOrder = order },
                     )
 
-                    2 -> GeneratorScreen(onCopied = { showMessage(generatedCopiedMessage) })
+                    2 -> VaultTypeItemsScreen(
+                        items = state.items,
+                        typeId = BuiltinTypeIds.TOTP,
+                        onItemClick = openItem,
+                        onOtpCopied = showOtpCopied,
+                    )
+
+                    3 -> VaultTypeItemsScreen(
+                        items = state.items,
+                        typeId = BuiltinTypeIds.BANK_CARD,
+                        onItemClick = openItem,
+                        onOtpCopied = showOtpCopied,
+                    )
+
+                    4 -> VaultTypeItemsScreen(
+                        items = state.items,
+                        typeId = BuiltinTypeIds.NOTE,
+                        onItemClick = openItem,
+                        onOtpCopied = showOtpCopied,
+                    )
+
+                    5 -> GeneratorScreen(onCopied = { showMessage(generatedCopiedMessage) })
 
                     else -> SettingsHost(
                         vaultId = state.vaultId,
@@ -436,7 +476,7 @@ internal fun MainScreen(
     }
 }
 
-private const val VaultTabCount = 4
+private const val VaultTabCount = 7
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -496,11 +536,17 @@ private fun VaultNavigationBar(
 ) {
     val vaultLabel = stringResource(Res.string.vault_tab_vault)
     val favoritesLabel = stringResource(Res.string.vault_tab_favorites)
+    val authenticatorLabel = stringResource(Res.string.vault_tab_authenticator)
+    val cardLabel = stringResource(Res.string.vault_tab_card)
+    val noteLabel = stringResource(Res.string.vault_tab_note)
     val generatorLabel = stringResource(Res.string.vault_tab_generator)
     val settingsLabel = stringResource(Res.string.vault_tab_settings)
     val items = listOf(
         vaultLabel to @Composable { tint: Color -> NavVaultIcon(iconSize = 24.dp, tint = tint) },
         favoritesLabel to @Composable { tint: Color -> NavFavoritesIcon(iconSize = 24.dp, tint = tint) },
+        authenticatorLabel to @Composable { tint: Color -> ClockIcon(iconSize = 24.dp, tint = tint) },
+        cardLabel to @Composable { tint: Color -> CardIcon(iconSize = 24.dp, tint = tint) },
+        noteLabel to @Composable { tint: Color -> DocumentIcon(iconSize = 24.dp, tint = tint) },
         generatorLabel to @Composable { tint: Color -> KeyIcon(iconSize = 24.dp, tint = tint) },
         settingsLabel to @Composable { tint: Color -> NavSettingsIcon(iconSize = 24.dp, tint = tint) },
     )

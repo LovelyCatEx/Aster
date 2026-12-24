@@ -19,8 +19,11 @@ import com.lovelycatv.aster.db.service.PreferenceService
 import com.lovelycatv.aster.db.service.VaultService
 import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_tab_authenticator
+import com.lovelycatv.aster.resources.vault_tab_card
 import com.lovelycatv.aster.resources.vault_tab_favorites
 import com.lovelycatv.aster.resources.vault_tab_generator
+import com.lovelycatv.aster.resources.vault_tab_note
 import com.lovelycatv.aster.resources.vault_tab_settings
 import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.page.main.MainScreen
@@ -53,6 +56,9 @@ fun App(fixedTabIndex: Int? = null) {
             listOf(
                 getString(Res.string.vault_tab_vault),
                 getString(Res.string.vault_tab_favorites),
+                getString(Res.string.vault_tab_authenticator),
+                getString(Res.string.vault_tab_card),
+                getString(Res.string.vault_tab_note),
                 getString(Res.string.vault_tab_generator),
                 getString(Res.string.vault_tab_settings),
             ),
