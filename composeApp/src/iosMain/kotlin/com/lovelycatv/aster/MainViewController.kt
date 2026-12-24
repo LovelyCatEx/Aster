@@ -14,5 +14,6 @@ fun MainViewController(tabIndex: Int): UIViewController {
             modules(appModule(createAsterDatabase()))
         }
     }
-    return ComposeUIViewController { App(fixedTabIndex = tabIndex) }
+    // 负值表示不使用原生底部栏，整页由 Compose 绘制底部栏
+    return ComposeUIViewController { App(fixedTabIndex = tabIndex.takeIf { it >= 0 }) }
 }

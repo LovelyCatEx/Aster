@@ -19,6 +19,7 @@ import com.lovelycatv.aster.otp.TotpGenerator
 import com.lovelycatv.aster.otp.TotpSpec
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_host_category_all
+import com.lovelycatv.aster.resources.vault_home_favorites
 import com.lovelycatv.aster.resources.vault_host_folder
 import com.lovelycatv.aster.resources.vault_host_network_other
 import com.lovelycatv.aster.resources.vault_host_network_unionpay
@@ -28,10 +29,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import org.jetbrains.compose.resources.stringResource
 
+// 库页的分类筛选：全部条目、收藏条目或某个条目类型
+internal sealed interface VaultCategoryFilter {
+    // 不做分类筛选
+    data object All : VaultCategoryFilter
+
+    // 只保留收藏条目
+    data object Favorites : VaultCategoryFilter
+
+    // 只保留指定类型的条目
+    data class Type(val typeId: String) : VaultCategoryFilter
+}
+
 internal data class VaultCategoryUi(
     val label: String,
     val count: Int,
-    val typeId: String?,
+    val filter: VaultCategoryFilter,
 )
 
 // 文件夹条目在类型定义之外，使用固定的文件夹图标名
@@ -40,6 +53,7 @@ private const val FOLDER_ICON = "folder"
 // 由界面层解析后的文案，mapper 不依赖 Compose 资源
 internal data class VaultHomeTexts(
     val categoryAll: String,
+    val favorites: String,
     val oneTimePassword: String,
     val networkUnionPay: String,
     val networkOther: String,
@@ -143,6 +157,7 @@ internal fun rememberVaultHomeState(
 @Composable
 private fun rememberVaultHomeTexts(): VaultHomeTexts = VaultHomeTexts(
     categoryAll = stringResource(Res.string.vault_host_category_all),
+    favorites = stringResource(Res.string.vault_home_favorites),
     oneTimePassword = stringResource(Res.string.vault_host_one_time_password),
     networkUnionPay = stringResource(Res.string.vault_host_network_unionpay),
     networkOther = stringResource(Res.string.vault_host_network_other),
@@ -164,13 +179,20 @@ internal object VaultHomeUiMapper {
             vaultName = vaultName,
             totalCount = details.size,
             categories = buildList {
-                add(VaultCategoryUi(label = texts.categoryAll, count = details.size, typeId = null))
+                add(VaultCategoryUi(label = texts.categoryAll, count = details.size, filter = VaultCategoryFilter.All))
+                add(
+                    VaultCategoryUi(
+                        label = texts.favorites,
+                        count = details.count { detail -> detail.item.favorite },
+                        filter = VaultCategoryFilter.Favorites,
+                    ),
+                )
                 definitions.forEach { definition ->
                     add(
                         VaultCategoryUi(
                             label = definition.displayName,
                             count = details.count { it.item.typeId == definition.typeId },
-                            typeId = definition.typeId,
+                            filter = VaultCategoryFilter.Type(definition.typeId),
                         ),
                     )
                 }
@@ -282,12 +304,13 @@ internal val previewVaultHomeState = VaultHomeUiState(
     vaultName = "My vault",
     totalCount = 24,
     categories = listOf(
-        VaultCategoryUi("All", 24, typeId = null),
-        VaultCategoryUi("登录凭证", 12, typeId = BuiltinTypeIds.LOGIN),
-        VaultCategoryUi("验证器", 6, typeId = BuiltinTypeIds.TOTP),
-        VaultCategoryUi("银行卡", 4, typeId = BuiltinTypeIds.BANK_CARD),
-        VaultCategoryUi("安全笔记", 2, typeId = BuiltinTypeIds.NOTE),
-        VaultCategoryUi("身份信息", 0, typeId = BuiltinTypeIds.IDENTITY),
+        VaultCategoryUi("All", 24, filter = VaultCategoryFilter.All),
+        VaultCategoryUi("Favorites", 3, filter = VaultCategoryFilter.Favorites),
+        VaultCategoryUi("登录凭证", 12, filter = VaultCategoryFilter.Type(BuiltinTypeIds.LOGIN)),
+        VaultCategoryUi("验证器", 6, filter = VaultCategoryFilter.Type(BuiltinTypeIds.TOTP)),
+        VaultCategoryUi("银行卡", 4, filter = VaultCategoryFilter.Type(BuiltinTypeIds.BANK_CARD)),
+        VaultCategoryUi("安全笔记", 2, filter = VaultCategoryFilter.Type(BuiltinTypeIds.NOTE)),
+        VaultCategoryUi("身份信息", 0, filter = VaultCategoryFilter.Type(BuiltinTypeIds.IDENTITY)),
     ),
     items = listOf(
         VaultItemUi(

@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.i18n.AppLocale
-import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import com.lovelycatv.aster.dsl.InternalTypeIds
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
@@ -62,13 +61,6 @@ import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.resources.vault_selection_count
 import com.lovelycatv.aster.resources.vault_selection_delete_message
 import com.lovelycatv.aster.resources.vault_sort_title
-import com.lovelycatv.aster.resources.vault_tab_authenticator
-import com.lovelycatv.aster.resources.vault_tab_card
-import com.lovelycatv.aster.resources.vault_tab_favorites
-import com.lovelycatv.aster.resources.vault_tab_generator
-import com.lovelycatv.aster.resources.vault_tab_note
-import com.lovelycatv.aster.resources.vault_tab_settings
-import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.SystemBackHandler
 import com.lovelycatv.aster.ui.component.AsterConfirmDialog
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
@@ -81,14 +73,14 @@ import com.lovelycatv.aster.ui.component.icon.DocumentIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.LockIcon
 import com.lovelycatv.aster.ui.component.icon.MoreIcon
-import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
+import com.lovelycatv.aster.ui.component.icon.NavTrayIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.StarIcon
 import com.lovelycatv.aster.ui.component.icon.TrashIcon
-import com.lovelycatv.aster.ui.page.main.favorites.FavoritesScreen
 import com.lovelycatv.aster.ui.page.main.generator.GeneratorScreen
 import com.lovelycatv.aster.ui.page.main.settings.SettingsHost
+import com.lovelycatv.aster.ui.page.main.typeitems.VaultTrayScreen
 import com.lovelycatv.aster.ui.page.main.typeitems.VaultTypeItemsScreen
 import com.lovelycatv.aster.ui.page.main.vault.VaultHomePage
 import com.lovelycatv.aster.ui.theme.AsterTheme
@@ -110,12 +102,27 @@ internal fun MainScreen(
     onManageVaults: () -> Unit = {},
     fixedTabIndex: Int? = null,
 ) {
+    val trayMode = BottomBarConfig.effectiveTrayMode
+    val tabs = remember(trayMode) { MainTabs.of(trayMode) }
     val pagerState = rememberPagerState(
         initialPage = fixedTabIndex ?: 0,
-        pageCount = { VaultTabCount },
+        pageCount = { tabs.size },
     )
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    // 当前页面所属的 tab，页面越界时回落到库页
+    val currentTab = tabs.getOrNull(pagerState.currentPage) ?: MainTab.VAULT
+    // 收纳方式切换会改变 tab 集合，记录切换前所在 tab 以定位到同一 tab
+    var anchorTab by remember { mutableStateOf(currentTab) }
+    LaunchedEffect(pagerState.currentPage) {
+        tabs.getOrNull(pagerState.currentPage)?.let { tab -> anchorTab = tab }
+    }
+    LaunchedEffect(tabs) {
+        val index = tabs.indexOf(anchorTab)
+        if (index >= 0 && index != pagerState.currentPage) {
+            pagerState.scrollToPage(index)
+        }
+    }
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     var selectionMode by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf(false) }
@@ -125,7 +132,7 @@ internal fun MainScreen(
     var pendingDeleteIds by remember { mutableStateOf(emptySet<Long>()) }
     var showVaultSwitchSheet by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
+    var selectedCategory by remember { mutableStateOf<VaultCategoryFilter>(VaultCategoryFilter.All) }
     // 当前所在文件夹，0 表示顶层
     var currentFolderId by remember { mutableStateOf(0L) }
     // 切换保险库后回到顶层
@@ -139,21 +146,6 @@ internal fun MainScreen(
             currentFolderId = 0L
         }
     }
-    val favoritesTitle = stringResource(Res.string.vault_tab_favorites)
-    val authenticatorTitle = stringResource(Res.string.vault_tab_authenticator)
-    val cardTitle = stringResource(Res.string.vault_tab_card)
-    val noteTitle = stringResource(Res.string.vault_tab_note)
-    val generatorTitle = stringResource(Res.string.vault_tab_generator)
-    val settingsTitle = stringResource(Res.string.vault_tab_settings)
-    val titles = listOf(
-        state.vaultName,
-        favoritesTitle,
-        authenticatorTitle,
-        cardTitle,
-        noteTitle,
-        generatorTitle,
-        settingsTitle,
-    )
     // 选择模式与选中集合分开记录，从菜单进入选择模式时可以没有任何选中项
     val selectedItems = state.items.filter { item -> item.id in selectedIds }
     val allSelectedFavorite = selectedItems.isNotEmpty() && selectedItems.all { item -> item.favorite }
@@ -223,7 +215,7 @@ internal fun MainScreen(
         val current = state.items.map { item -> item.id }.filter { id -> id in pendingIds }
         if (current == order) pendingOrder = null
     }
-    LaunchedEffect(query, selectedCategoryTypeId) { pendingOrder = null }
+    LaunchedEffect(query, selectedCategory) { pendingOrder = null }
     // 切 tab 或切库后清空选择与排序状态，避免跨页面执行批量操作
     LaunchedEffect(pagerState.currentPage) {
         selectionMode = false
@@ -270,7 +262,8 @@ internal fun MainScreen(
                     title = when {
                         sortMode -> stringResource(Res.string.vault_sort_title)
                         selectionMode -> stringResource(Res.string.vault_selection_count, selectedIds.size)
-                        else -> titles[pagerState.currentPage]
+                        currentTab == MainTab.VAULT -> state.vaultName
+                        else -> mainTabLabel(currentTab)
                     },
                     navigationIcon = if (sortMode || selectionMode) {
                         {
@@ -281,7 +274,7 @@ internal fun MainScreen(
                     } else {
                         null
                     },
-                    onTitleClick = if (!sortMode && !selectionMode && pagerState.currentPage == 0) {
+                    onTitleClick = if (!sortMode && !selectionMode && currentTab == MainTab.VAULT) {
                         { showVaultSwitchSheet = true }
                     } else {
                         null
@@ -312,13 +305,13 @@ internal fun MainScreen(
                             }
 
                             else -> {
-                                if (pagerState.currentPage == 0) {
+                                if (currentTab == MainTab.VAULT) {
                                     IconButton(onClick = onLock) {
                                         LockIcon(iconSize = 24.dp, tint = LocalContentColor.current)
                                     }
                                 }
-                                // 条目列表所在的两个 tab 提供多选与排序入口
-                                if (pagerState.currentPage <= 1) {
+                                // 库页提供多选与排序入口
+                                if (currentTab == MainTab.VAULT) {
                                     Box {
                                         IconButton(onClick = { actionMenuExpanded = true }) {
                                             MoreIcon(iconSize = 24.dp, tint = LocalContentColor.current)
@@ -350,7 +343,7 @@ internal fun MainScreen(
                 )
             },
             floatingActionButton = {
-                if (pagerState.currentPage == 0 && !selectionMode && !sortMode) {
+                if (currentTab == MainTab.VAULT && !selectionMode && !sortMode) {
                     FloatingActionButton(onClick = { onAddClick(currentFolderId) }) {
                         AddIcon(iconSize = 24.dp, tint = LocalContentColor.current)
                     }
@@ -360,6 +353,7 @@ internal fun MainScreen(
                 if (fixedTabIndex == null && !selectionMode && !sortMode) {
                     VaultNavigationBar(
                         selectedIndex = pagerState.currentPage,
+                        tabs = tabs,
                         onSelect = { index ->
                             scope.launch { pagerState.animateScrollToPage(index) }
                         },
@@ -374,13 +368,13 @@ internal fun MainScreen(
                     .padding(innerPadding),
                 userScrollEnabled = fixedTabIndex == null && !selectionMode && !sortMode,
             ) { page ->
-                when (page) {
-                    0 -> VaultHomePage(
+                when (tabs.getOrNull(page)) {
+                    MainTab.VAULT -> VaultHomePage(
                         state = state,
                         query = query,
                         onQueryChange = { query = it },
-                        selectedCategoryTypeId = selectedCategoryTypeId,
-                        onSelectCategory = { selectedCategoryTypeId = it },
+                        selectedCategory = selectedCategory,
+                        onSelectCategory = { selectedCategory = it },
                         currentFolderId = currentFolderId,
                         onFolderClick = { folderId -> currentFolderId = folderId },
                         onItemClick = openItem,
@@ -393,42 +387,22 @@ internal fun MainScreen(
                         onOrderChange = { order -> pendingOrder = order },
                     )
 
-                    1 -> FavoritesScreen(
-                        items = state.items.filter { item -> item.favorite },
-                        onItemClick = openFavoriteItem,
-                        onOtpCopied = showOtpCopied,
-                        onItemLongClick = onItemLongClick,
-                        selectedIds = selectedIds,
-                        onItemSelectToggle = onItemSelectToggle,
-                        sortMode = sortMode,
-                        order = pendingOrder,
-                        onOrderChange = { order -> pendingOrder = order },
-                    )
-
-                    2 -> VaultTypeItemsScreen(
+                    MainTab.AUTHENTICATOR, MainTab.CARD, MainTab.NOTE -> VaultTypeItemsScreen(
                         items = state.items,
-                        typeId = BuiltinTypeIds.TOTP,
+                        typeId = tabs.getOrNull(page)?.typeId.orEmpty(),
                         onItemClick = openItem,
                         onOtpCopied = showOtpCopied,
                     )
 
-                    3 -> VaultTypeItemsScreen(
+                    MainTab.TRAY -> VaultTrayScreen(
                         items = state.items,
-                        typeId = BuiltinTypeIds.BANK_CARD,
                         onItemClick = openItem,
                         onOtpCopied = showOtpCopied,
                     )
 
-                    4 -> VaultTypeItemsScreen(
-                        items = state.items,
-                        typeId = BuiltinTypeIds.NOTE,
-                        onItemClick = openItem,
-                        onOtpCopied = showOtpCopied,
-                    )
+                    MainTab.GENERATOR -> GeneratorScreen(onCopied = { showMessage(generatedCopiedMessage) })
 
-                    5 -> GeneratorScreen(onCopied = { showMessage(generatedCopiedMessage) })
-
-                    else -> SettingsHost(
+                    MainTab.SETTINGS, null -> SettingsHost(
                         vaultId = state.vaultId,
                         vaultName = state.vaultName,
                         itemCount = state.totalCount,
@@ -475,8 +449,6 @@ internal fun MainScreen(
         }
     }
 }
-
-private const val VaultTabCount = 7
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -532,33 +504,32 @@ private fun VaultSwitchSheet(
 @Composable
 private fun VaultNavigationBar(
     selectedIndex: Int,
+    tabs: List<MainTab>,
     onSelect: (Int) -> Unit,
 ) {
-    val vaultLabel = stringResource(Res.string.vault_tab_vault)
-    val favoritesLabel = stringResource(Res.string.vault_tab_favorites)
-    val authenticatorLabel = stringResource(Res.string.vault_tab_authenticator)
-    val cardLabel = stringResource(Res.string.vault_tab_card)
-    val noteLabel = stringResource(Res.string.vault_tab_note)
-    val generatorLabel = stringResource(Res.string.vault_tab_generator)
-    val settingsLabel = stringResource(Res.string.vault_tab_settings)
-    val items = listOf(
-        vaultLabel to @Composable { tint: Color -> NavVaultIcon(iconSize = 24.dp, tint = tint) },
-        favoritesLabel to @Composable { tint: Color -> NavFavoritesIcon(iconSize = 24.dp, tint = tint) },
-        authenticatorLabel to @Composable { tint: Color -> ClockIcon(iconSize = 24.dp, tint = tint) },
-        cardLabel to @Composable { tint: Color -> CardIcon(iconSize = 24.dp, tint = tint) },
-        noteLabel to @Composable { tint: Color -> DocumentIcon(iconSize = 24.dp, tint = tint) },
-        generatorLabel to @Composable { tint: Color -> KeyIcon(iconSize = 24.dp, tint = tint) },
-        settingsLabel to @Composable { tint: Color -> NavSettingsIcon(iconSize = 24.dp, tint = tint) },
-    )
     NavigationBar {
-        items.forEachIndexed { index, (label, icon) ->
+        tabs.forEachIndexed { index, tab ->
             NavigationBarItem(
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
-                icon = { icon(LocalContentColor.current) },
-                label = { Text(text = label) },
+                icon = { NavTabIcon(tab) },
+                label = { Text(text = mainTabLabel(tab)) },
             )
         }
+    }
+}
+
+@Composable
+private fun NavTabIcon(tab: MainTab) {
+    val tint = LocalContentColor.current
+    when (tab) {
+        MainTab.VAULT -> NavVaultIcon(iconSize = 24.dp, tint = tint)
+        MainTab.AUTHENTICATOR -> ClockIcon(iconSize = 24.dp, tint = tint)
+        MainTab.CARD -> CardIcon(iconSize = 24.dp, tint = tint)
+        MainTab.NOTE -> DocumentIcon(iconSize = 24.dp, tint = tint)
+        MainTab.TRAY -> NavTrayIcon(iconSize = 24.dp, tint = tint)
+        MainTab.GENERATOR -> KeyIcon(iconSize = 24.dp, tint = tint)
+        MainTab.SETTINGS -> NavSettingsIcon(iconSize = 24.dp, tint = tint)
     }
 }
 

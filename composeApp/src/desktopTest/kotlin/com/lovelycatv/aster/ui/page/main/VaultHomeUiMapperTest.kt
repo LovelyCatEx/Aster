@@ -29,6 +29,7 @@ class VaultHomeUiMapperTest {
 
     private val texts = VaultHomeTexts(
         categoryAll = "All",
+        favorites = "Favorites",
         oneTimePassword = "One-time password",
         networkUnionPay = "UnionPay",
         networkOther = "Other",
@@ -79,14 +80,21 @@ class VaultHomeUiMapperTest {
 
             assertEquals("默认保险库", state.vaultName)
             assertEquals(2, state.totalCount)
-            assertEquals(listOf(2, 1, 0, 1), state.categories.map { it.count })
+            assertEquals(listOf(2, 0, 1, 0, 1), state.categories.map { it.count })
             assertEquals(
-                listOf(null, BuiltinTypeIds.LOGIN, BuiltinTypeIds.TOTP, BuiltinTypeIds.BANK_CARD),
-                state.categories.map { it.typeId },
+                listOf(
+                    VaultCategoryFilter.All,
+                    VaultCategoryFilter.Favorites,
+                    VaultCategoryFilter.Type(BuiltinTypeIds.LOGIN),
+                    VaultCategoryFilter.Type(BuiltinTypeIds.TOTP),
+                    VaultCategoryFilter.Type(BuiltinTypeIds.BANK_CARD),
+                ),
+                state.categories.map { it.filter },
             )
             assertEquals(
                 listOf(
                     "All",
+                    "Favorites",
                     "{{schema.aster.login.name}}",
                     "{{schema.aster.totp.name}}",
                     "{{schema.aster.bank_card.name}}",

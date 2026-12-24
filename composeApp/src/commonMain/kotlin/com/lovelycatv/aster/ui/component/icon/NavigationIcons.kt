@@ -56,6 +56,23 @@ fun NavFavoritesIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun NavTrayIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.7f)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(4f * u, 5.5f * u),
+            size = Size(16f * u, 13f * u),
+            cornerRadius = CornerRadius(2.5f * u, 2.5f * u),
+            style = s,
+        )
+        // 盒口横线与居中提手，用于与普通方框区分
+        drawLine(tint, Offset(4.2f * u, 12f * u), Offset(19.8f * u, 12f * u), s.width, StrokeCap.Round)
+        drawLine(tint, Offset(9.5f * u, 15f * u), Offset(14.5f * u, 15f * u), s.width, StrokeCap.Round)
+    }
+}
+
+@Composable
 fun NavSettingsIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
     IconCanvas(iconSize, modifier) { u ->
         val s = iconStroke(u, 1.7f)

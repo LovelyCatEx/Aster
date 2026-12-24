@@ -6,10 +6,8 @@ package com.lovelycatv.aster.ui
 object IosTabTitles {
     private var currentTitles: List<String> = listOf(
         "Vault",
-        "Favorites",
         "OTP",
-        "Cards",
-        "Notes",
+        "Tray",
         "Generator",
         "Settings",
     )

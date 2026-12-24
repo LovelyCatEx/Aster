@@ -10,6 +10,7 @@ import com.lovelycatv.aster.backup.pickBackupFile
 import com.lovelycatv.aster.backup.saveBackupFile
 import com.lovelycatv.aster.db.service.PreferenceService
 import com.lovelycatv.aster.i18n.AppLocale
+import com.lovelycatv.aster.ui.page.main.BottomBarConfig
 import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.util.currentTimeMillis
@@ -53,6 +54,23 @@ internal fun SettingsHost(
             scope.launch {
                 preferenceService.putString(AutoLockTimeout.PREFERENCE_KEY, tag)
                 AutoLockTimeout.apply(tag)
+            }
+        },
+        onSelectBottomBarStyle = { tag ->
+            scope.launch {
+                BottomBarConfig.applyStyle(tag)
+                // 样式与收纳方式可能被同时改写，一并写入数据库
+                preferenceService.putString(BottomBarConfig.STYLE_PREFERENCE_KEY, BottomBarConfig.style)
+                preferenceService.putString(
+                    BottomBarConfig.TRAY_MODE_PREFERENCE_KEY,
+                    BottomBarConfig.trayMode,
+                )
+            }
+        },
+        onSelectTrayMode = { tag ->
+            scope.launch {
+                BottomBarConfig.applyTrayMode(tag)
+                preferenceService.putString(BottomBarConfig.TRAY_MODE_PREFERENCE_KEY, BottomBarConfig.trayMode)
             }
         },
         onEnableAutofill = ::requestEnableAutofillService,

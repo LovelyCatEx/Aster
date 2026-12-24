@@ -33,6 +33,7 @@ import com.lovelycatv.aster.dsl.InternalTypeIds
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_favorites_empty
 import com.lovelycatv.aster.resources.vault_home_all_items
 import com.lovelycatv.aster.resources.vault_home_no_items
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
@@ -41,6 +42,7 @@ import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.DocumentIcon
 import com.lovelycatv.aster.ui.component.icon.FolderIcon
+import com.lovelycatv.aster.ui.page.main.VaultCategoryFilter
 import com.lovelycatv.aster.ui.page.main.VaultCategoryUi
 import com.lovelycatv.aster.ui.page.main.VaultHomeUiState
 import com.lovelycatv.aster.ui.page.main.VaultItemCardList
@@ -52,8 +54,8 @@ internal fun VaultHomePage(
     state: VaultHomeUiState,
     query: String,
     onQueryChange: (String) -> Unit,
-    selectedCategoryTypeId: String?,
-    onSelectCategory: (String?) -> Unit,
+    selectedCategory: VaultCategoryFilter,
+    onSelectCategory: (VaultCategoryFilter) -> Unit,
     // 当前所在文件夹，0 表示顶层
     currentFolderId: Long,
     onFolderClick: (Long) -> Unit,
@@ -87,7 +89,11 @@ internal fun VaultHomePage(
     val visibleItems = state.items.filter { item ->
         // 只显示当前文件夹内的子项，文件夹内的条目在进入该文件夹后显示
         val inFolder = item.folderId == currentFolderId
-        val matchesCategory = selectedCategoryTypeId == null || item.typeId == selectedCategoryTypeId
+        val matchesCategory = when (selectedCategory) {
+            VaultCategoryFilter.All -> true
+            VaultCategoryFilter.Favorites -> item.favorite
+            is VaultCategoryFilter.Type -> item.typeId == selectedCategory.typeId
+        }
         val matchesQuery = query.isBlank() ||
             item.title.contains(query, ignoreCase = true) ||
             item.subtitle.contains(query, ignoreCase = true)
@@ -107,7 +113,7 @@ internal fun VaultHomePage(
         )
         VaultCategoryChips(
             categories = state.categories,
-            selectedTypeId = selectedCategoryTypeId,
+            selectedFilter = selectedCategory,
             onSelect = onSelectCategory,
         )
         VaultBreadcrumb(
@@ -122,7 +128,11 @@ internal fun VaultHomePage(
         ) {
             if (visibleItems.isEmpty()) {
                 AsterEmptyState(
-                    title = stringResource(Res.string.vault_home_no_items),
+                    title = if (selectedCategory == VaultCategoryFilter.Favorites) {
+                        stringResource(Res.string.vault_favorites_empty)
+                    } else {
+                        stringResource(Res.string.vault_home_no_items)
+                    },
                     icon = {
                         if (crumbs.isEmpty()) {
                             DocumentIcon(iconSize = 48.dp, tint = colors.onSurfaceVariant)
@@ -160,8 +170,8 @@ internal fun VaultHomePage(
 @Composable
 private fun VaultCategoryChips(
     categories: List<VaultCategoryUi>,
-    selectedTypeId: String?,
-    onSelect: (String?) -> Unit,
+    selectedFilter: VaultCategoryFilter,
+    onSelect: (VaultCategoryFilter) -> Unit,
 ) {
     val locale = currentI18nLocale()
     Row(
@@ -172,8 +182,8 @@ private fun VaultCategoryChips(
     ) {
         categories.forEach { category ->
             FilterChip(
-                selected = category.typeId == selectedTypeId,
-                onClick = { onSelect(category.typeId) },
+                selected = category.filter == selectedFilter,
+                onClick = { onSelect(category.filter) },
                 label = {
                     Text(
                         text = "${resolveSchemaText(category.label, locale)} ${category.count}",

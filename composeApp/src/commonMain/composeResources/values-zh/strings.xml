@@ -2,6 +2,7 @@
     <string name="vault_home_personal_space">个人空间</string>
     <string name="vault_home_search_placeholder">搜索保险库</string>
     <string name="vault_home_all_items">全部条目</string>
+    <string name="vault_home_favorites">收藏</string>
     <string name="vault_home_no_items">暂无条目</string>
     <string name="vault_favorites_empty">暂无收藏</string>
     <string name="vault_otp_copied">验证码已复制</string>
@@ -13,13 +14,12 @@
     <string name="vault_sort_title">排序</string>
 
     <string name="vault_tab_vault">保险库</string>
-    <string name="vault_tab_favorites">收藏</string>
     <string name="vault_tab_authenticator">验证器</string>
     <string name="vault_tab_card">银行卡</string>
     <string name="vault_tab_note">笔记</string>
+    <string name="vault_tab_tray">收纳箱</string>
     <string name="vault_tab_generator">生成器</string>
     <string name="vault_tab_settings">设置</string>
-    <string name="vault_tab_favorites_description">收藏的条目显示在此。</string>
     <string name="generator_mode_password">密码</string>
     <string name="generator_mode_passphrase">口令</string>
     <string name="generator_strength">强度：%1$s</string>
@@ -135,6 +135,14 @@
     <string name="settings_language_dialog_subtitle">选择应用使用的语言。</string>
     <string name="settings_language_confirm">确认</string>
     <string name="settings_language_cancel">取消</string>
+    <string name="settings_bottom_bar">底部栏样式</string>
+    <string name="settings_bottom_bar_style_default">默认样式</string>
+    <string name="settings_bottom_bar_style_native">平台原生</string>
+    <string name="settings_bottom_bar_style_native_unavailable">仅 iOS 可用</string>
+    <string name="settings_bottom_bar_tray">收纳方式</string>
+    <string name="settings_bottom_bar_tray_flat">不收纳</string>
+    <string name="settings_bottom_bar_tray_box">收纳箱</string>
+    <string name="settings_bottom_bar_tray_locked">平台原生底部栏固定五项。</string>
     <string name="settings_autofill">自动填充密码</string>
     <string name="settings_autofill_open_settings">前往系统设置开启</string>
     <string name="settings_autofill_unsupported">当前系统不支持</string>

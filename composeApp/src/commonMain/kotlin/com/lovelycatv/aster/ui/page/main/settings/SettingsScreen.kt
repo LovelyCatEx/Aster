@@ -10,16 +10,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.backup.BackupImportResult
@@ -61,6 +67,14 @@ import com.lovelycatv.aster.resources.settings_backup_export
 import com.lovelycatv.aster.resources.settings_backup_import
 import com.lovelycatv.aster.resources.settings_backup_sync
 import com.lovelycatv.aster.resources.settings_backup_up_to_date
+import com.lovelycatv.aster.resources.settings_bottom_bar
+import com.lovelycatv.aster.resources.settings_bottom_bar_style_default
+import com.lovelycatv.aster.resources.settings_bottom_bar_style_native
+import com.lovelycatv.aster.resources.settings_bottom_bar_style_native_unavailable
+import com.lovelycatv.aster.resources.settings_bottom_bar_tray
+import com.lovelycatv.aster.resources.settings_bottom_bar_tray_box
+import com.lovelycatv.aster.resources.settings_bottom_bar_tray_flat
+import com.lovelycatv.aster.resources.settings_bottom_bar_tray_locked
 import com.lovelycatv.aster.resources.settings_coming_soon_message
 import com.lovelycatv.aster.resources.settings_coming_soon_title
 import com.lovelycatv.aster.resources.settings_dialog_cancel
@@ -83,10 +97,12 @@ import com.lovelycatv.aster.ui.component.AsterOptionDialog
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.DocumentIcon
+import com.lovelycatv.aster.ui.component.icon.DragHandleIcon
 import com.lovelycatv.aster.ui.component.icon.FilterIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import com.lovelycatv.aster.ui.component.icon.ShieldIcon
+import com.lovelycatv.aster.ui.page.main.BottomBarConfig
 import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
@@ -101,6 +117,8 @@ internal fun SettingsScreen(
     onSelectLanguage: (String) -> Unit = {},
     onSelectAppearance: (String) -> Unit = {},
     onSelectAutoLock: (String) -> Unit = {},
+    onSelectBottomBarStyle: (String) -> Unit = {},
+    onSelectTrayMode: (String) -> Unit = {},
     onEnableAutofill: () -> Unit = {},
     onManageVaults: () -> Unit = {},
     onExportBackup: suspend () -> String? = { null },
@@ -111,6 +129,7 @@ internal fun SettingsScreen(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
     var showAutoLockDialog by remember { mutableStateOf(false) }
+    var showBottomBarSheet by remember { mutableStateOf(false) }
     var showComingSoonDialog by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<BackupNotice?>(null) }
     Box(modifier = modifier.fillMaxSize()) {
@@ -134,6 +153,12 @@ internal fun SettingsScreen(
                     label = stringResource(Res.string.settings_auto_lock),
                     value = autoLockLabel(state.autoLockTag),
                     onClick = { showAutoLockDialog = true },
+                )
+                SettingsRow(
+                    icon = { DragHandleIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
+                    label = stringResource(Res.string.settings_bottom_bar),
+                    value = "${bottomBarStyleLabel(state.bottomBarStyleTag)} · ${trayModeLabel(state.trayModeTag)}",
+                    onClick = { showBottomBarSheet = true },
                 )
                 SettingsRow(
                     icon = { DocumentIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
@@ -224,6 +249,14 @@ internal fun SettingsScreen(
                     showAutoLockDialog = false
                     onSelectAutoLock(tag)
                 },
+            )
+        }
+        if (showBottomBarSheet) {
+            BottomBarSheet(
+                state = state,
+                onSelectStyle = onSelectBottomBarStyle,
+                onSelectTrayMode = onSelectTrayMode,
+                onDismiss = { showBottomBarSheet = false },
             )
         }
         if (showComingSoonDialog) {
@@ -422,6 +455,117 @@ private fun AutoLockDialog(
         onConfirm = { onSelect(pendingTag) },
         dismissLabel = stringResource(Res.string.settings_dialog_cancel),
     )
+}
+
+// 底部栏设置面板：样式与收纳方式各自单选，改动即时生效
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BottomBarSheet(
+    state: SettingsUiState,
+    onSelectStyle: (String) -> Unit,
+    onSelectTrayMode: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.settings_bottom_bar),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
+            BottomBarRadioRow(
+                label = stringResource(Res.string.settings_bottom_bar_style_default),
+                selected = state.bottomBarStyleTag == BottomBarConfig.STYLE_DEFAULT,
+                onClick = { onSelectStyle(BottomBarConfig.STYLE_DEFAULT) },
+            )
+            BottomBarRadioRow(
+                label = stringResource(Res.string.settings_bottom_bar_style_native),
+                supporting = if (state.nativeBarAvailable) {
+                    null
+                } else {
+                    stringResource(Res.string.settings_bottom_bar_style_native_unavailable)
+                },
+                selected = state.bottomBarStyleTag == BottomBarConfig.STYLE_NATIVE,
+                enabled = state.nativeBarAvailable,
+                onClick = { onSelectStyle(BottomBarConfig.STYLE_NATIVE) },
+            )
+            Text(
+                text = stringResource(Res.string.settings_bottom_bar_tray),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+            )
+            BottomBarRadioRow(
+                label = stringResource(Res.string.settings_bottom_bar_tray_flat),
+                supporting = if (state.trayModeLocked) {
+                    stringResource(Res.string.settings_bottom_bar_tray_locked)
+                } else {
+                    null
+                },
+                selected = state.trayModeTag == BottomBarConfig.TRAY_FLAT,
+                enabled = !state.trayModeLocked,
+                onClick = { onSelectTrayMode(BottomBarConfig.TRAY_FLAT) },
+            )
+            BottomBarRadioRow(
+                label = stringResource(Res.string.settings_bottom_bar_tray_box),
+                selected = state.trayModeTag == BottomBarConfig.TRAY_BOX,
+                enabled = !state.trayModeLocked,
+                onClick = { onSelectTrayMode(BottomBarConfig.TRAY_BOX) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomBarRadioRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    supporting: String? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    ListItem(
+        modifier = Modifier.selectable(
+            selected = selected,
+            enabled = enabled,
+            role = Role.RadioButton,
+            onClick = onClick,
+        ),
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            headlineColor = if (enabled) colors.onSurface else colors.onSurfaceVariant,
+            supportingColor = colors.onSurfaceVariant,
+        ),
+        leadingContent = {
+            RadioButton(selected = selected, onClick = null, enabled = enabled)
+        },
+        headlineContent = { Text(text = label) },
+        supportingContent = if (supporting != null) {
+            { Text(text = supporting) }
+        } else {
+            null
+        },
+    )
+}
+
+@Composable
+private fun bottomBarStyleLabel(tag: String): String = when (tag) {
+    BottomBarConfig.STYLE_NATIVE -> stringResource(Res.string.settings_bottom_bar_style_native)
+    else -> stringResource(Res.string.settings_bottom_bar_style_default)
+}
+
+@Composable
+private fun trayModeLabel(tag: String): String = when (tag) {
+    BottomBarConfig.TRAY_BOX -> stringResource(Res.string.settings_bottom_bar_tray_box)
+    else -> stringResource(Res.string.settings_bottom_bar_tray_flat)
 }
 
 @Composable

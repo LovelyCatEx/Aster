@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +64,7 @@ private sealed interface FolderNameTarget {
     data class Rename(val folderId: Long, val name: String) : FolderNameTarget
 }
 
-// 主界面自身的返回栈：五个子页面的容器与条目详情、条目编辑、文件夹内容
+// 主界面自身的返回栈：四个子页面的容器与条目详情、条目编辑、文件夹内容
 @Composable
 internal fun MainHost(
     homeState: VaultHomeUiState,
@@ -94,12 +93,10 @@ internal fun MainHost(
         typeDefinitions = typeDefinitionService.listDefinitions()
     }
     // 原生底部导航仅在内层路由为首页时显示，进入条目详情与编辑后隐藏
+    // 退出主界面时的隐藏由 AppRoot 与 RootHost 推送，不在此处推送，避免旧容器销毁覆盖新容器的状态
     val onHome = backStack.lastOrNull() is MainHomeRoute
     LaunchedEffect(onHome) {
         syncNativeTabBarVisible(onHome)
-    }
-    DisposableEffect(Unit) {
-        onDispose { syncNativeTabBarVisible(false) }
     }
     // 文件夹操作菜单中的重命名与删除，先关闭菜单再弹对应弹窗
     val startRename: (VaultItemUi) -> Unit = { folder ->
