@@ -20,7 +20,7 @@ struct ComposeView: UIViewControllerRepresentable {
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var tabTitles: [String] = ["Vault", "Favorites", "Security", "Settings"]
+    @State private var tabTitles: [String] = ["Vault", "Favorites", "Generator", "Settings"]
     @State private var selectedTab: Int = 0
     @State private var tabBarVisible: Bool = false
     @State private var themeMode: String = "system"
@@ -34,7 +34,7 @@ struct ContentView: View {
             TabView(selection: $selectedTab) {
                 tab(index: 0, systemImage: "key", selectedSystemImage: "key.fill")
                 tab(index: 1, systemImage: "star", selectedSystemImage: "star.fill")
-                tab(index: 2, systemImage: "checkmark.shield", selectedSystemImage: "checkmark.shield.fill")
+                tab(index: 2, systemImage: "wand.and.stars", selectedSystemImage: "wand.and.stars")
                 tab(index: 3, systemImage: "gearshape", selectedSystemImage: "gearshape.fill")
             }
             .tint(primaryColor)

@@ -14,10 +14,24 @@
 
     <string name="vault_tab_vault">Vault</string>
     <string name="vault_tab_favorites">Favorites</string>
-    <string name="vault_tab_security">Security</string>
+    <string name="vault_tab_generator">Generator</string>
     <string name="vault_tab_settings">Settings</string>
     <string name="vault_tab_favorites_description">Favorited items are listed here.</string>
-    <string name="vault_tab_security_description">Vault security and session settings.</string>
+    <string name="generator_mode_password">Password</string>
+    <string name="generator_mode_passphrase">Passphrase</string>
+    <string name="generator_strength">Strength: %1$s</string>
+    <string name="generator_length">Length</string>
+    <string name="generator_word_count">Word count</string>
+    <string name="generator_charset_upper">Uppercase letters</string>
+    <string name="generator_charset_lower">Lowercase letters</string>
+    <string name="generator_charset_digits">Digits</string>
+    <string name="generator_charset_symbols">Symbols</string>
+    <string name="generator_exclude_ambiguous">Exclude ambiguous characters</string>
+    <string name="generator_passphrase_capitalize">Capitalize words</string>
+    <string name="generator_passphrase_digits">Append digits</string>
+    <string name="generator_passphrase_symbols">Append symbol</string>
+    <string name="generator_charset_empty">Select at least one character set.</string>
+    <string name="generator_save">Save to item</string>
 
     <string name="vault_editor_cancel">Cancel</string>
     <string name="vault_editor_new_item">NEW ITEM</string>

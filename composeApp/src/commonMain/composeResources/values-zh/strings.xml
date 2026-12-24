@@ -14,10 +14,24 @@
 
     <string name="vault_tab_vault">保险库</string>
     <string name="vault_tab_favorites">收藏</string>
-    <string name="vault_tab_security">安全</string>
+    <string name="vault_tab_generator">生成器</string>
     <string name="vault_tab_settings">设置</string>
     <string name="vault_tab_favorites_description">收藏的条目显示在此。</string>
-    <string name="vault_tab_security_description">保险库安全与会话设置。</string>
+    <string name="generator_mode_password">密码</string>
+    <string name="generator_mode_passphrase">口令</string>
+    <string name="generator_strength">强度：%1$s</string>
+    <string name="generator_length">长度</string>
+    <string name="generator_word_count">单词数量</string>
+    <string name="generator_charset_upper">大写字母</string>
+    <string name="generator_charset_lower">小写字母</string>
+    <string name="generator_charset_digits">数字</string>
+    <string name="generator_charset_symbols">符号</string>
+    <string name="generator_exclude_ambiguous">排除易混淆字符</string>
+    <string name="generator_passphrase_capitalize">首字母大写</string>
+    <string name="generator_passphrase_digits">附加数字</string>
+    <string name="generator_passphrase_symbols">附加符号</string>
+    <string name="generator_charset_empty">请至少选择一种字符集</string>
+    <string name="generator_save">保存到条目</string>
 
     <string name="vault_editor_cancel">取消</string>
     <string name="vault_editor_new_item">新建条目</string>

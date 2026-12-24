@@ -63,6 +63,9 @@ import com.lovelycatv.aster.otp.OtpAuthUriParser
 import com.lovelycatv.aster.otp.TotpAlgorithm
 import com.lovelycatv.aster.otp.TotpSecret
 import com.lovelycatv.aster.otp.TotpSpec
+import com.lovelycatv.aster.generator.PasswordCharset
+import com.lovelycatv.aster.generator.PasswordGenerator
+import com.lovelycatv.aster.generator.PasswordSpec
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_editor_edit_item
@@ -101,7 +104,6 @@ import com.lovelycatv.aster.ui.page.main.VaultItemCardList
 import com.lovelycatv.aster.ui.page.main.VaultItemUi
 import com.lovelycatv.aster.ui.page.main.previewVaultHomeState
 import com.lovelycatv.aster.ui.theme.AsterTheme
-import kotlin.random.Random
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -618,7 +620,17 @@ private fun SchemaTextInput(
             fieldContent()
             PasswordStrengthRow(
                 password = value,
-                onGenerate = { onValueChange(generatePassword(field.generator?.length ?: 20)) },
+                onGenerate = {
+                    onValueChange(
+                        PasswordGenerator.generate(
+                            PasswordSpec(
+                                charsets = PasswordCharset.entries.toSet(),
+                                length = field.generator?.length ?: 20,
+                                excludeAmbiguous = true,
+                            ),
+                        )?.value.orEmpty(),
+                    )
+                },
             )
         }
     } else {
@@ -804,16 +816,6 @@ private fun storedFieldValue(
 
 // 支付卡号长度上限为 19 位（ISO/IEC 7812），展示按 4 位分组由 CardNumberTransformation 生成
 private const val CARD_NUMBER_MAX_DIGITS = 19
-
-private const val PASSWORD_ALPHABET =
-    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*"
-
-private fun generatePassword(length: Int = 20): String =
-    buildString(length) {
-        repeat(length) {
-            append(PASSWORD_ALPHABET[Random.nextInt(PASSWORD_ALPHABET.length)])
-        }
-    }
 
 private class CardNumberTransformation(private val revealed: Boolean) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {

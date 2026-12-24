@@ -19,6 +19,7 @@
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/db/` | Room 数据层：实体、DAO、数据服务与迁移 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/dsl/` | DSL 解析器与类型定义模型 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/otp/` | TOTP 生成与 otpauth URI 解析 |
+| `core/src/commonMain/kotlin/com/lovelycatv/aster/generator/` | 随机密码与口令生成、熵估计与强度等级 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/autofill/` | 自动填充字段映射与平台能力接口 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/common/` | 跨模块共享的通用数据模型、静态数据与通用算法工具 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/util/` | 跨平台通用工具与平台相关能力的接口声明 |
@@ -75,7 +76,7 @@
 
 - `ui/theme/`：只放主题配置（`AsterTheme`：完整 Material 3 色彩角色、默认 `Shapes` 与 `Typography`），不依赖其它界面层，不新建 token 对象。
 - `ui/component/`：跨页面复用的通用组件，命名描述 UI 语义，不使用业务或页面词汇，不放业务数据；自绘图标集中在 `ui/component/icon/`。
-- `ui/page/` 固定为一个根加四个页面目录。`root/` 是应用根：`AppRoot` 按类型定义就绪状态与当前库解锁状态在引导、解锁与主界面之间切换，`RootHost` 用 `NavDisplay` 承载根级路由（主界面、保险库管理与切换未解锁库的解锁页）。`onboarding/`（无库引导）、`unlock/`（解锁与主密码弹窗）、`main/`（主界面）、`vaultmanage/`（保险库管理）与根平级；`main/` 下的 `vault`、`favorites`、`security`、`settings` 是四个子页面，`item` 放条目详情与编辑，`MainHost` 承载主界面内部的返回栈，子页面不进入根级路由。
+- `ui/page/` 固定为一个根加四个页面目录。`root/` 是应用根：`AppRoot` 按类型定义就绪状态与当前库解锁状态在引导、解锁与主界面之间切换，`RootHost` 用 `NavDisplay` 承载根级路由（主界面、保险库管理与切换未解锁库的解锁页）。`onboarding/`（无库引导）、`unlock/`（解锁与主密码弹窗）、`main/`（主界面）、`vaultmanage/`（保险库管理）与根平级；`main/` 下的 `vault`、`favorites`、`generator`、`settings` 是四个子页面，`item` 放条目详情与编辑，`MainHost` 承载主界面内部的返回栈，子页面不进入根级路由。
 - `ui/page/<page>/`：`XxxScreen.kt` 承载页面组装与页面私有的区块组件（如头部、卡片、列表、底部栏），同一页面的组件可按内聚写入同一文件或少量文件，不强制一组件一文件；页面私有的展示模型与示例数据放同目录；被第二个页面使用时才上提到 `component`。
 - 预览只加在页面主入口与独立主视图（如 `App`、`XxxScreen`、底部抽屉），页面内部私有组件、通用组件与图标不单独写预览；预览函数命名为 `XxxPreview`，与主入口同文件并包裹 `AsterTheme`，无参主入口直接标注 `@Preview` 即可。
 - 组件文件与组件同名。

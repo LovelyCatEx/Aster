@@ -51,6 +51,7 @@ import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_action_delete
 import com.lovelycatv.aster.resources.vault_action_select
+import com.lovelycatv.aster.resources.vault_copied
 import com.lovelycatv.aster.resources.vault_detail_delete_message
 import com.lovelycatv.aster.resources.vault_detail_delete_title
 import com.lovelycatv.aster.resources.vault_manage_entry
@@ -60,7 +61,7 @@ import com.lovelycatv.aster.resources.vault_selection_count
 import com.lovelycatv.aster.resources.vault_selection_delete_message
 import com.lovelycatv.aster.resources.vault_sort_title
 import com.lovelycatv.aster.resources.vault_tab_favorites
-import com.lovelycatv.aster.resources.vault_tab_security
+import com.lovelycatv.aster.resources.vault_tab_generator
 import com.lovelycatv.aster.resources.vault_tab_settings
 import com.lovelycatv.aster.resources.vault_tab_vault
 import com.lovelycatv.aster.ui.SystemBackHandler
@@ -69,16 +70,16 @@ import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.icon.AddIcon
 import com.lovelycatv.aster.ui.component.icon.CheckIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
+import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.LockIcon
 import com.lovelycatv.aster.ui.component.icon.MoreIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.NavSettingsIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
-import com.lovelycatv.aster.ui.component.icon.ShieldIcon
 import com.lovelycatv.aster.ui.component.icon.StarIcon
 import com.lovelycatv.aster.ui.component.icon.TrashIcon
 import com.lovelycatv.aster.ui.page.main.favorites.FavoritesScreen
-import com.lovelycatv.aster.ui.page.main.security.SecurityScreen
+import com.lovelycatv.aster.ui.page.main.generator.GeneratorScreen
 import com.lovelycatv.aster.ui.page.main.settings.SettingsHost
 import com.lovelycatv.aster.ui.page.main.vault.VaultHomePage
 import com.lovelycatv.aster.ui.theme.AsterTheme
@@ -116,9 +117,9 @@ internal fun MainScreen(
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
     val favoritesTitle = stringResource(Res.string.vault_tab_favorites)
-    val securityTitle = stringResource(Res.string.vault_tab_security)
+    val generatorTitle = stringResource(Res.string.vault_tab_generator)
     val settingsTitle = stringResource(Res.string.vault_tab_settings)
-    val titles = listOf(state.vaultName, favoritesTitle, securityTitle, settingsTitle)
+    val titles = listOf(state.vaultName, favoritesTitle, generatorTitle, settingsTitle)
     // 选择模式与选中集合分开记录，从菜单进入选择模式时可以没有任何选中项
     val selectedItems = state.items.filter { item -> item.id in selectedIds }
     val allSelectedFavorite = selectedItems.isNotEmpty() && selectedItems.all { item -> item.favorite }
@@ -189,12 +190,14 @@ internal fun MainScreen(
     // 切换语言后重建界面子树以重新解析字符串资源，分页与筛选状态保留在重建范围之外
     key(AppLocale.current) {
         val copiedMessage = stringResource(Res.string.vault_otp_copied)
-        val showOtpCopied: () -> Unit = {
+        val generatedCopiedMessage = stringResource(Res.string.vault_copied)
+        val showMessage: (String) -> Unit = { message ->
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(copiedMessage)
+                snackbarHostState.showSnackbar(message)
             }
         }
+        val showOtpCopied: () -> Unit = { showMessage(copiedMessage) }
         Scaffold(
             modifier = modifier,
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -342,7 +345,7 @@ internal fun MainScreen(
                         onOrderChange = { order -> pendingOrder = order },
                     )
 
-                    2 -> SecurityScreen()
+                    2 -> GeneratorScreen(onCopied = { showMessage(generatedCopiedMessage) })
 
                     else -> SettingsHost(
                         vaultName = state.vaultName,
@@ -451,12 +454,12 @@ private fun VaultNavigationBar(
 ) {
     val vaultLabel = stringResource(Res.string.vault_tab_vault)
     val favoritesLabel = stringResource(Res.string.vault_tab_favorites)
-    val securityLabel = stringResource(Res.string.vault_tab_security)
+    val generatorLabel = stringResource(Res.string.vault_tab_generator)
     val settingsLabel = stringResource(Res.string.vault_tab_settings)
     val items = listOf(
         vaultLabel to @Composable { tint: Color -> NavVaultIcon(iconSize = 24.dp, tint = tint) },
         favoritesLabel to @Composable { tint: Color -> NavFavoritesIcon(iconSize = 24.dp, tint = tint) },
-        securityLabel to @Composable { tint: Color -> ShieldIcon(iconSize = 24.dp, tint = tint) },
+        generatorLabel to @Composable { tint: Color -> KeyIcon(iconSize = 24.dp, tint = tint) },
         settingsLabel to @Composable { tint: Color -> NavSettingsIcon(iconSize = 24.dp, tint = tint) },
     )
     NavigationBar {
