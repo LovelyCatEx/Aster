@@ -19,7 +19,7 @@ sealed interface VaultCreationResult {
     /** 删除成功。 */
     data class Deleted(
         // 删除后回落的当前库标识，没有剩余库时为 null
-        val fallbackVaultId: String?,
+        val fallbackVaultId: Long?,
     ) : VaultCreationResult
 
     /** 名称为空。 */

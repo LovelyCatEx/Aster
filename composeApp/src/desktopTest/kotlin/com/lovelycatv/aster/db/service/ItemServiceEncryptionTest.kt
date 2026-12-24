@@ -39,16 +39,16 @@ class ItemServiceEncryptionTest {
                 now = 2L,
             )
 
-            // 直接读表校验标题与字段值均为 V2 密文
+            // 直接读表校验标题与字段值均为密文
             val storedItem = database.itemDao().allByVault(vaultId).single()
-            assertNotEquals(TITLE, storedItem.title)
-            assertTrue(storedItem.title.startsWith("V2|"))
+            assertTrue(storedItem.titleCiphertext.isNotEmpty())
+            assertNotEquals(TITLE, storedItem.titleCiphertext)
             val storedFields = database.itemFieldDao().observeByItemId(storedItem.id).first()
             assertEquals(setOf("username", "password"), storedFields.map { field -> field.fieldKey }.toSet())
             storedFields.forEach { field ->
                 val plaintext = PLAINTEXTS.getValue(field.fieldKey)
-                assertNotEquals(plaintext, field.value)
-                assertTrue(field.value.startsWith("V2|"))
+                assertTrue(field.valueCiphertext.isNotEmpty())
+                assertNotEquals(plaintext, field.valueCiphertext)
             }
 
             // 观察流返回解密后的明文
@@ -85,8 +85,8 @@ class ItemServiceEncryptionTest {
                 now = 2L,
             )
             val itemId = database.itemDao().allByVault(vaultId).single().id
-            val titleBefore = database.itemDao().findById(itemId)?.title
-            val fieldValueBefore = database.itemFieldDao().observeByItemId(itemId).first().single().value
+            val titleBefore = database.itemDao().findById(itemId)?.titleCiphertext
+            val fieldValueBefore = database.itemFieldDao().observeByItemId(itemId).first().single().valueCiphertext
 
             itemService.updateItem(
                 itemId = itemId,
@@ -95,12 +95,12 @@ class ItemServiceEncryptionTest {
                 now = 3L,
             )
 
-            val titleAfter = database.itemDao().findById(itemId)?.title
-            val fieldValueAfter = database.itemFieldDao().observeByItemId(itemId).first().single().value
+            val titleAfter = database.itemDao().findById(itemId)?.titleCiphertext
+            val fieldValueAfter = database.itemFieldDao().observeByItemId(itemId).first().single().valueCiphertext
             assertNotEquals(titleBefore, titleAfter)
-            assertTrue(titleAfter != null && titleAfter.startsWith("V2|"))
+            assertTrue(titleAfter != null && titleAfter.isNotEmpty())
             assertNotEquals(fieldValueBefore, fieldValueAfter)
-            assertTrue(fieldValueAfter.startsWith("V2|"))
+            assertTrue(fieldValueAfter.isNotEmpty())
 
             val detail = itemService.observeItemDetail(itemId).first()
             assertEquals("GitLab", detail?.item?.title)

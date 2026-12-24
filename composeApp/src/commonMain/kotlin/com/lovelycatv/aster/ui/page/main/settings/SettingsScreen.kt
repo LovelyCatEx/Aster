@@ -485,7 +485,6 @@ private fun backupNoticeMessage(notice: BackupNotice): String = when (notice) {
     is BackupNotice.Imported -> stringResource(Res.string.backup_import_success, notice.itemCount, notice.vaultCount)
     is BackupNotice.ImportFailed -> when (notice.result) {
         BackupImportResult.InvalidFile -> stringResource(Res.string.backup_import_invalid_file)
-        BackupImportResult.UnsupportedVersion -> stringResource(Res.string.backup_import_unsupported_version)
         BackupImportResult.EmptyBackup -> stringResource(Res.string.backup_import_empty)
         is BackupImportResult.Success -> ""
     }

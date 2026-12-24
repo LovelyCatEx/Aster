@@ -2,13 +2,15 @@ package com.lovelycatv.aster.backup
 
 import kotlinx.serialization.Serializable
 
-/** 备份中的单条记录，标题保留库内密文原样。 */
+/** 备份中的单条记录，标题密文按段存放。 */
 @Serializable
 data class BackupItem(
     // 条目所属类型标识
     val typeId: String,
+    // 保存时所用类型定义的版本号
+    val typeVersion: Int,
     // 标题密文
-    val title: String,
+    val title: BackupCipher,
     // 是否已收藏
     val favorite: Boolean = false,
     // 列表排序值

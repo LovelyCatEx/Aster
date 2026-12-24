@@ -1,9 +1,9 @@
 package com.lovelycatv.aster.db.service
 
-import com.lovelycatv.aster.db.entity.ItemEntity
-import com.lovelycatv.aster.db.entity.ItemFieldEntity
-
+/** 单个条目的解密视图，由 [ItemService] 组装。 */
 data class ItemDetail(
-    val item: ItemEntity,
-    val fields: List<ItemFieldEntity>,
+    // 条目主体与解密后的标题
+    val item: DecryptedItem,
+    // 字段与解密后的取值
+    val fields: List<DecryptedItemField>,
 )

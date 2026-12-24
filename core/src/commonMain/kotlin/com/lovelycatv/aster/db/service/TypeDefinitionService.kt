@@ -18,12 +18,12 @@ class TypeDefinitionService(
         // 2. 逐内置定义解析，仅在内容或版本变化时写入数据库
         builtins.forEach { (typeId, dsl) ->
             val parsed = SchemaDefinitionParser.parse(dsl, enums)
-            val existing = typeDefinitionDao.byId(typeId)
+            val existing = typeDefinitionDao.byTypeId(typeId)
             when {
                 existing == null -> {
                     typeDefinitionDao.insert(
                         TypeDefinitionEntity(
-                            id = typeId,
+                            typeId = typeId,
                             version = parsed.version,
                             dsl = dsl,
                             createdAt = now,
@@ -47,7 +47,7 @@ class TypeDefinitionService(
 
     suspend fun getDefinition(typeId: String): SchemaTypeDefinition? {
         // 1. 读取存储的定义原文
-        val entity = typeDefinitionDao.byId(typeId) ?: return null
+        val entity = typeDefinitionDao.byTypeId(typeId) ?: return null
 
         // 2. 结合枚举注册表解析为结构化类型定义
         return runCatching { SchemaDefinitionParser.parse(entity.dsl, enumRegistry()) }.getOrNull()

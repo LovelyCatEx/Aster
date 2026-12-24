@@ -102,7 +102,7 @@ class BackupServiceTest {
     }
 
     @Test
-    fun rejectsInvalidNewerEmptyAndMalformedBackups() = runBlocking {
+    fun rejectsInvalidEmptyAndMalformedBackups() = runBlocking {
         val database = createDatabase()
         try {
             val importer = BackupService(database)
@@ -110,17 +110,12 @@ class BackupServiceTest {
                 BackupImportResult.InvalidFile,
                 importer.importBackup("not-a-backup", now = 1L),
             )
-            val newer = """{"format":"aster-backup","version":99,"createdAt":1,"vaults":[]}"""
-            assertEquals(
-                BackupImportResult.UnsupportedVersion,
-                importer.importBackup(newer, now = 2L),
-            )
-            val empty = """{"format":"aster-backup","version":1,"createdAt":1,"vaults":[]}"""
-            assertEquals(BackupImportResult.EmptyBackup, importer.importBackup(empty, now = 3L))
-            val malformed = """{"format":"aster-backup","version":1,"createdAt":1,"vaults":[
+            val empty = """{"format":"aster-backup","createdAt":1,"vaults":[]}"""
+            assertEquals(BackupImportResult.EmptyBackup, importer.importBackup(empty, now = 2L))
+            val malformed = """{"format":"aster-backup","createdAt":1,"vaults":[
                 {"name":"Personal","createdAt":1,"updatedAt":1,"keyWrapper":"broken"}
             ]}"""
-            assertEquals(BackupImportResult.InvalidFile, importer.importBackup(malformed, now = 4L))
+            assertEquals(BackupImportResult.InvalidFile, importer.importBackup(malformed, now = 3L))
             assertTrue(VaultService(database, VaultSession()).listVaults().isEmpty())
         } finally {
             database.close()
@@ -131,7 +126,7 @@ class BackupServiceTest {
     fun exportRejectsUnknownVault() = runBlocking {
         val database = createDatabase()
         try {
-            assertNull(BackupService(database).exportVault("vault-missing", now = 1L))
+            assertNull(BackupService(database).exportVault(999L, now = 1L))
         } finally {
             database.close()
         }
@@ -146,21 +141,21 @@ class BackupServiceTest {
             val created = VaultService(source, session).createVault("Personal", MASTER_PASSWORD, now = 1L)
             assertIs<VaultCreationResult.Created>(created)
             source.typeDefinitionDao().insert(
-                TypeDefinitionEntity(id = "custom.newer", version = 2, dsl = "newer", createdAt = 1L, updatedAt = 1L),
+                TypeDefinitionEntity(typeId = "custom.newer", version = 2, dsl = "newer", createdAt = 1L, updatedAt = 1L),
             )
             source.typeDefinitionDao().insert(
-                TypeDefinitionEntity(id = "custom.older", version = 1, dsl = "older", createdAt = 1L, updatedAt = 1L),
+                TypeDefinitionEntity(typeId = "custom.older", version = 1, dsl = "older", createdAt = 1L, updatedAt = 1L),
             )
             target.typeDefinitionDao().insert(
-                TypeDefinitionEntity(id = "custom.older", version = 3, dsl = "local", createdAt = 1L, updatedAt = 1L),
+                TypeDefinitionEntity(typeId = "custom.older", version = 3, dsl = "local", createdAt = 1L, updatedAt = 1L),
             )
             val content = assertNotNull(BackupService(source).exportVault(created.vault.id, now = 2L))
 
             val result = BackupService(target).importBackup(content, now = 3L)
             assertIs<BackupImportResult.Success>(result)
-            assertEquals(2, target.typeDefinitionDao().byId("custom.newer")?.version)
-            assertEquals(3, target.typeDefinitionDao().byId("custom.older")?.version)
-            assertEquals("local", target.typeDefinitionDao().byId("custom.older")?.dsl)
+            assertEquals(2, target.typeDefinitionDao().byTypeId("custom.newer")?.version)
+            assertEquals(3, target.typeDefinitionDao().byTypeId("custom.older")?.version)
+            assertEquals("local", target.typeDefinitionDao().byTypeId("custom.older")?.dsl)
         } finally {
             source.close()
             target.close()

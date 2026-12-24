@@ -41,7 +41,7 @@ internal data class VaultHomeTexts(
 )
 
 internal data class VaultItemUi(
-    val id: String,
+    val id: Long,
     val title: String,
     val subtitle: String,
     val typeId: String,
@@ -53,7 +53,7 @@ internal data class VaultItemUi(
 
 internal data class VaultSummaryUi(
     // 保险库标识
-    val id: String,
+    val id: Long,
     // 保险库名称
     val name: String,
     // 保险库内的条目数
@@ -61,7 +61,8 @@ internal data class VaultSummaryUi(
 )
 
 internal data class VaultHomeUiState(
-    val vaultId: String,
+    // 当前库标识，没有当前库时为 0
+    val vaultId: Long,
     val vaultName: String,
     val totalCount: Int,
     val categories: List<VaultCategoryUi>,
@@ -78,9 +79,10 @@ internal fun rememberVaultHomeState(
     vaultService: VaultService,
     itemService: ItemService,
     typeDefinitionService: TypeDefinitionService,
-    selectedVaultId: String? = null,
+    selectedVaultId: Long? = null,
 ): VaultHomeUiState {
-    var vaultId by remember { mutableStateOf("") }
+    // 自增主键从 1 开始，0 表示没有当前库
+    var vaultId by remember { mutableStateOf(0L) }
     var vaultEntities by remember { mutableStateOf(emptyList<VaultEntity>()) }
     var vaultSummaries by remember { mutableStateOf(emptyList<VaultSummaryUi>()) }
     var definitions by remember { mutableStateOf(emptyList<SchemaTypeDefinition>()) }
@@ -95,10 +97,10 @@ internal fun rememberVaultHomeState(
     }
     LaunchedEffect(vaultService, selectedVaultId, vaultEntities) {
         // 选择变化或库集合变化后重新解析当前库，当前库被删除时由服务回落到剩余库
-        vaultId = vaultService.currentVault()?.id.orEmpty()
+        vaultId = vaultService.currentVault()?.id ?: 0L
     }
     LaunchedEffect(itemService, vaultId) {
-        if (vaultId.isEmpty()) return@LaunchedEffect
+        if (vaultId == 0L) return@LaunchedEffect
         details = emptyList()
         itemService.observeItemDetails(vaultId).collect { items -> details = items }
     }
@@ -140,7 +142,7 @@ private fun rememberVaultHomeTexts(): VaultHomeTexts = VaultHomeTexts(
 
 internal object VaultHomeUiMapper {
     fun map(
-        vaultId: String,
+        vaultId: Long,
         vaultName: String,
         details: List<ItemDetail>,
         definitions: List<SchemaTypeDefinition>,
@@ -188,7 +190,7 @@ internal object VaultHomeUiMapper {
     // 验证器条目直接计算验证码；登录条目按 totp 引用字段取被引用的验证器
     private fun totp(
         detail: ItemDetail,
-        detailsById: Map<String, ItemDetail>,
+        detailsById: Map<Long, ItemDetail>,
         nowSeconds: Long,
     ): TotpCode? {
         val spec = when (detail.item.typeId) {
@@ -204,11 +206,11 @@ internal object VaultHomeUiMapper {
         return TotpSpec.fromValues(fields)
     }
 
-    private fun referencedTotpSpec(detail: ItemDetail, detailsById: Map<String, ItemDetail>): TotpSpec? {
+    private fun referencedTotpSpec(detail: ItemDetail, detailsById: Map<Long, ItemDetail>): TotpSpec? {
         val referencedId = detail.fields
             .firstOrNull { field -> field.fieldKey == "totp" }
             ?.value
-            ?.takeIf { value -> value.isNotBlank() }
+            ?.toLongOrNull()
             ?: return null
         val referenced = detailsById[referencedId] ?: return null
         if (referenced.item.typeId != BuiltinTypeIds.TOTP) return null
@@ -257,7 +259,7 @@ internal object VaultHomeUiMapper {
 
 // 仅供 @Preview 使用，运行期状态由 Room 数据生成
 internal val previewVaultHomeState = VaultHomeUiState(
-    vaultId = "vault_default",
+    vaultId = 1L,
     vaultName = "My vault",
     totalCount = 24,
     categories = listOf(
@@ -270,14 +272,14 @@ internal val previewVaultHomeState = VaultHomeUiState(
     ),
     items = listOf(
         VaultItemUi(
-            id = "item-login",
+            id = 1L,
             title = "Personal email",
             subtitle = "alex@example.com",
             typeId = BuiltinTypeIds.LOGIN,
             icon = "key",
         ),
         VaultItemUi(
-            id = "item-totp",
+            id = 2L,
             title = "Work account",
             subtitle = "One-time password",
             typeId = BuiltinTypeIds.TOTP,
@@ -286,7 +288,7 @@ internal val previewVaultHomeState = VaultHomeUiState(
             otpSeconds = "18s",
         ),
         VaultItemUi(
-            id = "item-card",
+            id = 3L,
             title = "Everyday card",
             subtitle = "Visa  ••••  4829",
             typeId = BuiltinTypeIds.BANK_CARD,
@@ -294,7 +296,7 @@ internal val previewVaultHomeState = VaultHomeUiState(
             favorite = true,
         ),
         VaultItemUi(
-            id = "item-note",
+            id = 4L,
             title = "Recovery codes",
             subtitle = "Secure note · 8 backup codes",
             typeId = BuiltinTypeIds.NOTE,
@@ -302,7 +304,7 @@ internal val previewVaultHomeState = VaultHomeUiState(
         ),
     ),
     vaults = listOf(
-        VaultSummaryUi(id = "vault_default", name = "My vault", itemCount = 24),
-        VaultSummaryUi(id = "vault_work", name = "Work", itemCount = 8),
+        VaultSummaryUi(id = 1L, name = "My vault", itemCount = 24),
+        VaultSummaryUi(id = 2L, name = "Work", itemCount = 8),
     ),
 )

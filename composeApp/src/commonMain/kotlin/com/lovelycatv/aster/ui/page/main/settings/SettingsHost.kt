@@ -18,7 +18,7 @@ import org.koin.compose.koinInject
 
 @Composable
 internal fun SettingsHost(
-    vaultId: String,
+    vaultId: Long,
     vaultName: String,
     itemCount: Int,
     onManageVaults: () -> Unit,

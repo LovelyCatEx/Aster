@@ -6,9 +6,9 @@ actual class PlatformKeyStore actual constructor() {
 
     actual fun systemUnlockMethod(): SystemUnlockMethod? = null
 
-    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): String? = null
+    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): PlatformKeyWrapper? = null
 
-    actual suspend fun unwrap(vaultId: String, wrapped: String): ByteArray? = null
+    actual suspend fun unwrap(vaultId: String, wrapper: PlatformKeyWrapper): ByteArray? = null
 
     actual fun remove(vaultId: String) = Unit
 }

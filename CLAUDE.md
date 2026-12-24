@@ -16,7 +16,7 @@
 | --- | --- |
 | `core/` | 无界面的 KMP 共享核心，不依赖 Compose，供 composeApp、androidApp 与 iOS 自动填充扩展共用 |
 | `core/src/commonMain/antlr/` | `AsterSchema.g4` 类型定义 DSL 语法 |
-| `core/src/commonMain/kotlin/com/lovelycatv/aster/db/` | Room 数据层：实体、DAO、数据服务与迁移 |
+| `core/src/commonMain/kotlin/com/lovelycatv/aster/db/` | Room 数据层：实体、DAO 与数据服务 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/dsl/` | DSL 解析器与类型定义模型 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/otp/` | TOTP 生成与 otpauth URI 解析 |
 | `core/src/commonMain/kotlin/com/lovelycatv/aster/generator/` | 随机密码与口令生成、熵估计与强度等级 |
@@ -38,18 +38,32 @@
 | `.claude/skills/figma-design/` | 从 Figma 读取设计稿并按项目定义实现的技能说明 |
 | `.claude/skills/writing-skills/` | 编写技能说明（`SKILL.md`）的规范与流程 |
 | `.claude/skills/writing-rules/` | 编写路径作用域规则（`.claude/rules/`）的规范与流程 |
-| `.claude/rules/` | 项目内编码规范：类型定义 DSL、iOS 桥接与配色角色 |
+| `.claude/rules/` | 项目内编码规范：类型定义 DSL、iOS 桥接、配色角色与数据实体 |
 
-## 数据模型（MVP）
+## 数据模型
 
-四张表，明文存储：
+主键一律自增 Long，类型与枚举定义另存一列语义标识。
 
-- `vault`：保险库（默认一条 `vault_default`）
-- `item`：条目主体（`vault_id`、`type_id`、`title`、时间戳）
-- `item_field`：字段值（`item_id`、`group_key`、`group_index`、`field_key`、`value`）
-- `type_definition`：用户自定义类型的 DSL 原文
+- `vault`：保险库
+- `vault_key`：数据密钥包装，主密码与系统密钥库各一条，拆成 `iterations`、`salt`、`iv`、`ciphertext`、`mac` 列
+- `item`：条目主体（`vault_id`、`type_id`、`type_version`、标题密文三列、收藏、排序、时间戳）
+- `item_field`：字段（`item_id`、`group_key`、`group_index`、`field_key`、值密文三列）
+- `type_definition`：类型定义 DSL 原文与版本
+- `enum_definition`：枚举定义 DSL 原文与版本
+- `preference`：本机偏好
 
-内置类型随应用资源发布；字段类型、掩码、激活条件由类型定义推导，不落入 `item_field`。
+标题与字段值的密文拆成 `iv`、`ciphertext`、`mac` 三列 base64 文本；内置类型随应用资源发布，字段类型、掩码、激活条件由类型定义推导，不落入 `item_field`。
+
+## 未发布阶段
+
+应用尚未正式发布，不存在需要兼容的历史数据与历史文件。
+
+- 数据库结构与文件格式直接收敛到当前定义，不保留旧版兼容分支与兼容读取。
+- 数据库版本固定为 1，不新增迁移，结构变更直接改写当前定义。
+- 文件格式不设版本号，不因结构变更递增版本。
+- 密文与密钥包装按原子列存储，不携带版本标记。
+- 类型定义的版本号在开发阶段不递增。
+- 数据库结构变更时须先提醒用户是否清空本机数据库；用户测试期间保留既有数据库文件。
 
 ## 规则
 
@@ -65,7 +79,7 @@
 
 `core` 模块的 `db` 包必须有 `entity`、`dao`、`service` 三个子包：
 
-- `entity`：Room 实体与表定义，类名以 `Entity` 结尾
+- `entity`：Room 实体与表定义，类名以 `Entity` 结尾，注解与属性排版按 `.claude/rules/db-entity.md` 执行
 - `dao`：Room DAO，只放数据访问方法
 - `service`：数据服务，负责单表查询后的组装、业务判断与事务编排，类名以 `Service` 结尾
 

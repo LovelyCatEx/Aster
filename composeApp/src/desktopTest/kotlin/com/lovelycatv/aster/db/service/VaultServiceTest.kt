@@ -167,7 +167,7 @@ class VaultServiceTest {
         val database = createDatabase()
         try {
             val service = VaultService(database, VaultSession())
-            assertEquals(VaultCreationResult.NotFound, service.deleteVault("vault-missing", PASSWORD))
+            assertEquals(VaultCreationResult.NotFound, service.deleteVault(999L, PASSWORD))
         } finally {
             database.close()
         }
@@ -295,7 +295,7 @@ class VaultServiceTest {
             val service = VaultService(database, VaultSession())
             assertEquals(
                 VaultCreationResult.NotFound,
-                service.changeMasterPassword("vault-missing", PASSWORD, NEW_PASSWORD, now = 1L),
+                service.changeMasterPassword(999L, PASSWORD, NEW_PASSWORD, now = 1L),
             )
         } finally {
             database.close()

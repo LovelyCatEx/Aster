@@ -73,23 +73,23 @@ private class CoordinatesHolder {
 @Composable
 internal fun VaultItemCardList(
     items: List<VaultItemUi>,
-    onItemClick: (String) -> Unit,
+    onItemClick: (Long) -> Unit,
     onOtpCopied: () -> Unit,
     onItemLongClick: ((VaultItemUi) -> Unit)? = null,
-    selectedIds: Set<String> = emptySet(),
-    onItemSelectToggle: ((String) -> Unit)? = null,
+    selectedIds: Set<Long> = emptySet(),
+    onItemSelectToggle: ((Long) -> Unit)? = null,
     sortMode: Boolean = false,
-    order: List<String>? = null,
-    onOrderChange: ((List<String>?) -> Unit)? = null,
+    order: List<Long>? = null,
+    onOrderChange: ((List<Long>?) -> Unit)? = null,
     scrollState: ScrollState? = null,
     viewport: () -> Rect? = { null },
 ) {
     // 选中集合非空即处于选择模式，取消最后一项时自动退出
     val selectionMode = selectedIds.isNotEmpty() && onItemSelectToggle != null
-    val rowHeights = remember { mutableStateMapOf<String, Int>() }
-    var draggingId by remember { mutableStateOf<String?>(null) }
+    val rowHeights = remember { mutableStateMapOf<Long, Int>() }
+    var draggingId by remember { mutableStateOf<Long?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
-    var dragOrder by remember { mutableStateOf<List<String>?>(null) }
+    var dragOrder by remember { mutableStateOf<List<Long>?>(null) }
     val dragPointer = remember { DragPointer() }
     val density = LocalDensity.current
     // 退出排序模式时放弃拖拽状态，待应用顺序由父层清除
@@ -130,13 +130,13 @@ internal fun VaultItemCardList(
             candidate.mapNotNull { id -> itemsById[id] }
         }
     }
-    val onDragStart: (String) -> Unit = { id ->
+    val onDragStart: (Long) -> Unit = { id ->
         draggingId = id
         dragOffset = 0f
         dragPointer.rootY = null
         dragOrder = order ?: items.map { item -> item.id }
     }
-    val onDrag: (String, Float, Float?) -> Unit = { id, deltaY, pointerY ->
+    val onDrag: (Long, Float, Float?) -> Unit = { id, deltaY, pointerY ->
         dragPointer.rootY = pointerY
         dragOffset += deltaY
         val height = rowHeights[id] ?: 0

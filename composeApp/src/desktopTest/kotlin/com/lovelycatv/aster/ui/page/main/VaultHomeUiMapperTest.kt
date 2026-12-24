@@ -160,7 +160,7 @@ class VaultHomeUiMapperTest {
             assertEquals("octocat", details[0].fields.first { it.fieldKey == "username" }.value)
 
             val stored = database.itemDao().findById(details[0].item.id)
-            assertTrue(stored != null && stored.title != "GitHub")
+            assertTrue(stored != null && stored.titleCiphertext != "GitHub")
         } finally {
             database.close()
         }
@@ -224,7 +224,7 @@ class VaultHomeUiMapperTest {
                 vaultId = VAULT_ID,
                 typeId = BuiltinTypeIds.LOGIN,
                 title = "GitHub",
-                fields = mapOf("username" to "alex", "password" to "secret", "totp" to totpId),
+                fields = mapOf("username" to "alex", "password" to "secret", "totp" to totpId.toString()),
                 now = 2L,
             )
 
@@ -250,6 +250,6 @@ class VaultHomeUiMapperTest {
     }
 
     private companion object {
-        const val VAULT_ID = "vault_default"
+        const val VAULT_ID = 1L
     }
 }

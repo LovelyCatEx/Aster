@@ -37,7 +37,7 @@ internal fun AppRoot(
     var definitionsReady by remember { mutableStateOf(false) }
     var currentVault by remember { mutableStateOf<VaultEntity?>(null) }
     var currentVaultResolved by remember { mutableStateOf(false) }
-    var unlockedVaultIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var unlockedVaultIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     LaunchedEffect(vaultService) {
         vaultService.observeCurrentVault().collect { entity ->
             currentVault = entity

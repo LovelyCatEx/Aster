@@ -76,7 +76,7 @@ actual class PlatformKeyStore actual constructor() {
     }
 
     // Keychain 读取在系统校验提示期间阻塞调用线程，放到后台线程执行
-    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): String? = withContext(Dispatchers.Default) {
+    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): PlatformKeyWrapper? = withContext(Dispatchers.Default) {
         try {
             // 1. 读取该库的包装密钥，缺失时生成并写入 Keychain
             val key = loadKey(vaultId) ?: createKey(vaultId) ?: return@withContext null
@@ -88,13 +88,13 @@ actual class PlatformKeyStore actual constructor() {
         }
     }
 
-    actual suspend fun unwrap(vaultId: String, wrapped: String): ByteArray? = withContext(Dispatchers.Default) {
+    actual suspend fun unwrap(vaultId: String, wrapper: PlatformKeyWrapper): ByteArray? = withContext(Dispatchers.Default) {
         try {
             // 1. 读取该库的包装密钥，缺失即无法还原
             val key = loadKey(vaultId) ?: return@withContext null
 
-            // 2. 以包装密钥解开包装串
-            VaultCrypto.unwrapWithKey(key, wrapped)
+            // 2. 以包装密钥解开包装结构
+            VaultCrypto.unwrapWithKey(key, wrapper)
         } catch (_: Exception) {
             null
         }

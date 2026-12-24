@@ -17,21 +17,34 @@ import androidx.room.PrimaryKey
     ],
 )
 data class VaultKeyEntity(
-    // 主键，包装记录的唯一标识
-    @PrimaryKey val id: String,
-
+    // 主键，自增
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
     // 所属保险库标识
-    @ColumnInfo(name = "vault_id") val vaultId: String,
-
+    @ColumnInfo(name = "vault_id")
+    val vaultId: Long,
     // 该包装所用的密钥来源
-    @ColumnInfo(name = "wrapper_type") val wrapperType: VaultKeyWrapperType,
-
-    // 包装后的数据密钥密文
-    val payload: String,
-
+    @ColumnInfo(name = "wrapper_type")
+    val wrapperType: VaultKeyWrapperType,
+    // PBKDF2 迭代次数，仅主密码包装有值
+    @ColumnInfo(name = "iterations")
+    val iterations: Int? = null,
+    // 随机盐，仅主密码包装有值
+    @ColumnInfo(name = "salt")
+    val salt: String? = null,
+    // 初始向量，base64 文本
+    @ColumnInfo(name = "iv")
+    val iv: String,
+    // 数据密钥密文，base64 文本
+    @ColumnInfo(name = "ciphertext")
+    val ciphertext: String,
+    // 密文校验值，自带完整性校验的平台包装为空
+    @ColumnInfo(name = "mac")
+    val mac: String? = null,
     // 创建时间，毫秒时间戳
-    @ColumnInfo(name = "created_at") val createdAt: Long,
-
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long,
     // 最后更新时间，毫秒时间戳
-    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long,
 )

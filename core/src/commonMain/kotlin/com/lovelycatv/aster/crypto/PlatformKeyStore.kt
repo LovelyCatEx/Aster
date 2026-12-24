@@ -13,10 +13,10 @@ expect class PlatformKeyStore() {
     fun systemUnlockMethod(): SystemUnlockMethod?
 
     /** 包装 [dataKey] 并返回可持久化的密文，不可用或用户未通过校验时返回 null。 */
-    suspend fun wrap(vaultId: String, dataKey: ByteArray): String?
+    suspend fun wrap(vaultId: String, dataKey: ByteArray): PlatformKeyWrapper?
 
     /** 还原 [wrap] 生成的密文，不可用或用户未通过校验时返回 null。 */
-    suspend fun unwrap(vaultId: String, wrapped: String): ByteArray?
+    suspend fun unwrap(vaultId: String, wrapper: PlatformKeyWrapper): ByteArray?
 
     /** 删除 [vaultId] 对应的包装条目。 */
     fun remove(vaultId: String)

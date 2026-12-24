@@ -1,5 +1,6 @@
 package com.lovelycatv.aster.db.service
 
+import com.lovelycatv.aster.crypto.EncryptedValue
 import com.lovelycatv.aster.crypto.VaultCrypto
 import com.lovelycatv.aster.db.AsterDatabase
 import com.lovelycatv.aster.db.entity.ItemEntity
@@ -9,15 +10,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlin.random.Random
 
 /** 条目数据服务：以所在库的数据密钥加解密条目标题与字段值。 */
 class ItemService(private val database: AsterDatabase, private val session: VaultSession) {
     private val itemDao = database.itemDao()
     private val itemFieldDao = database.itemFieldDao()
+    private val typeDefinitionDao = database.typeDefinitionDao()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeItemDetails(vaultId: String): Flow<List<ItemDetail>> =
+    fun observeItemDetails(vaultId: Long): Flow<List<ItemDetail>> =
         itemDao.observeByVault(vaultId).flatMapLatest { items ->
             val itemIds = items.map(ItemEntity::id)
             if (itemIds.isEmpty()) {
@@ -35,7 +36,7 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeItemDetail(itemId: String): Flow<ItemDetail?> =
+    fun observeItemDetail(itemId: Long): Flow<ItemDetail?> =
         itemDao.observeById(itemId).flatMapLatest { item ->
             if (item == null) {
                 flowOf(null)
@@ -48,7 +49,7 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
         }
 
     suspend fun createItem(
-        vaultId: String,
+        vaultId: Long,
         typeId: String,
         title: String,
         fields: Map<String, String>,
@@ -57,58 +58,72 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
         // 1. 未解锁的库不写入条目
         val dataKey = session.dataKey(vaultId) ?: return
 
-        // 2. 生成条目与字段的密文实体，空值字段不落库
-        val itemId = newId("item", now)
-        val fieldEntities = fields
-            .filterValues { it.isNotBlank() }
-            .map { (fieldKey, value) ->
-                ItemFieldEntity(
-                    id = newId("field", now),
-                    itemId = itemId,
-                    fieldKey = fieldKey,
-                    value = VaultCrypto.encryptField(dataKey, value),
-                )
-            }
-
-        // 3. 新条目插入列表顶部，排序值取当前最小值减一
+        // 2. 写入条目主体与标题密文，新条目排在列表顶部
+        val titleCipher = VaultCrypto.encryptField(dataKey, title.trim())
         val sortOrder = (itemDao.minSortOrder(vaultId) ?: 0L) - 1L
-        itemDao.insert(
+        val itemId = itemDao.insert(
             ItemEntity(
-                id = itemId,
                 vaultId = vaultId,
                 typeId = typeId,
-                title = VaultCrypto.encryptField(dataKey, title.trim()),
+                typeVersion = typeDefinitionDao.byTypeId(typeId)?.version ?: 0,
+                titleIv = titleCipher.iv,
+                titleCiphertext = titleCipher.ciphertext,
+                titleMac = titleCipher.mac,
                 sortOrder = sortOrder,
                 createdAt = now,
                 updatedAt = now,
             ),
         )
+
+        // 3. 逐字段加密后写入，空值字段不落库
+        val fieldEntities = fields
+            .filterValues { it.isNotBlank() }
+            .map { (fieldKey, value) ->
+                val encrypted = VaultCrypto.encryptField(dataKey, value)
+                ItemFieldEntity(
+                    itemId = itemId,
+                    fieldKey = fieldKey,
+                    valueIv = encrypted.iv,
+                    valueCiphertext = encrypted.ciphertext,
+                    valueMac = encrypted.mac,
+                )
+            }
         if (fieldEntities.isNotEmpty()) {
             itemFieldDao.insertAll(fieldEntities)
         }
     }
 
     suspend fun updateItem(
-        itemId: String,
+        itemId: Long,
         title: String,
         fields: Map<String, String>,
         now: Long,
     ) {
         // 1. 按条目所属库取数据密钥，条目缺失或库未解锁时忽略更新
-        val vaultId = itemDao.findById(itemId)?.vaultId ?: return
-        val dataKey = session.dataKey(vaultId) ?: return
+        val item = itemDao.findById(itemId) ?: return
+        val dataKey = session.dataKey(item.vaultId) ?: return
 
-        // 2. 更新标题密文并重建字段密文，空值字段不落库
-        itemDao.updateTitle(itemId = itemId, title = VaultCrypto.encryptField(dataKey, title.trim()), updatedAt = now)
+        // 2. 更新标题密文与类型版本，重建字段密文，空值字段不落库
+        val titleCipher = VaultCrypto.encryptField(dataKey, title.trim())
+        itemDao.updateTitle(
+            itemId = itemId,
+            titleIv = titleCipher.iv,
+            titleCiphertext = titleCipher.ciphertext,
+            titleMac = titleCipher.mac,
+            typeVersion = typeDefinitionDao.byTypeId(item.typeId)?.version ?: item.typeVersion,
+            updatedAt = now,
+        )
         itemFieldDao.deleteByItemId(itemId)
         val fieldEntities = fields
             .filterValues { it.isNotBlank() }
             .map { (fieldKey, value) ->
+                val encrypted = VaultCrypto.encryptField(dataKey, value)
                 ItemFieldEntity(
-                    id = newId("field", now),
                     itemId = itemId,
                     fieldKey = fieldKey,
-                    value = VaultCrypto.encryptField(dataKey, value),
+                    valueIv = encrypted.iv,
+                    valueCiphertext = encrypted.ciphertext,
+                    valueMac = encrypted.mac,
                 )
             }
         if (fieldEntities.isNotEmpty()) {
@@ -116,31 +131,54 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
         }
     }
 
-    suspend fun setFavorite(itemId: String, favorite: Boolean) {
+    suspend fun setFavorite(itemId: Long, favorite: Boolean) {
         itemDao.updateFavorite(itemId = itemId, favorite = favorite)
     }
 
-    suspend fun reorderItems(orderedIds: List<String>) {
+    suspend fun reorderItems(orderedIds: List<Long>) {
         orderedIds.forEachIndexed { index, itemId ->
             itemDao.updateSortOrder(itemId = itemId, sortOrder = index.toLong())
         }
     }
 
-    suspend fun deleteItem(itemId: String) {
+    suspend fun deleteItem(itemId: Long) {
         itemFieldDao.deleteByItemId(itemId)
         itemDao.deleteById(itemId)
     }
 
     // 标题解密失败时丢弃该条目，字段解密失败时丢弃该字段
     private fun decryptDetail(item: ItemEntity, fields: List<ItemFieldEntity>, dataKey: ByteArray): ItemDetail? {
-        val title = VaultCrypto.decryptField(dataKey, item.title) ?: return null
+        val title = VaultCrypto.decryptField(
+            dataKey,
+            EncryptedValue(iv = item.titleIv, ciphertext = item.titleCiphertext, mac = item.titleMac),
+        ) ?: return null
         val decryptedFields = fields.mapNotNull { field ->
-            val value = VaultCrypto.decryptField(dataKey, field.value) ?: return@mapNotNull null
-            field.copy(value = value)
+            val value = VaultCrypto.decryptField(
+                dataKey,
+                EncryptedValue(iv = field.valueIv, ciphertext = field.valueCiphertext, mac = field.valueMac),
+            ) ?: return@mapNotNull null
+            DecryptedItemField(
+                id = field.id,
+                itemId = field.itemId,
+                groupKey = field.groupKey,
+                groupIndex = field.groupIndex,
+                fieldKey = field.fieldKey,
+                value = value,
+            )
         }
-        return ItemDetail(item = item.copy(title = title), fields = decryptedFields)
+        return ItemDetail(
+            item = DecryptedItem(
+                id = item.id,
+                vaultId = item.vaultId,
+                typeId = item.typeId,
+                typeVersion = item.typeVersion,
+                title = title,
+                favorite = item.favorite,
+                sortOrder = item.sortOrder,
+                createdAt = item.createdAt,
+                updatedAt = item.updatedAt,
+            ),
+            fields = decryptedFields,
+        )
     }
-
-    private fun newId(prefix: String, now: Long): String =
-        "$prefix-$now-${Random.nextLong().toULong().toString(16)}"
 }

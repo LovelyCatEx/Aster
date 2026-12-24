@@ -87,7 +87,7 @@ class AutofillUnlockActivity : FragmentActivity(), KoinComponent {
     }
 
     private suspend fun unlockWithPassword(
-        vaultId: String,
+        vaultId: Long,
         password: String,
         fields: List<AutofillTargetField>,
     ): Boolean {
@@ -98,7 +98,7 @@ class AutofillUnlockActivity : FragmentActivity(), KoinComponent {
         return unlocked
     }
 
-    private suspend fun unlockWithSystemKey(vaultId: String, fields: List<AutofillTargetField>): Boolean {
+    private suspend fun unlockWithSystemKey(vaultId: Long, fields: List<AutofillTargetField>): Boolean {
         val unlocked = vaultService.unlockVaultWithSystemKey(vaultId)
         if (unlocked) {
             deliver(responseBuilder.build(vaultId, fields))

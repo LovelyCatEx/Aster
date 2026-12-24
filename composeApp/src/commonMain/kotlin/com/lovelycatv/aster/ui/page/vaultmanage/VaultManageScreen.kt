@@ -69,13 +69,13 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun VaultManageScreen(
     vaults: List<VaultSummaryUi>,
-    currentVaultId: String,
+    currentVaultId: Long,
     onBack: () -> Unit,
-    onSelectVault: (String) -> Unit,
+    onSelectVault: (Long) -> Unit,
     onCreateVault: suspend (String, String) -> VaultCreationResult,
-    onRenameVault: suspend (String, String) -> VaultCreationResult,
-    onChangeMasterPassword: suspend (String, String, String) -> VaultCreationResult,
-    onDeleteVault: suspend (String, String) -> VaultCreationResult,
+    onRenameVault: suspend (Long, String) -> VaultCreationResult,
+    onChangeMasterPassword: suspend (Long, String, String) -> VaultCreationResult,
+    onDeleteVault: suspend (Long, String) -> VaultCreationResult,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -524,10 +524,10 @@ private fun VaultManageScreenPreview() {
     AsterTheme {
         VaultManageScreen(
             vaults = listOf(
-                VaultSummaryUi(id = "vault_default", name = "My vault", itemCount = 24),
-                VaultSummaryUi(id = "vault_work", name = "Work", itemCount = 8),
+                VaultSummaryUi(id = 1L, name = "My vault", itemCount = 24),
+                VaultSummaryUi(id = 2L, name = "Work", itemCount = 8),
             ),
-            currentVaultId = "vault_default",
+            currentVaultId = 1L,
             onBack = {},
             onSelectVault = {},
             onCreateVault = { _, _ -> VaultCreationResult.BlankName },

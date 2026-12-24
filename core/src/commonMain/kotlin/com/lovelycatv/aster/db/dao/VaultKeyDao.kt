@@ -10,14 +10,27 @@ import com.lovelycatv.aster.db.entity.VaultKeyWrapperType
 @Dao
 interface VaultKeyDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(vaultKey: VaultKeyEntity)
+    suspend fun insert(vaultKey: VaultKeyEntity): Long
 
     @Query("SELECT * FROM vault_key WHERE vault_id = :vaultId AND wrapper_type = :wrapperType")
-    suspend fun find(vaultId: String, wrapperType: VaultKeyWrapperType): VaultKeyEntity?
+    suspend fun find(vaultId: Long, wrapperType: VaultKeyWrapperType): VaultKeyEntity?
 
-    @Query("UPDATE vault_key SET payload = :payload, updated_at = :updatedAt WHERE vault_id = :vaultId AND wrapper_type = :wrapperType")
-    suspend fun updatePayload(vaultId: String, wrapperType: VaultKeyWrapperType, payload: String, updatedAt: Long)
+    @Query(
+        "UPDATE vault_key SET iterations = :iterations, salt = :salt, iv = :iv, " +
+            "ciphertext = :ciphertext, mac = :mac, updated_at = :updatedAt " +
+            "WHERE vault_id = :vaultId AND wrapper_type = :wrapperType",
+    )
+    suspend fun updateWrapper(
+        vaultId: Long,
+        wrapperType: VaultKeyWrapperType,
+        iterations: Int?,
+        salt: String?,
+        iv: String,
+        ciphertext: String,
+        mac: String?,
+        updatedAt: Long,
+    )
 
     @Query("DELETE FROM vault_key WHERE vault_id = :vaultId")
-    suspend fun deleteByVault(vaultId: String)
+    suspend fun deleteByVault(vaultId: Long)
 }

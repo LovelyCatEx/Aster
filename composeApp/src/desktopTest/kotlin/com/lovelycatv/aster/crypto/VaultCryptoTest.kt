@@ -18,15 +18,14 @@ class VaultCryptoTest {
     }
 
     @Test
-    fun passwordWrapperUsesDocumentedFormat() {
+    fun passwordWrapperFillsEveryField() {
         val wrapper = VaultCrypto.createPasswordWrapper("p@ssw0rd", VaultCrypto.generateDataKey())
-        val parts = wrapper.split("|")
 
-        assertEquals(7, parts.size)
-        assertEquals("V1", parts[0])
-        assertEquals("pbkdf2-sha256", parts[1])
-        assertEquals("600000", parts[2])
-        assertTrue(parts.drop(3).all { it.isNotEmpty() })
+        assertEquals(600000, wrapper.iterations)
+        assertTrue(wrapper.salt.isNotEmpty())
+        assertTrue(wrapper.iv.isNotEmpty())
+        assertTrue(wrapper.ciphertext.isNotEmpty())
+        assertTrue(wrapper.mac.isNotEmpty())
     }
 
     @Test
@@ -38,28 +37,36 @@ class VaultCryptoTest {
     @Test
     fun tamperedPasswordWrapperReturnsNull() {
         val wrapper = VaultCrypto.createPasswordWrapper("password", VaultCrypto.generateDataKey())
-        val parts = wrapper.split("|")
 
-        val tamperedCiphertext = parts.toMutableList().also { it[5] = flipBase64Char(it[5]) }
-        assertNull(VaultCrypto.unwrapPasswordWrapper("password", tamperedCiphertext.joinToString("|")))
-
-        val tamperedMac = parts.toMutableList().also { it[6] = flipBase64Char(it[6]) }
-        assertNull(VaultCrypto.unwrapPasswordWrapper("password", tamperedMac.joinToString("|")))
+        assertNull(
+            VaultCrypto.unwrapPasswordWrapper(
+                "password",
+                wrapper.copy(ciphertext = flipBase64Char(wrapper.ciphertext)),
+            ),
+        )
+        assertNull(
+            VaultCrypto.unwrapPasswordWrapper(
+                "password",
+                wrapper.copy(mac = flipBase64Char(wrapper.mac)),
+            ),
+        )
+        assertNull(
+            VaultCrypto.unwrapPasswordWrapper(
+                "password",
+                wrapper.copy(iv = flipBase64Char(wrapper.iv)),
+            ),
+        )
     }
 
     @Test
-    fun unknownPasswordWrapperVersionReturnsNull() {
+    fun malformedPasswordWrapperReturnsNull() {
         val wrapper = VaultCrypto.createPasswordWrapper("password", VaultCrypto.generateDataKey())
-        val parts = wrapper.split("|")
 
-        val unknownVersion = parts.toMutableList().also { it[0] = "V9" }.joinToString("|")
-        assertNull(VaultCrypto.unwrapPasswordWrapper("password", unknownVersion))
-
-        val unknownKdf = parts.toMutableList().also { it[1] = "scrypt" }.joinToString("|")
-        assertNull(VaultCrypto.unwrapPasswordWrapper("password", unknownKdf))
-
-        assertNull(VaultCrypto.unwrapPasswordWrapper("password", parts.take(6).joinToString("|")))
-        assertNull(VaultCrypto.unwrapPasswordWrapper("password", ""))
+        assertNull(VaultCrypto.unwrapPasswordWrapper("password", wrapper.copy(iterations = 0)))
+        assertNull(VaultCrypto.unwrapPasswordWrapper("password", wrapper.copy(salt = "!!!")))
+        assertNull(VaultCrypto.unwrapPasswordWrapper("password", wrapper.copy(iv = "")))
+        assertNull(VaultCrypto.unwrapPasswordWrapper("password", wrapper.copy(ciphertext = "")))
+        assertNull(VaultCrypto.unwrapPasswordWrapper("password", wrapper.copy(mac = "")))
     }
 
     @Test
@@ -83,26 +90,22 @@ class VaultCryptoTest {
     }
 
     @Test
-    fun fieldCiphertextUsesDocumentedFormat() {
+    fun fieldCiphertextFillsEveryField() {
         val encoded = VaultCrypto.encryptField(VaultCrypto.generateDataKey(), "value")
-        val parts = encoded.split("|")
 
-        assertEquals(4, parts.size)
-        assertEquals("V2", parts[0])
-        assertTrue(parts.drop(1).all { it.isNotEmpty() })
+        assertTrue(encoded.iv.isNotEmpty())
+        assertTrue(encoded.ciphertext.isNotEmpty())
+        assertTrue(encoded.mac.isNotEmpty())
     }
 
     @Test
     fun tamperedFieldCiphertextReturnsNull() {
         val dataKey = VaultCrypto.generateDataKey()
         val encoded = VaultCrypto.encryptField(dataKey, "value")
-        val parts = encoded.split("|")
 
-        val tamperedCiphertext = parts.toMutableList().also { it[2] = flipBase64Char(it[2]) }
-        assertNull(VaultCrypto.decryptField(dataKey, tamperedCiphertext.joinToString("|")))
-
-        val tamperedMac = parts.toMutableList().also { it[3] = flipBase64Char(it[3]) }
-        assertNull(VaultCrypto.decryptField(dataKey, tamperedMac.joinToString("|")))
+        assertNull(VaultCrypto.decryptField(dataKey, encoded.copy(ciphertext = flipBase64Char(encoded.ciphertext))))
+        assertNull(VaultCrypto.decryptField(dataKey, encoded.copy(mac = flipBase64Char(encoded.mac))))
+        assertNull(VaultCrypto.decryptField(dataKey, encoded.copy(iv = flipBase64Char(encoded.iv))))
     }
 
     @Test
@@ -112,15 +115,14 @@ class VaultCryptoTest {
     }
 
     @Test
-    fun unknownFieldVersionReturnsNull() {
+    fun malformedFieldCiphertextReturnsNull() {
         val dataKey = VaultCrypto.generateDataKey()
-        val parts = VaultCrypto.encryptField(dataKey, "value").split("|")
+        val encoded = VaultCrypto.encryptField(dataKey, "value")
 
-        val unknownVersion = parts.toMutableList().also { it[0] = "V1" }.joinToString("|")
-        assertNull(VaultCrypto.decryptField(dataKey, unknownVersion))
-        assertNull(VaultCrypto.decryptField(dataKey, parts.take(3).joinToString("|")))
-        assertNull(VaultCrypto.decryptField(dataKey, ""))
-        assertNull(VaultCrypto.decryptField(dataKey, "V2|!!!|!!!|!!!"))
+        assertNull(VaultCrypto.decryptField(dataKey, encoded.copy(iv = "")))
+        assertNull(VaultCrypto.decryptField(dataKey, encoded.copy(ciphertext = "!!!")))
+        assertNull(VaultCrypto.decryptField(dataKey, encoded.copy(mac = "!!!")))
+        assertNull(VaultCrypto.decryptField(dataKey, EncryptedValue(iv = "", ciphertext = "", mac = "")))
     }
 
     // 改写 Base64 段的首字符，使解码后的字节发生变化

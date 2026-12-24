@@ -2,7 +2,7 @@ package com.lovelycatv.aster.backup
 
 import kotlinx.serialization.Serializable
 
-/** 备份中的单个字段，值与库内密文一致。 */
+/** 备份中的单个字段，值密文按段存放。 */
 @Serializable
 data class BackupField(
     // 字段键，对应类型定义中的字段标识
@@ -12,5 +12,5 @@ data class BackupField(
     // 分组序号，当前服务层恒为 0
     val groupIndex: Int = 0,
     // 字段值密文
-    val value: String,
+    val value: BackupCipher,
 )

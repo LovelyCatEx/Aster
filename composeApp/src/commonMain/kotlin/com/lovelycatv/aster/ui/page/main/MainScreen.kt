@@ -91,11 +91,11 @@ internal fun MainScreen(
     state: VaultHomeUiState,
     modifier: Modifier = Modifier,
     onAddClick: () -> Unit = {},
-    onItemClick: (String) -> Unit = {},
-    onItemsDelete: (Set<String>) -> Unit = {},
-    onItemsFavoriteChange: (Set<String>, Boolean) -> Unit = { _, _ -> },
-    onItemsReorder: (List<String>) -> Unit = {},
-    onSelectVault: (String) -> Unit = {},
+    onItemClick: (Long) -> Unit = {},
+    onItemsDelete: (Set<Long>) -> Unit = {},
+    onItemsFavoriteChange: (Set<Long>, Boolean) -> Unit = { _, _ -> },
+    onItemsReorder: (List<Long>) -> Unit = {},
+    onSelectVault: (Long) -> Unit = {},
     onLock: () -> Unit = {},
     onManageVaults: () -> Unit = {},
     fixedTabIndex: Int? = null,
@@ -106,13 +106,13 @@ internal fun MainScreen(
     )
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     var selectionMode by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf(false) }
     // 排序模式下的待应用顺序，确认后才写入数据库
-    var pendingOrder by remember { mutableStateOf<List<String>?>(null) }
+    var pendingOrder by remember { mutableStateOf<List<Long>?>(null) }
     var actionMenuExpanded by remember { mutableStateOf(false) }
-    var pendingDeleteIds by remember { mutableStateOf(emptySet<String>()) }
+    var pendingDeleteIds by remember { mutableStateOf(emptySet<Long>()) }
     var showVaultSwitchSheet by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
@@ -129,7 +129,7 @@ internal fun MainScreen(
             selectedIds = setOf(item.id)
         }
     }
-    val onItemSelectToggle: (String) -> Unit = { itemId ->
+    val onItemSelectToggle: (Long) -> Unit = { itemId ->
         selectedIds = if (itemId in selectedIds) selectedIds - itemId else selectedIds + itemId
         // 取消最后一项后自动退出选择模式
         if (selectedIds.isEmpty()) selectionMode = false
@@ -139,7 +139,7 @@ internal fun MainScreen(
         selectedIds = emptySet()
     }
     // 只重排当前可见条目，其余条目保持原位，得到整个库的新顺序
-    val onReorderVisible: (List<String>) -> Unit = { orderedIds ->
+    val onReorderVisible: (List<Long>) -> Unit = { orderedIds ->
         val visibleIds = orderedIds.toSet()
         if (state.items.count { item -> item.id in visibleIds } == orderedIds.size) {
             val next = orderedIds.iterator()
@@ -401,8 +401,8 @@ private const val VaultTabCount = 4
 @Composable
 private fun VaultSwitchSheet(
     vaults: List<VaultSummaryUi>,
-    currentVaultId: String,
-    onSelectVault: (String) -> Unit,
+    currentVaultId: Long,
+    onSelectVault: (Long) -> Unit,
     onManageVaults: () -> Unit,
     onDismiss: () -> Unit,
 ) {

@@ -17,10 +17,10 @@ object OneTimeCodeResolver {
         if (totpDetails.isEmpty()) return emptyList()
 
         // 2. 建立验证器条目到站点域名的关联：登录条目的 totp 字段保存验证器条目 id
-        val domainsByTotp = mutableMapOf<String, MutableList<String>>()
+        val domainsByTotp = mutableMapOf<Long, MutableList<String>>()
         details.filter { detail -> detail.item.typeId == BuiltinTypeIds.LOGIN }.forEach { login ->
             val fields = login.fields.associate { field -> field.fieldKey to field.value }
-            val totpId = fields["totp"]?.takeIf { value -> value.isNotBlank() } ?: return@forEach
+            val totpId = fields["totp"]?.toLongOrNull() ?: return@forEach
             val domain = normalizeIdentifier(fields["host"]) ?: return@forEach
             domainsByTotp.getOrPut(totpId) { mutableListOf() }.add(domain)
         }
@@ -33,7 +33,7 @@ object OneTimeCodeResolver {
                 fields["account"]?.takeIf { value -> value.isNotBlank() },
             ).joinToString(" · ").ifBlank { detail.item.title }
             OneTimeCodeCandidate(
-                recordId = detail.item.id,
+                recordId = detail.item.id.toString(),
                 label = label,
                 serviceIdentifiers = domainsByTotp[detail.item.id].orEmpty().distinct(),
             ) to fields["issuer"]
@@ -53,7 +53,8 @@ object OneTimeCodeResolver {
 
     fun generateCode(details: List<ItemDetail>, recordId: String, nowSeconds: Long): String? {
         // 1. 定位验证器条目并读取字段
-        val detail = details.firstOrNull { item -> item.item.id == recordId } ?: return null
+        val itemId = recordId.toLongOrNull() ?: return null
+        val detail = details.firstOrNull { item -> item.item.id == itemId } ?: return null
         val values = detail.fields.associate { field -> field.fieldKey to field.value }
 
         // 2. 按字段生成当前验证码

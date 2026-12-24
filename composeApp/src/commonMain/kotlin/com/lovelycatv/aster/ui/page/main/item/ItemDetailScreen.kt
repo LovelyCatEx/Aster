@@ -39,8 +39,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.lovelycatv.aster.db.entity.ItemEntity
-import com.lovelycatv.aster.db.entity.ItemFieldEntity
+import com.lovelycatv.aster.db.service.DecryptedItem
+import com.lovelycatv.aster.db.service.DecryptedItemField
 import com.lovelycatv.aster.db.service.ItemDetail
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import com.lovelycatv.aster.dsl.SchemaDefinitionParser
@@ -351,7 +351,7 @@ private fun DetailFieldRow(
     if (field.kind == SchemaFieldKind.REFERENCE) {
         ReferenceFieldRow(
             field = field,
-            referenced = items.firstOrNull { item -> item.id == value },
+            referenced = items.firstOrNull { item -> item.id == value.toLongOrNull() },
             onCopied = onCopied,
         )
         return
@@ -513,24 +513,31 @@ private fun ItemDetailScreenPreview() {
     }
     val detail = remember {
         ItemDetail(
-            item = ItemEntity(
-                id = "item-login",
-                vaultId = "vault_default",
+            item = DecryptedItem(
+                id = 1L,
+                vaultId = 1L,
                 typeId = BuiltinTypeIds.LOGIN,
+                typeVersion = 1,
                 title = "Personal email",
+                favorite = false,
+                sortOrder = 0,
                 createdAt = 1L,
                 updatedAt = 2L,
             ),
             fields = listOf(
-                ItemFieldEntity(
-                    id = "field-username",
-                    itemId = "item-login",
+                DecryptedItemField(
+                    id = 1L,
+                    itemId = 1L,
+                    groupKey = "",
+                    groupIndex = 0,
                     fieldKey = "username",
                     value = "alex@example.com",
                 ),
-                ItemFieldEntity(
-                    id = "field-password",
-                    itemId = "item-login",
+                DecryptedItemField(
+                    id = 2L,
+                    itemId = 1L,
+                    groupKey = "",
+                    groupIndex = 0,
                     fieldKey = "password",
                     value = "p4ssw0rd-secret",
                 ),

@@ -115,7 +115,7 @@ internal fun ItemEditorScreen(
     onSave: (title: String, fields: Map<String, String>) -> Unit,
     modifier: Modifier = Modifier,
     referenceItems: List<VaultItemUi> = emptyList(),
-    itemId: String? = null,
+    itemId: Long? = null,
     initialTitle: String = "",
     initialFields: Map<String, String> = emptyMap(),
 ) {
@@ -230,7 +230,7 @@ internal fun ItemEditorScreen(
             visibleFields.forEach { field ->
                 key(field.key) {
                     val referenceTitle = referenceItems
-                        .firstOrNull { item -> item.id == values[field.key] }
+                        .firstOrNull { item -> item.id == values[field.key]?.toLongOrNull() }
                         ?.title
                     val isTotpSecret = schema.typeId == BuiltinTypeIds.TOTP && field.key == "secret"
                     SchemaFieldInput(
@@ -266,7 +266,7 @@ internal fun ItemEditorScreen(
             items = referenceItems.filter { item -> item.typeId == field.referenceTypeId },
             onDismiss = { pickerField = null },
             onSelect = { item ->
-                values = values + (field.key to item.id)
+                values = values + (field.key to item.id.toString())
                 pickerField = null
             },
             onOtpCopied = {

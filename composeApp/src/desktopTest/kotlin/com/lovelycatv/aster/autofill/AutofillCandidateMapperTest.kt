@@ -1,7 +1,7 @@
 package com.lovelycatv.aster.autofill
 
-import com.lovelycatv.aster.db.entity.ItemEntity
-import com.lovelycatv.aster.db.entity.ItemFieldEntity
+import com.lovelycatv.aster.db.service.DecryptedItem
+import com.lovelycatv.aster.db.service.DecryptedItemField
 import com.lovelycatv.aster.db.service.ItemDetail
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
 import com.lovelycatv.aster.dsl.SchemaDefinitionParser
@@ -51,18 +51,23 @@ class AutofillCandidateMapperTest {
     )
 
     private fun detail(typeId: String, vararg fields: Pair<String, String>) = ItemDetail(
-        item = ItemEntity(
-            id = "item-1",
-            vaultId = "vault_default",
+        item = DecryptedItem(
+            id = 1L,
+            vaultId = 1L,
             typeId = typeId,
+            typeVersion = 1,
             title = "Sample",
+            favorite = false,
+            sortOrder = 0,
             createdAt = 1L,
             updatedAt = 1L,
         ),
-        fields = fields.map { (key, value) ->
-            ItemFieldEntity(
-                id = "field-$key",
-                itemId = "item-1",
+        fields = fields.mapIndexed { index, (key, value) ->
+            DecryptedItemField(
+                id = index.toLong(),
+                itemId = 1L,
+                groupKey = "",
+                groupIndex = 0,
                 fieldKey = key,
                 value = value,
             )

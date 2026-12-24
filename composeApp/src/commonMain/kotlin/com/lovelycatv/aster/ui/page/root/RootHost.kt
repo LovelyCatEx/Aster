@@ -52,7 +52,7 @@ internal fun RootHost(
     modifier: Modifier = Modifier,
     fixedTabIndex: Int? = null,
 ) {
-    var selectedVaultId by remember { mutableStateOf<String?>(null) }
+    var selectedVaultId by remember { mutableStateOf<Long?>(null) }
     val homeState = rememberVaultHomeState(
         vaultService = vaultService,
         itemService = itemService,
@@ -69,14 +69,14 @@ internal fun RootHost(
     LaunchedEffect(inMainRoot) {
         if (!inMainRoot) syncNativeTabBarVisible(false)
     }
-    val selectVault: (String) -> Unit = { vaultId ->
+    val selectVault: (Long) -> Unit = { vaultId ->
         scope.launch {
             vaultService.selectVault(vaultId)
             selectedVaultId = vaultId
         }
     }
     // 待输入主密码后才能切换的目标库，已解锁的库直接切换，未解锁的库进入解锁页
-    val switchVault: (Boolean, String) -> Unit = { fromManage, vaultId ->
+    val switchVault: (Boolean, Long) -> Unit = { fromManage, vaultId ->
         if (vaultService.isVaultUnlocked(vaultId)) {
             selectVault(vaultId)
             if (fromManage) backStack.removeLastOrNull()

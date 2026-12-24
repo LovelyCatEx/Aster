@@ -13,9 +13,6 @@ sealed interface BackupImportResult {
     /** 文件内容不是合法的备份格式。 */
     data object InvalidFile : BackupImportResult
 
-    /** 备份版本高于当前应用支持的版本。 */
-    data object UnsupportedVersion : BackupImportResult
-
     /** 备份中没有任何保险库。 */
     data object EmptyBackup : BackupImportResult
 }

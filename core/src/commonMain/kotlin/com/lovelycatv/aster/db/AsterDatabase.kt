@@ -30,7 +30,7 @@ import com.lovelycatv.aster.db.entity.VaultKeyWrapperTypeConverter
         PreferenceEntity::class,
         VaultKeyEntity::class,
     ],
-    version = 2,
+    version = 1,
     exportSchema = false,
 )
 @TypeConverters(VaultKeyWrapperTypeConverter::class)

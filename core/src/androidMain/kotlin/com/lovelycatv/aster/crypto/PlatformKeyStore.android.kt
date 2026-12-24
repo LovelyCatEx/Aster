@@ -38,33 +38,38 @@ actual class PlatformKeyStore actual constructor() {
         return SystemUnlockMethod.BIOMETRIC
     }
 
-    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): String? {
+    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): PlatformKeyWrapper? {
         // 1. 取得该库的密钥库密钥，缺失时生成
         val key = loadKey(vaultId) ?: createKey(vaultId) ?: return null
 
-        // 2. 经生物识别校验解锁密钥后以 AES/GCM 加密数据密钥，输出为初始向量与密文的拼接
+        // 2. 经生物识别校验解锁密钥后以 AES/GCM 加密数据密钥，初始向量与密文分段输出
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
             val authenticated = authenticate(cipher) ?: return null
-            Base64.encode(authenticated.iv + authenticated.doFinal(dataKey))
+            PlatformKeyWrapper(
+                iv = Base64.encode(authenticated.iv),
+                ciphertext = Base64.encode(authenticated.doFinal(dataKey)),
+            )
         } catch (_: Exception) {
             null
         }
     }
 
-    actual suspend fun unwrap(vaultId: String, wrapped: String): ByteArray? {
+    actual suspend fun unwrap(vaultId: String, wrapper: PlatformKeyWrapper): ByteArray? {
         // 1. 读取该库的密钥库密钥，缺失即无法还原
         val key = loadKey(vaultId) ?: return null
 
-        // 2. 解码包装串并拆出初始向量与密文
-        val payload = try {
-            Base64.decode(wrapped)
+        // 2. 解码初始向量与密文
+        val iv = try {
+            Base64.decode(wrapper.iv)
         } catch (_: IllegalArgumentException) {
             return null
         }
-        if (payload.size <= IV_SIZE) return null
-        val iv = payload.copyOfRange(0, IV_SIZE)
-        val ciphertext = payload.copyOfRange(IV_SIZE, payload.size)
+        val ciphertext = try {
+            Base64.decode(wrapper.ciphertext)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
 
         // 3. 经生物识别校验解锁密钥后解密数据密钥，认证标签校验失败返回 null
         return try {
@@ -182,7 +187,6 @@ actual class PlatformKeyStore actual constructor() {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val ALIAS_PREFIX = "aster-system-"
         const val KEY_SIZE_BITS = 256
-        const val IV_SIZE = 12
         const val TAG_SIZE_BITS = 128
     }
 }

@@ -12,7 +12,7 @@ data class BackupVault(
     // 最近更新时间，毫秒时间戳
     val updatedAt: Long,
     // 主密码包装的数据密钥，与库内 vault_key 记录内容一致
-    val keyWrapper: String,
+    val keyWrapper: BackupKeyWrapper,
     // 库内条目
     val items: List<BackupItem> = emptyList(),
 )

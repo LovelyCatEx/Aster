@@ -52,7 +52,7 @@ internal fun MainHost(
     homeState: VaultHomeUiState,
     itemService: ItemService,
     typeDefinitionService: TypeDefinitionService,
-    onSelectVault: (String) -> Unit,
+    onSelectVault: (Long) -> Unit,
     onLock: () -> Unit,
     onManageVaults: () -> Unit,
     modifier: Modifier = Modifier,
@@ -225,7 +225,7 @@ private fun rememberSchemaDefinition(
 @Composable
 private fun rememberItemDetail(
     itemService: ItemService,
-    itemId: String?,
+    itemId: Long?,
 ): ItemDetail? {
     var detail by remember(itemService, itemId) {
         mutableStateOf<ItemDetail?>(null)

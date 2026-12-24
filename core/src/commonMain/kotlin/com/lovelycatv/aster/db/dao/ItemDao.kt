@@ -10,38 +10,48 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(item: ItemEntity)
+    suspend fun insert(item: ItemEntity): Long
 
     @Query("SELECT * FROM item WHERE vault_id = :vaultId ORDER BY sort_order ASC, updated_at DESC")
-    fun observeByVault(vaultId: String): Flow<List<ItemEntity>>
+    fun observeByVault(vaultId: Long): Flow<List<ItemEntity>>
 
     @Query("SELECT * FROM item WHERE id = :itemId")
-    fun observeById(itemId: String): Flow<ItemEntity?>
+    fun observeById(itemId: Long): Flow<ItemEntity?>
 
     @Query("SELECT * FROM item WHERE id = :itemId")
-    suspend fun findById(itemId: String): ItemEntity?
+    suspend fun findById(itemId: Long): ItemEntity?
 
-    @Query("UPDATE item SET title = :title, updated_at = :updatedAt WHERE id = :itemId")
-    suspend fun updateTitle(itemId: String, title: String, updatedAt: Long)
+    @Query(
+        "UPDATE item SET title_iv = :titleIv, title_ciphertext = :titleCiphertext, title_mac = :titleMac, " +
+            "type_version = :typeVersion, updated_at = :updatedAt WHERE id = :itemId",
+    )
+    suspend fun updateTitle(
+        itemId: Long,
+        titleIv: String,
+        titleCiphertext: String,
+        titleMac: String,
+        typeVersion: Int,
+        updatedAt: Long,
+    )
 
     @Query("UPDATE item SET favorite = :favorite WHERE id = :itemId")
-    suspend fun updateFavorite(itemId: String, favorite: Boolean)
+    suspend fun updateFavorite(itemId: Long, favorite: Boolean)
 
     @Query("UPDATE item SET sort_order = :sortOrder WHERE id = :itemId")
-    suspend fun updateSortOrder(itemId: String, sortOrder: Long)
+    suspend fun updateSortOrder(itemId: Long, sortOrder: Long)
 
     @Query("SELECT MIN(sort_order) FROM item WHERE vault_id = :vaultId")
-    suspend fun minSortOrder(vaultId: String): Long?
+    suspend fun minSortOrder(vaultId: Long): Long?
 
     @Query("DELETE FROM item WHERE id = :itemId")
-    suspend fun deleteById(itemId: String)
+    suspend fun deleteById(itemId: Long)
 
     @Query("SELECT * FROM item WHERE vault_id = :vaultId")
-    suspend fun allByVault(vaultId: String): List<ItemEntity>
+    suspend fun allByVault(vaultId: Long): List<ItemEntity>
 
     @Query("SELECT COUNT(*) FROM item WHERE vault_id = :vaultId")
-    suspend fun countByVault(vaultId: String): Int
+    suspend fun countByVault(vaultId: Long): Int
 
     @Query("DELETE FROM item WHERE vault_id = :vaultId")
-    suspend fun deleteByVault(vaultId: String)
+    suspend fun deleteByVault(vaultId: Long)
 }

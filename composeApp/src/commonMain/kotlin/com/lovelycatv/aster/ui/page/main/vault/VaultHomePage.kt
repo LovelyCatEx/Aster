@@ -43,14 +43,14 @@ internal fun VaultHomePage(
     onQueryChange: (String) -> Unit,
     selectedCategoryTypeId: String?,
     onSelectCategory: (String?) -> Unit,
-    onItemClick: (String) -> Unit,
+    onItemClick: (Long) -> Unit,
     onOtpCopied: () -> Unit,
     onItemLongClick: (VaultItemUi) -> Unit,
-    selectedIds: Set<String>,
-    onItemSelectToggle: (String) -> Unit,
+    selectedIds: Set<Long>,
+    onItemSelectToggle: (Long) -> Unit,
     sortMode: Boolean,
-    order: List<String>?,
-    onOrderChange: (List<String>?) -> Unit,
+    order: List<Long>?,
+    onOrderChange: (List<Long>?) -> Unit,
 ) {
     val scrollState = rememberScrollState()
     // 页面可视区域，拖拽排序判断自动滚动方向时使用
@@ -126,14 +126,14 @@ private fun VaultCategoryChips(
 @Composable
 private fun VaultItemList(
     items: List<VaultItemUi>,
-    onItemClick: (String) -> Unit,
+    onItemClick: (Long) -> Unit,
     onOtpCopied: () -> Unit,
     onItemLongClick: (VaultItemUi) -> Unit,
-    selectedIds: Set<String>,
-    onItemSelectToggle: (String) -> Unit,
+    selectedIds: Set<Long>,
+    onItemSelectToggle: (Long) -> Unit,
     sortMode: Boolean,
-    order: List<String>?,
-    onOrderChange: (List<String>?) -> Unit,
+    order: List<Long>?,
+    onOrderChange: (List<Long>?) -> Unit,
     scrollState: ScrollState,
     viewport: Rect?,
 ) {

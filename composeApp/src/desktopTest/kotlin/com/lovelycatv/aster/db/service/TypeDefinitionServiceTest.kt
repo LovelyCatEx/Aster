@@ -30,12 +30,12 @@ class TypeDefinitionServiceTest {
             service.syncBuiltinDefinitions(builtins, now = 10L)
             val initial = dao.all()
             assertEquals(BuiltinTypeCatalog.definitions.size, initial.size)
-            val loginBefore = dao.byId(BuiltinTypeIds.LOGIN)
+            val loginBefore = dao.byTypeId(BuiltinTypeIds.LOGIN)
             assertNotNull(loginBefore)
             assertEquals(10L, loginBefore.updatedAt)
 
             service.syncBuiltinDefinitions(builtins, now = 20L)
-            assertEquals(loginBefore, dao.byId(BuiltinTypeIds.LOGIN))
+            assertEquals(loginBefore, dao.byTypeId(BuiltinTypeIds.LOGIN))
 
             dao.insert(
                 loginBefore.copy(
@@ -45,7 +45,7 @@ class TypeDefinitionServiceTest {
                 ),
             )
             service.syncBuiltinDefinitions(builtins, now = 30L)
-            val loginAfter = dao.byId(BuiltinTypeIds.LOGIN)
+            val loginAfter = dao.byTypeId(BuiltinTypeIds.LOGIN)
             assertNotNull(loginAfter)
             assertEquals(loginBefore.version, loginAfter.version)
             assertEquals(loginBefore.dsl, loginAfter.dsl)

@@ -9,12 +9,12 @@ class EnumDefinitionService(private val enumDefinitionDao: EnumDefinitionDao) {
     suspend fun syncBuiltinDefinitions(builtins: Map<String, String>, now: Long) {
         builtins.forEach { (enumId, dsl) ->
             val parsed = SchemaDefinitionParser.parseEnum(dsl)
-            val existing = enumDefinitionDao.byId(enumId)
+            val existing = enumDefinitionDao.byEnumId(enumId)
             when {
                 existing == null -> {
                     enumDefinitionDao.insert(
                         EnumDefinitionEntity(
-                            id = enumId,
+                            enumId = enumId,
                             version = parsed.version,
                             dsl = dsl,
                             createdAt = now,
@@ -37,7 +37,7 @@ class EnumDefinitionService(private val enumDefinitionDao: EnumDefinitionDao) {
     }
 
     suspend fun getDefinition(enumId: String): SchemaEnumDefinition? {
-        val entity = enumDefinitionDao.byId(enumId) ?: return null
+        val entity = enumDefinitionDao.byEnumId(enumId) ?: return null
         return runCatching { SchemaDefinitionParser.parseEnum(entity.dsl) }.getOrNull()
     }
 

@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 internal data object MainHomeRoute : NavKey
 
 @Serializable
-internal data class DetailRoute(val itemId: String) : NavKey
+internal data class DetailRoute(val itemId: Long) : NavKey
 
 @Serializable
-internal data class EditorRoute(val typeId: String, val itemId: String? = null) : NavKey
+internal data class EditorRoute(val typeId: String, val itemId: Long? = null) : NavKey

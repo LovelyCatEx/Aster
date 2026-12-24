@@ -11,20 +11,20 @@ import kotlinx.coroutines.flow.update
  * 密钥只存在于进程内存，锁定或删除库时清零。
  */
 class VaultSession {
-    private val dataKeys = MutableStateFlow<Map<String, ByteArray>>(emptyMap())
-    private val unlockedIds = MutableStateFlow<Set<String>>(emptySet())
+    private val dataKeys = MutableStateFlow<Map<Long, ByteArray>>(emptyMap())
+    private val unlockedIds = MutableStateFlow<Set<Long>>(emptySet())
 
     /** 已解锁保险库标识集合。 */
-    val unlockedVaultIds: StateFlow<Set<String>> = unlockedIds.asStateFlow()
+    val unlockedVaultIds: StateFlow<Set<Long>> = unlockedIds.asStateFlow()
 
     /** 记录 [vaultId] 的数据密钥并标记为已解锁。 */
-    fun unlock(vaultId: String, dataKey: ByteArray) {
+    fun unlock(vaultId: Long, dataKey: ByteArray) {
         dataKeys.update { current -> current + (vaultId to dataKey) }
         unlockedIds.value = dataKeys.value.keys
     }
 
     /** 清除 [vaultId] 的数据密钥并清空其内容。 */
-    fun lock(vaultId: String) {
+    fun lock(vaultId: Long) {
         dataKeys.value[vaultId]?.fill(0)
         dataKeys.update { current -> current - vaultId }
         unlockedIds.value = dataKeys.value.keys
@@ -38,5 +38,5 @@ class VaultSession {
     }
 
     /** 返回 [vaultId] 的数据密钥，未解锁时返回 null。 */
-    fun dataKey(vaultId: String): ByteArray? = dataKeys.value[vaultId]
+    fun dataKey(vaultId: Long): ByteArray? = dataKeys.value[vaultId]
 }

@@ -31,14 +31,14 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun FavoritesScreen(
     items: List<VaultItemUi>,
-    onItemClick: (String) -> Unit,
+    onItemClick: (Long) -> Unit,
     onOtpCopied: () -> Unit,
     onItemLongClick: (VaultItemUi) -> Unit,
-    selectedIds: Set<String>,
-    onItemSelectToggle: (String) -> Unit,
+    selectedIds: Set<Long>,
+    onItemSelectToggle: (Long) -> Unit,
     sortMode: Boolean,
-    order: List<String>?,
-    onOrderChange: (List<String>?) -> Unit,
+    order: List<Long>?,
+    onOrderChange: (List<Long>?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()

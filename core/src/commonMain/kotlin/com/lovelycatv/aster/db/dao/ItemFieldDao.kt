@@ -13,17 +13,17 @@ interface ItemFieldDao {
     suspend fun insertAll(fields: List<ItemFieldEntity>)
 
     @Query("SELECT * FROM item_field WHERE item_id IN (:itemIds)")
-    fun observeByItemIds(itemIds: List<String>): Flow<List<ItemFieldEntity>>
+    fun observeByItemIds(itemIds: List<Long>): Flow<List<ItemFieldEntity>>
 
     @Query("SELECT * FROM item_field WHERE item_id IN (:itemIds)")
-    suspend fun allByItemIds(itemIds: List<String>): List<ItemFieldEntity>
+    suspend fun allByItemIds(itemIds: List<Long>): List<ItemFieldEntity>
 
     @Query("SELECT * FROM item_field WHERE item_id = :itemId")
-    fun observeByItemId(itemId: String): Flow<List<ItemFieldEntity>>
+    fun observeByItemId(itemId: Long): Flow<List<ItemFieldEntity>>
 
     @Query("DELETE FROM item_field WHERE item_id = :itemId")
-    suspend fun deleteByItemId(itemId: String)
+    suspend fun deleteByItemId(itemId: Long)
 
     @Query("DELETE FROM item_field WHERE item_id IN (:itemIds)")
-    suspend fun deleteByItemIds(itemIds: List<String>)
+    suspend fun deleteByItemIds(itemIds: List<Long>)
 }
