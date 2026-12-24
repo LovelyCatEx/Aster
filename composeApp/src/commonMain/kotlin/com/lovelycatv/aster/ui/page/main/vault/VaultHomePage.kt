@@ -1,9 +1,9 @@
 package com.lovelycatv.aster.ui.page.main.vault
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,8 +36,11 @@ import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_home_all_items
 import com.lovelycatv.aster.resources.vault_home_no_items
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
+import com.lovelycatv.aster.ui.component.AsterEmptyState
 import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
+import com.lovelycatv.aster.ui.component.icon.DocumentIcon
+import com.lovelycatv.aster.ui.component.icon.FolderIcon
 import com.lovelycatv.aster.ui.page.main.VaultCategoryUi
 import com.lovelycatv.aster.ui.page.main.VaultHomeUiState
 import com.lovelycatv.aster.ui.page.main.VaultItemCardList
@@ -90,11 +93,10 @@ internal fun VaultHomePage(
             item.subtitle.contains(query, ignoreCase = true)
         inFolder && matchesCategory && matchesQuery
     }
+    val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .onGloballyPositioned { coordinates -> viewport = coordinates.boundsInRoot() }
-            .verticalScroll(scrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -108,25 +110,50 @@ internal fun VaultHomePage(
             selectedTypeId = selectedCategoryTypeId,
             onSelect = onSelectCategory,
         )
-        VaultItemList(
-            items = visibleItems,
-            header = {
-                VaultBreadcrumb(
-                    crumbs = crumbs,
-                    onFolderClick = onFolderClick,
-                )
-            },
-            onItemClick = onItemClick,
-            onOtpCopied = onOtpCopied,
-            onItemLongClick = onItemLongClick,
-            selectedIds = selectedIds,
-            onItemSelectToggle = onItemSelectToggle,
-            sortMode = sortMode,
-            order = order,
-            onOrderChange = onOrderChange,
-            scrollState = scrollState,
-            viewport = viewport,
+        VaultBreadcrumb(
+            crumbs = crumbs,
+            onFolderClick = onFolderClick,
         )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .onGloballyPositioned { coordinates -> viewport = coordinates.boundsInRoot() },
+        ) {
+            if (visibleItems.isEmpty()) {
+                AsterEmptyState(
+                    title = stringResource(Res.string.vault_home_no_items),
+                    icon = {
+                        if (crumbs.isEmpty()) {
+                            DocumentIcon(iconSize = 48.dp, tint = colors.onSurfaceVariant)
+                        } else {
+                            FolderIcon(iconSize = 48.dp, tint = colors.onSurfaceVariant)
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState),
+                ) {
+                    VaultItemCardList(
+                        items = visibleItems,
+                        onItemClick = onItemClick,
+                        onOtpCopied = onOtpCopied,
+                        onItemLongClick = onItemLongClick,
+                        selectedIds = selectedIds,
+                        onItemSelectToggle = onItemSelectToggle,
+                        sortMode = sortMode,
+                        order = order,
+                        onOrderChange = onOrderChange,
+                        scrollState = scrollState,
+                        viewport = { viewport },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -152,48 +179,6 @@ private fun VaultCategoryChips(
                         text = "${resolveSchemaText(category.label, locale)} ${category.count}",
                     )
                 },
-            )
-        }
-    }
-}
-
-@Composable
-private fun VaultItemList(
-    items: List<VaultItemUi>,
-    header: @Composable () -> Unit,
-    onItemClick: (Long) -> Unit,
-    onOtpCopied: () -> Unit,
-    onItemLongClick: (VaultItemUi) -> Unit,
-    selectedIds: Set<Long>,
-    onItemSelectToggle: (Long) -> Unit,
-    sortMode: Boolean,
-    order: List<Long>?,
-    onOrderChange: (List<Long>?) -> Unit,
-    scrollState: ScrollState,
-    viewport: Rect?,
-) {
-    val typography = MaterialTheme.typography
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        header()
-        if (items.isEmpty()) {
-            Text(
-                text = stringResource(Res.string.vault_home_no_items),
-                style = typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            VaultItemCardList(
-                items = items,
-                onItemClick = onItemClick,
-                onOtpCopied = onOtpCopied,
-                onItemLongClick = onItemLongClick,
-                selectedIds = selectedIds,
-                onItemSelectToggle = onItemSelectToggle,
-                sortMode = sortMode,
-                order = order,
-                onOrderChange = onOrderChange,
-                scrollState = scrollState,
-                viewport = { viewport },
             )
         }
     }

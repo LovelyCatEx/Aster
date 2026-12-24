@@ -68,11 +68,13 @@ import com.lovelycatv.aster.resources.vault_detail_otp_unavailable
 import com.lovelycatv.aster.resources.vault_detail_reference_missing
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.ui.component.AsterConfirmDialog
+import com.lovelycatv.aster.ui.component.AsterEmptyState
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.AsterTypeIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.CopyIcon
+import com.lovelycatv.aster.ui.component.icon.DocumentIcon
 import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.StarIcon
 import com.lovelycatv.aster.ui.component.icon.TrashIcon
@@ -304,25 +306,22 @@ private fun DetailFieldCard(
     items: List<VaultItemUi>,
     onCopied: () -> Unit,
 ) {
-    val typography = MaterialTheme.typography
     val visibleRows = fields.filter { field -> values[field.key]?.isNotBlank() == true }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         if (visibleRows.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(Res.string.vault_detail_empty),
-                    style = typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            AsterEmptyState(
+                title = stringResource(Res.string.vault_detail_empty),
+                icon = {
+                    DocumentIcon(
+                        iconSize = 48.dp,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
             Column {
                 visibleRows.forEachIndexed { index, field ->

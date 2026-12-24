@@ -85,6 +85,7 @@ import com.lovelycatv.aster.resources.vault_editor_totp_secret_invalid
 import com.lovelycatv.aster.resources.vault_folder_root
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.resources.vault_scanner_invalid_code
+import com.lovelycatv.aster.ui.component.AsterEmptyState
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
 import com.lovelycatv.aster.ui.component.AsterTypeIcon
 import com.lovelycatv.aster.ui.component.QrScannerDialog
@@ -550,7 +551,15 @@ private fun ReferencePickerDialog(
         },
         text = {
             if (items.isEmpty()) {
-                Text(text = stringResource(Res.string.vault_editor_reference_empty))
+                AsterEmptyState(
+                    title = stringResource(Res.string.vault_editor_reference_empty),
+                    icon = {
+                        DocumentIcon(
+                            iconSize = 48.dp,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
             } else {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     VaultItemCardList(

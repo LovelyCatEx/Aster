@@ -38,7 +38,7 @@
 | `.claude/skills/figma-design/` | 从 Figma 读取设计稿并按项目定义实现的技能说明 |
 | `.claude/skills/writing-skills/` | 编写技能说明（`SKILL.md`）的规范与流程 |
 | `.claude/skills/writing-rules/` | 编写路径作用域规则（`.claude/rules/`）的规范与流程 |
-| `.claude/rules/` | 项目内编码规范：类型定义 DSL、iOS 桥接、配色角色与数据实体 |
+| `.claude/rules/` | 项目内编码规范：类型定义 DSL、iOS 桥接、配色角色、数据实体与界面主题 |
 
 ## 数据模型
 
@@ -65,11 +65,39 @@
 - 类型定义的版本号在开发阶段不递增。
 - 数据库结构变更时须先提醒用户是否清空本机数据库；用户测试期间保留既有数据库文件。
 
+## 协作规则
+
+### 疑问停工
+
+- 指令中出现疑问时立即停工，回答疑问并等待后续指令，不执行指令的其余部分。
+- 疑问出现在指令的任意位置，处置相同。
+- 回答后收到的指令仍含疑问时，重复同一处置。
+- 对象、取值或范围不明确而无法执行时，视为疑问。
+- 指令有多种解释时，视为疑问，先确认对象与范围，不按倾向理解动手。
+
+### 改动边界
+
+- 改动仅限指令所指的对象与范围，不扩大也不缩小。
+- 破坏性操作与等价的小幅调整区分对待，动手前先确认。
+- 已知的代码上下文只用于理解指令，不作额外授权的依据。
+
+### 恢复与验证
+
+- 撤销或回退改动时，相关定义、数据与引用一并还原。
+- 改动完成后重新执行构建与测试，不在未验证状态上结束。
+
 ## 规则
+
+### 模块职责
+
+- `core`：无界面的 KMP 共享核心，承载领域模型、数据层、加密、类型定义 DSL、内容生成、备份与自动填充映射等与平台无关的能力，供 composeApp、androidApp 与 iOS 自动填充扩展共用。
+- `core` 不依赖 Compose、界面组件与界面文案资源，不出现界面与交互概念。
+- `composeApp`：KMP 共享界面层，承载 Compose 界面、界面文案资源与内置类型目录，负责展示与交互编排，依赖 `core` 提供的服务与模型。
+- `composeApp` 不承载业务规则与数据读写；业务判断、数据访问与加解密一律在 `core` 的服务层完成。
+- 模块依赖方向为 composeApp、androidApp 与 iOS 扩展指向 `core`，`core` 不指向任何上层模块。
 
 ### 包结构
 
-- 模块依赖方向为 composeApp、androidApp 与 iOS 扩展指向 `core`，`core` 不依赖 Compose 与界面层。
 - 与业务无关的通用算法与工具一律放 `common/`，业务包只承载该域的概念与逻辑；通用实现落入业务包会导致其他业务域无法复用并产生重复副本。
 - 依赖方向只能是业务包引用 `common/`，`common/` 不得引用任何业务包。
 - 同一能力只保留一份实现并置于公共包，其他位置直接复用，不复制、不按业务域另起实现。
@@ -89,36 +117,6 @@
 
 - `typeId` 以 `_` 开头的类型为内部类型，由应用逻辑解释，不对应 `.aster` 定义。
 - 内部类型不能被条目编辑器打开；展示所需的名称与图标由应用代码提供。
-
-### 界面与主题
-
-`ui` 包按三层组织，依赖方向只能是 `page → component → theme`，禁止反向：
-
-- `ui/theme/`：只放主题配置（`AsterTheme`：完整 Material 3 色彩角色、默认 `Shapes` 与 `Typography`），不依赖其它界面层，不新建 token 对象。
-- `ui/component/`：跨页面复用的通用组件，命名描述 UI 语义，不使用业务或页面词汇，不放业务数据；自绘图标集中在 `ui/component/icon/`。
-- `ui/page/` 固定为一个根加四个页面目录。`root/` 是应用根：`AppRoot` 按类型定义就绪状态与当前库解锁状态在引导、解锁与主界面之间切换，`RootHost` 用 `NavDisplay` 承载根级路由（主界面、保险库管理与切换未解锁库的解锁页）。`onboarding/`（无库引导）、`unlock/`（解锁与主密码弹窗）、`main/`（主界面）、`vaultmanage/`（保险库管理）与根平级；`main/` 下的 `vault`、`favorites`、`generator`、`settings` 是四个子页面，`item` 放条目详情与编辑，`folder` 放文件夹的命名、选择与删除弹窗，`MainHost` 承载主界面内部的返回栈，子页面不进入根级路由。
-- `ui/page/<page>/`：`XxxScreen.kt` 承载页面组装与页面私有的区块组件（如头部、卡片、列表、底部栏），同一页面的组件可按内聚写入同一文件或少量文件，不强制一组件一文件；页面私有的展示模型与示例数据放同目录；被第二个页面使用时才上提到 `component`。
-- 预览只加在页面主入口与独立主视图（如 `App`、`XxxScreen`、底部抽屉），页面内部私有组件、通用组件与图标不单独写预览；预览函数命名为 `XxxPreview`，与主入口同文件并包裹 `AsterTheme`，无参主入口直接标注 `@Preview` 即可。
-- 组件文件与组件同名。
-
-组件使用规则：
-
-- 界面一律使用 Material 3 标准组件实现。
-- 仅当标准组件无法满足明确的定制需求时，方可使用其下层基础组件，并在注释中说明定制点。
-- 标识符命名须与当前实现一致，实现更换后同步更名。
-
-Material 3 样式规则：
-
-- 界面按 Material 3 默认样式实现：间距、尺寸、圆角、字重与字距使用组件默认值，不引入自定义 token 体系；确需指定时直接写 `dp` 或 `sp`。
-- 颜色只使用 `MaterialTheme.colorScheme` 标准角色，容器层级用 `surfaceContainerLowest` 至 `surfaceContainerHighest` 表达，不写色值；各角色的用途与选用按 `.claude/rules/color-roles.md` 执行。
-- 字体只使用 `MaterialTheme.typography` 槽位，形状只使用 `MaterialTheme.shapes` 槽位。
-- 页面骨架用 `Scaffold` 承载 `TopAppBar` 与 `NavigationBar`，内容区按 `paddingValues` 留白。
-- 顶栏统一使用 `ui/component/AsterTopAppBar.kt` 的 `AsterTopAppBar`，保持 Material 3 `TopAppBar` 默认容器色与高度，不改成透明或与页面同色。
-- 列表、卡片、对话框分别用 `ListItem`、`Card`、`AlertDialog` 等标准组件，不自绘指示条、分割线与手写高度，行为由组件默认样式表达。
-- 禁止把设计稿画板尺寸写死为窗口尺寸或容器上限，界面按实际空间自适应。
-- 图标使用 `ui/component/icon/` 的 Canvas 自绘，按 24×24 网格绘制，默认 24dp，颜色由调用方传入。
-- 从 Figma 读取设计稿按 `.claude/skills/figma-design/SKILL.md` 执行，项目已有定义是基准。
-- 新增或修改 `.claude/skills/` 下的技能按 `.claude/skills/writing-skills/SKILL.md` 执行，新增或修改 `.claude/rules/` 下的规则按 `.claude/skills/writing-rules/SKILL.md` 执行。
 
 ### 界面文案
 
@@ -149,7 +147,7 @@ Material 3 样式规则：
 - 取值来自固定集合且存在对应枚举时，字段类型必须使用枚举，不得使用字符串。
 - 构建验证：`:composeApp:desktopTest`、`:composeApp:compileKotlinIosSimulatorArm64`、`:androidApp:assembleDebug`。
 - 不自行启动或停止应用与服务进程。
-- 项目内规范见 `.claude/rules/`，上级通用规范见 `../CLAUDE.md` 与 `../.claude/rules/`。
+- 项目内规范见 `.claude/rules/`，上级通用规范见 `../CLAUDE.md` 与 `../.claude/rules/`；界面与主题按 `.claude/rules/ui-theme.md` 执行。
 
 ### 提交信息
 
