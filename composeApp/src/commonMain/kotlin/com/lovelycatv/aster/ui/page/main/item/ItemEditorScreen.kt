@@ -75,6 +75,7 @@ import com.lovelycatv.aster.resources.vault_editor_item_name
 import com.lovelycatv.aster.resources.vault_editor_new_item
 import com.lovelycatv.aster.resources.vault_editor_reference_empty
 import com.lovelycatv.aster.resources.vault_editor_reference_placeholder
+import com.lovelycatv.aster.resources.vault_editor_save
 import com.lovelycatv.aster.resources.vault_editor_save_button
 import com.lovelycatv.aster.resources.vault_editor_strength_fair
 import com.lovelycatv.aster.resources.vault_editor_strength_medium
@@ -88,7 +89,6 @@ import com.lovelycatv.aster.ui.component.AsterTypeIcon
 import com.lovelycatv.aster.ui.component.QrScannerDialog
 import com.lovelycatv.aster.ui.component.isQrScannerSupported
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
-import com.lovelycatv.aster.ui.component.icon.CloseIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.DocumentIcon
 import com.lovelycatv.aster.ui.component.icon.GlobeIcon
@@ -96,7 +96,6 @@ import com.lovelycatv.aster.ui.component.icon.HiddenIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.LockIcon
 import com.lovelycatv.aster.ui.component.icon.MailIcon
-import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
 import com.lovelycatv.aster.ui.component.icon.PersonIcon
 import com.lovelycatv.aster.ui.component.icon.QrCodeIcon
 import com.lovelycatv.aster.ui.component.icon.RefreshIcon
@@ -161,22 +160,51 @@ internal fun ItemEditorScreen(
     }
     val emailInvalidMessage = stringResource(Res.string.vault_editor_email_invalid)
 
+    // 顶栏与底栏保存共用的启用条件与提交动作
+    val canSave = title.isNotBlank() && requiredSatisfied && requirementsSatisfied &&
+        valuesValid && !totpSecretInvalid
+    val submit: () -> Unit = {
+        val fields = buildMap {
+            visibleFields.forEach { field ->
+                val raw = values[field.key] ?: if (field.kind == SchemaFieldKind.BOOLEAN) "false" else ""
+                if (raw.isBlank()) return@forEach
+                val stored = storedFieldValue(field, raw)
+                if (stored.isNotBlank()) put(field.key, stored)
+            }
+        }
+        onSave(title.trim(), fields)
+    }
+
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AsterTopAppBar(
-                title = stringResource(
-                    if (itemId == null) Res.string.vault_editor_new_item else Res.string.vault_editor_edit_item,
-                ),
+                title = title.ifBlank {
+                    stringResource(
+                        if (itemId == null) Res.string.vault_editor_new_item else Res.string.vault_editor_edit_item,
+                    )
+                },
+                subtitle = schemaTitle,
+                titleIcon = {
+                    AsterTypeIcon(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        name = schema.icon,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
-                        CloseIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                        ChevronRightIcon(
+                            iconSize = 24.dp,
+                            tint = LocalContentColor.current,
+                            modifier = Modifier.rotate(180f),
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = {}) {
-                        NavFavoritesIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+                    TextButton(onClick = submit, enabled = canSave) {
+                        Text(text = stringResource(Res.string.vault_editor_save))
                     }
                 },
             )
@@ -184,19 +212,8 @@ internal fun ItemEditorScreen(
         bottomBar = {
             EditorSaveActions(
                 buttonText = stringResource(Res.string.vault_editor_save_button, schemaTitle),
-                enabled = title.isNotBlank() && requiredSatisfied && requirementsSatisfied &&
-                    valuesValid && !totpSecretInvalid,
-                onSave = {
-                    val fields = buildMap {
-                        visibleFields.forEach { field ->
-                            val raw = values[field.key] ?: if (field.kind == SchemaFieldKind.BOOLEAN) "false" else ""
-                            if (raw.isBlank()) return@forEach
-                            val stored = storedFieldValue(field, raw)
-                            if (stored.isNotBlank()) put(field.key, stored)
-                        }
-                    }
-                    onSave(title.trim(), fields)
-                },
+                enabled = canSave,
+                onSave = submit,
             )
         },
     ) { innerPadding ->
@@ -208,15 +225,6 @@ internal fun ItemEditorScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            EditorHeading(
-                title = schemaTitle,
-                icon = {
-                    AsterTypeIcon(
-                        name = schema.icon,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                },
-            )
             EditorVaultDestination(vaultName = vaultName)
             EditorField(
                 label = stringResource(Res.string.vault_editor_item_name),

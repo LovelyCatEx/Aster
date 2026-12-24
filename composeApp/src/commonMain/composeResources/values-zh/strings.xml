@@ -43,6 +43,7 @@
     <string name="vault_editor_strength_medium">中等</string>
     <string name="vault_editor_strength_strong">强</string>
     <string name="vault_editor_generate_password">生成密码</string>
+    <string name="vault_editor_save">保存</string>
     <string name="vault_editor_save_button">保存%1$s</string>
     <string name="vault_editor_reference_placeholder">引用 %1$s</string>
     <string name="vault_editor_totp_secret_invalid">密钥须为 Base32 编码或有效的 otpauth 链接。</string>

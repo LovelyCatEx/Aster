@@ -1,12 +1,7 @@
 package com.lovelycatv.aster.ui.page.main.item
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
@@ -18,7 +13,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.VisualTransformation
@@ -28,42 +22,6 @@ import com.lovelycatv.aster.resources.vault_editor_save_to
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-internal fun EditorHeading(
-    title: String,
-    modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Surface(
-            modifier = Modifier.size(48.dp),
-            shape = MaterialTheme.shapes.large,
-            color = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                icon()
-            }
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = title,
-                style = typography.headlineSmall,
-                color = colors.onSurface,
-            )
-        }
-    }
-}
 
 @Composable
 internal fun EditorField(
