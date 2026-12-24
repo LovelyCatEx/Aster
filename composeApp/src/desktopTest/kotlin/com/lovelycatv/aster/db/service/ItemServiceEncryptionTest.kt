@@ -92,6 +92,7 @@ class ItemServiceEncryptionTest {
                 itemId = itemId,
                 title = "GitLab",
                 fields = mapOf("username" to "octocat-work"),
+                folderId = 0,
                 now = 3L,
             )
 

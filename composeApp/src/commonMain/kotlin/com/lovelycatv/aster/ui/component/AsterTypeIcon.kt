@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.ui.component.icon.CardIcon
 import com.lovelycatv.aster.ui.component.icon.ClockIcon
 import com.lovelycatv.aster.ui.component.icon.DocumentIcon
+import com.lovelycatv.aster.ui.component.icon.FolderIcon
 import com.lovelycatv.aster.ui.component.icon.KeyIcon
 import com.lovelycatv.aster.ui.component.icon.LockIcon
 import com.lovelycatv.aster.ui.component.icon.NavFavoritesIcon
@@ -30,6 +31,7 @@ fun AsterTypeIcon(
         "card" -> CardIcon(iconSize = iconSize, tint = tint, modifier = modifier)
         "shield" -> ShieldIcon(iconSize = iconSize, tint = tint, modifier = modifier)
         "note" -> DocumentIcon(iconSize = iconSize, tint = tint, modifier = modifier)
+        "folder" -> FolderIcon(iconSize = iconSize, tint = tint, modifier = modifier)
         "identity" -> PersonIcon(iconSize = iconSize, tint = tint, modifier = modifier)
         "lock" -> LockIcon(iconSize = iconSize, tint = tint, modifier = modifier)
         "vault" -> NavVaultIcon(iconSize = iconSize, tint = tint, modifier = modifier)

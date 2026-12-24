@@ -7,6 +7,7 @@ import com.lovelycatv.aster.db.AsterDatabase
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.VaultSession
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
+import com.lovelycatv.aster.dsl.InternalTypeIds
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -31,6 +32,7 @@ class VaultHomeUiMapperTest {
         oneTimePassword = "One-time password",
         networkUnionPay = "UnionPay",
         networkOther = "Other",
+        folder = "Folder",
     )
 
     @Test
@@ -187,6 +189,7 @@ class VaultHomeUiMapperTest {
                 itemId = itemId,
                 title = "GitHub work",
                 fields = mapOf("username" to "octocat-work", "notes" to ""),
+                folderId = 0,
                 now = 20L,
             )
 
@@ -244,6 +247,40 @@ class VaultHomeUiMapperTest {
             val loginItem = state.items.first { item -> item.title == "GitHub" }
             assertEquals("287 082", loginItem.otpCode)
             assertEquals("1s", loginItem.otpSeconds)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun placesFoldersBeforeItemsAndMarksFolderRows() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
+        try {
+            val service = ItemService(database, unlockedSession())
+            service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "First", emptyMap(), 1L)
+            service.createItem(VAULT_ID, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
+            val work = service.observeItemDetails(VAULT_ID).first()
+                .first { detail -> detail.item.title == "Work" }
+            service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "Inner", emptyMap(), 3L, folderId = work.item.id)
+
+            val state = VaultHomeUiMapper.map(
+                vaultId = VAULT_ID,
+                vaultName = "默认保险库",
+                details = service.observeItemDetails(VAULT_ID).first(),
+                definitions = listOf(definition(BuiltinTypeIds.LOGIN, "{{schema.aster.login.name}}")),
+                texts = texts,
+                nowSeconds = 59L,
+            )
+
+            assertEquals(listOf("Work", "Inner", "First"), state.items.map { item -> item.title })
+            val folderRow = state.items.first()
+            assertEquals(InternalTypeIds.DIRECTORY, folderRow.typeId)
+            assertEquals("folder", folderRow.icon)
+            assertEquals("Folder", folderRow.subtitle)
+            assertEquals(work.item.id, state.items.first { it.title == "Inner" }.folderId)
         } finally {
             database.close()
         }

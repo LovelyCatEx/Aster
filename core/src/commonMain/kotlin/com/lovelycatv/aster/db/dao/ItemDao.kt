@@ -23,16 +23,20 @@ interface ItemDao {
 
     @Query(
         "UPDATE item SET title_iv = :titleIv, title_ciphertext = :titleCiphertext, title_mac = :titleMac, " +
-            "type_version = :typeVersion, updated_at = :updatedAt WHERE id = :itemId",
+            "type_version = :typeVersion, folder_id = :folderId, updated_at = :updatedAt WHERE id = :itemId",
     )
-    suspend fun updateTitle(
+    suspend fun updateContent(
         itemId: Long,
         titleIv: String,
         titleCiphertext: String,
         titleMac: String,
         typeVersion: Int,
+        folderId: Long,
         updatedAt: Long,
     )
+
+    @Query("UPDATE item SET folder_id = :folderId WHERE folder_id = :fromFolderId")
+    suspend fun moveFolderChildren(fromFolderId: Long, folderId: Long)
 
     @Query("UPDATE item SET favorite = :favorite WHERE id = :itemId")
     suspend fun updateFavorite(itemId: Long, favorite: Boolean)

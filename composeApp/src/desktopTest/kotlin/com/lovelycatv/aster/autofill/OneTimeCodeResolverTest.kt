@@ -15,6 +15,7 @@ class OneTimeCodeResolverTest {
             id = id,
             vaultId = 1L,
             typeId = typeId,
+            folderId = 0,
             typeVersion = 1,
             title = "item-$id",
             favorite = false,

@@ -1,5 +1,6 @@
 package com.lovelycatv.aster.ui.page.main.item
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,8 +19,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.vault_editor_folder
 import com.lovelycatv.aster.resources.vault_editor_save_to
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
+import com.lovelycatv.aster.ui.component.icon.FolderIcon
 import com.lovelycatv.aster.ui.component.icon.NavVaultIcon
 import org.jetbrains.compose.resources.stringResource
 
@@ -79,6 +82,28 @@ internal fun editorFieldColors(): TextFieldColors {
         errorIndicatorColor = Color.Transparent,
         focusedLabelColor = colors.onSurfaceVariant,
         unfocusedLabelColor = colors.onSurfaceVariant,
+    )
+}
+
+// 文件夹选择行：位于保险库目的地行下，展示当前所属文件夹并打开选择弹窗
+@Composable
+internal fun EditorFolderDestination(
+    folderName: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ListItem(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        headlineContent = { Text(text = folderName) },
+        supportingContent = { Text(text = stringResource(Res.string.vault_editor_folder)) },
+        leadingContent = {
+            FolderIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+        },
+        trailingContent = {
+            ChevronRightIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+        },
     )
 }
 

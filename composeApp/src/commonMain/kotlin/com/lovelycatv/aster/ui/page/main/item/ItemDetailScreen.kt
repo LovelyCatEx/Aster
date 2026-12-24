@@ -517,6 +517,7 @@ private fun ItemDetailScreenPreview() {
                 id = 1L,
                 vaultId = 1L,
                 typeId = BuiltinTypeIds.LOGIN,
+                folderId = 0,
                 typeVersion = 1,
                 title = "Personal email",
                 favorite = false,

@@ -22,6 +22,9 @@ data class ItemEntity(
     // 条目所属类型标识
     @ColumnInfo(name = "type_id")
     val typeId: String,
+    // 所属文件夹标识，0 表示位于顶层
+    @ColumnInfo(name = "folder_id")
+    val folderId: Long = 0,
     // 保存时所用类型定义的版本号
     @ColumnInfo(name = "type_version")
     val typeVersion: Int,

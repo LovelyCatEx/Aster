@@ -8,6 +8,8 @@ data class DecryptedItem(
     val vaultId: Long,
     // 条目所属类型标识
     val typeId: String,
+    // 所属文件夹标识，0 表示位于顶层
+    val folderId: Long,
     // 保存时所用类型定义的版本号
     val typeVersion: Int,
     // 标题明文

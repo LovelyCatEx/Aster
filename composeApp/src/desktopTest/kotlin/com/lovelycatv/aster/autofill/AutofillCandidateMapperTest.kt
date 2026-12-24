@@ -55,6 +55,7 @@ class AutofillCandidateMapperTest {
             id = 1L,
             vaultId = 1L,
             typeId = typeId,
+            folderId = 0,
             typeVersion = 1,
             title = "Sample",
             favorite = false,

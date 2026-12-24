@@ -82,6 +82,7 @@ import com.lovelycatv.aster.resources.vault_editor_strength_medium
 import com.lovelycatv.aster.resources.vault_editor_strength_strong
 import com.lovelycatv.aster.resources.vault_editor_strength_weak
 import com.lovelycatv.aster.resources.vault_editor_totp_secret_invalid
+import com.lovelycatv.aster.resources.vault_folder_root
 import com.lovelycatv.aster.resources.vault_otp_copied
 import com.lovelycatv.aster.resources.vault_scanner_invalid_code
 import com.lovelycatv.aster.ui.component.AsterTopAppBar
@@ -103,6 +104,7 @@ import com.lovelycatv.aster.ui.component.icon.ScanIcon
 import com.lovelycatv.aster.ui.component.icon.VisibleIcon
 import com.lovelycatv.aster.ui.page.main.VaultItemCardList
 import com.lovelycatv.aster.ui.page.main.VaultItemUi
+import com.lovelycatv.aster.ui.page.main.folder.FolderPickerSheet
 import com.lovelycatv.aster.ui.page.main.previewVaultHomeState
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import kotlinx.coroutines.launch
@@ -113,12 +115,14 @@ internal fun ItemEditorScreen(
     schema: SchemaTypeDefinition,
     vaultName: String,
     onCancel: () -> Unit,
-    onSave: (title: String, fields: Map<String, String>) -> Unit,
+    onSave: (title: String, fields: Map<String, String>, folderId: Long) -> Unit,
     modifier: Modifier = Modifier,
     referenceItems: List<VaultItemUi> = emptyList(),
+    folders: List<VaultItemUi> = emptyList(),
     itemId: Long? = null,
     initialTitle: String = "",
     initialFields: Map<String, String> = emptyMap(),
+    initialFolderId: Long = 0,
 ) {
     val locale = currentI18nLocale()
     val schemaTitle = resolveSchemaText(schema.displayName, locale)
@@ -134,6 +138,8 @@ internal fun ItemEditorScreen(
         mutableStateOf(applyTotpDefaults(schema.typeId, initialFields))
     }
     var pickerField by remember { mutableStateOf<SchemaFieldDefinition?>(null) }
+    var folderId by remember(stateKey) { mutableStateOf(initialFolderId) }
+    var folderPickerVisible by remember { mutableStateOf(false) }
     val visibleFields = schema.fields
         .filter { field -> field.visibleWhen?.isSatisfied(values) ?: true }
         .map { field -> field.resolveLabels(locale) }
@@ -172,7 +178,7 @@ internal fun ItemEditorScreen(
                 if (stored.isNotBlank()) put(field.key, stored)
             }
         }
-        onSave(title.trim(), fields)
+        onSave(title.trim(), fields, folderId)
     }
 
     Scaffold(
@@ -226,6 +232,11 @@ internal fun ItemEditorScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             EditorVaultDestination(vaultName = vaultName)
+            EditorFolderDestination(
+                folderName = folders.firstOrNull { folder -> folder.id == folderId }?.title
+                    ?: stringResource(Res.string.vault_folder_root),
+                onClick = { folderPickerVisible = true },
+            )
             EditorField(
                 label = stringResource(Res.string.vault_editor_item_name),
                 value = title,
@@ -291,6 +302,17 @@ internal fun ItemEditorScreen(
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(otpCopiedMessage)
                 }
+            },
+        )
+    }
+    if (folderPickerVisible) {
+        FolderPickerSheet(
+            folders = folders,
+            selectedFolderId = folderId,
+            onDismiss = { folderPickerVisible = false },
+            onSelect = { selected ->
+                folderId = selected
+                folderPickerVisible = false
             },
         )
     }
@@ -940,7 +962,7 @@ private fun ItemEditorScreenPreview() {
             schema = schema,
             vaultName = previewVaultHomeState.vaultName,
             onCancel = {},
-            onSave = { _, _ -> },
+            onSave = { _, _, _ -> },
         )
     }
 }

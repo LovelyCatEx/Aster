@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.i18n.AppLocale
+import com.lovelycatv.aster.dsl.InternalTypeIds
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_action_cancel
 import com.lovelycatv.aster.resources.vault_action_delete
@@ -90,8 +91,9 @@ import org.jetbrains.compose.resources.stringResource
 internal fun MainScreen(
     state: VaultHomeUiState,
     modifier: Modifier = Modifier,
-    onAddClick: () -> Unit = {},
+    onAddClick: (Long) -> Unit = {},
     onItemClick: (Long) -> Unit = {},
+    onFolderActions: (VaultItemUi) -> Unit = {},
     onItemsDelete: (Set<Long>) -> Unit = {},
     onItemsFavoriteChange: (Set<Long>, Boolean) -> Unit = { _, _ -> },
     onItemsReorder: (List<Long>) -> Unit = {},
@@ -116,6 +118,19 @@ internal fun MainScreen(
     var showVaultSwitchSheet by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var selectedCategoryTypeId by remember { mutableStateOf<String?>(null) }
+    // 当前所在文件夹，0 表示顶层
+    var currentFolderId by remember { mutableStateOf(0L) }
+    // 切换保险库后回到顶层
+    LaunchedEffect(state.vaultId) { currentFolderId = 0L }
+    // 当前文件夹被删除后回落到顶层
+    LaunchedEffect(state.items, currentFolderId) {
+        if (currentFolderId != 0L && state.items.none { item ->
+                item.id == currentFolderId && item.typeId == InternalTypeIds.DIRECTORY
+            }
+        ) {
+            currentFolderId = 0L
+        }
+    }
     val favoritesTitle = stringResource(Res.string.vault_tab_favorites)
     val generatorTitle = stringResource(Res.string.vault_tab_generator)
     val settingsTitle = stringResource(Res.string.vault_tab_settings)
@@ -125,8 +140,32 @@ internal fun MainScreen(
     val allSelectedFavorite = selectedItems.isNotEmpty() && selectedItems.all { item -> item.favorite }
     val onItemLongClick: (VaultItemUi) -> Unit = { item ->
         if (!selectionMode && !sortMode) {
-            selectionMode = true
-            selectedIds = setOf(item.id)
+            // 文件夹长按打开操作菜单，其余条目进入选择模式
+            if (item.typeId == InternalTypeIds.DIRECTORY) {
+                onFolderActions(item)
+            } else {
+                selectionMode = true
+                selectedIds = setOf(item.id)
+            }
+        }
+    }
+    // 文件夹在当前页进入，其余条目进入详情页
+    val openItem: (Long) -> Unit = { itemId ->
+        val item = state.items.firstOrNull { candidate -> candidate.id == itemId }
+        if (item?.typeId == InternalTypeIds.DIRECTORY) {
+            currentFolderId = itemId
+        } else {
+            onItemClick(itemId)
+        }
+    }
+    // 收藏页点击文件夹时切回库页并进入该文件夹
+    val openFavoriteItem: (Long) -> Unit = { itemId ->
+        val item = state.items.firstOrNull { candidate -> candidate.id == itemId }
+        if (item?.typeId == InternalTypeIds.DIRECTORY) {
+            currentFolderId = itemId
+            scope.launch { pagerState.animateScrollToPage(0) }
+        } else {
+            onItemClick(itemId)
         }
     }
     val onItemSelectToggle: (Long) -> Unit = { itemId ->
@@ -293,7 +332,7 @@ internal fun MainScreen(
             },
             floatingActionButton = {
                 if (pagerState.currentPage == 0 && !selectionMode && !sortMode) {
-                    FloatingActionButton(onClick = onAddClick) {
+                    FloatingActionButton(onClick = { onAddClick(currentFolderId) }) {
                         AddIcon(iconSize = 24.dp, tint = LocalContentColor.current)
                     }
                 }
@@ -323,7 +362,9 @@ internal fun MainScreen(
                         onQueryChange = { query = it },
                         selectedCategoryTypeId = selectedCategoryTypeId,
                         onSelectCategory = { selectedCategoryTypeId = it },
-                        onItemClick = onItemClick,
+                        currentFolderId = currentFolderId,
+                        onFolderClick = { folderId -> currentFolderId = folderId },
+                        onItemClick = openItem,
                         onOtpCopied = showOtpCopied,
                         onItemLongClick = onItemLongClick,
                         selectedIds = selectedIds,
@@ -335,7 +376,7 @@ internal fun MainScreen(
 
                     1 -> FavoritesScreen(
                         items = state.items.filter { item -> item.favorite },
-                        onItemClick = onItemClick,
+                        onItemClick = openFavoriteItem,
                         onOtpCopied = showOtpCopied,
                         onItemLongClick = onItemLongClick,
                         selectedIds = selectedIds,

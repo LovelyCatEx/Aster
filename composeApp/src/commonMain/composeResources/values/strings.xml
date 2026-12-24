@@ -156,4 +156,20 @@
     <string name="backup_import_invalid_file">The file is not a valid Aster backup.</string>
     <string name="backup_import_unsupported_version">The backup was created by a newer version of the app.</string>
     <string name="backup_import_empty">The backup contains no vaults.</string>
+    <string name="add_item_folder">Folder</string>
+    <string name="vault_host_folder">Folder</string>
+    <string name="vault_folder_create_title">New folder</string>
+    <string name="vault_folder_rename_title">Rename folder</string>
+    <string name="vault_folder_name_label">Folder name</string>
+    <string name="vault_folder_name_blank">Folder name is required.</string>
+    <string name="vault_folder_delete_title">Delete folder?</string>
+    <string name="vault_folder_delete_message">Choose how to handle the contents of “%1$s”.</string>
+    <string name="vault_folder_delete_move_parent">Move contents to the parent folder</string>
+    <string name="vault_folder_delete_move_other">Move contents to another folder</string>
+    <string name="vault_folder_delete_contents">Delete the folder and its contents</string>
+    <string name="vault_folder_root">Top level</string>
+    <string name="vault_folder_picker_title">Choose folder</string>
+    <string name="vault_editor_folder">Folder</string>
+    <string name="vault_folder_action_favorite">Add to favorites</string>
+    <string name="vault_folder_action_unfavorite">Remove from favorites</string>
 </resources>

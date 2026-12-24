@@ -26,16 +26,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.lovelycatv.aster.dsl.InternalTypeIds
 import com.lovelycatv.aster.dsl.SchemaDefinitionParser
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.i18n.currentI18nLocale
 import com.lovelycatv.aster.i18n.resolveSchemaText
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.add_item_folder
 import com.lovelycatv.aster.resources.add_item_subtitle
 import com.lovelycatv.aster.resources.add_item_title
 import com.lovelycatv.aster.ui.component.AsterTypeIcon
 import com.lovelycatv.aster.ui.component.icon.ChevronRightIcon
 import com.lovelycatv.aster.ui.component.icon.CloseIcon
+import com.lovelycatv.aster.ui.component.icon.FolderIcon
 import com.lovelycatv.aster.ui.theme.AsterTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -45,6 +48,7 @@ internal fun AddItemSheet(
     types: List<SchemaTypeDefinition>,
     onDismiss: () -> Unit,
     onSelectType: (String) -> Unit,
+    onCreateFolder: () -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -80,14 +84,42 @@ internal fun AddItemSheet(
                     CloseIcon(iconSize = 24.dp, tint = LocalContentColor.current)
                 }
             }
-            types.forEach { type ->
-                AddItemOptionRow(
-                    type = type,
-                    onClick = { onSelectType(type.typeId) },
-                )
-            }
+            AddItemFolderRow(onClick = onCreateFolder)
+            types
+                .filterNot { type -> InternalTypeIds.isInternal(type.typeId) }
+                .forEach { type ->
+                    AddItemOptionRow(
+                        type = type,
+                        onClick = { onSelectType(type.typeId) },
+                    )
+                }
         }
     }
+}
+
+@Composable
+private fun AddItemFolderRow(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = {
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                color = colors.secondaryContainer,
+                contentColor = colors.onSecondaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    FolderIcon(iconSize = 24.dp, tint = colors.onSecondaryContainer)
+                }
+            }
+        },
+        headlineContent = { Text(text = stringResource(Res.string.add_item_folder)) },
+        trailingContent = {
+            ChevronRightIcon(iconSize = 24.dp, tint = LocalContentColor.current)
+        },
+    )
 }
 
 @Composable
@@ -167,6 +199,7 @@ private fun AddItemSheetPreview() {
             types = types,
             onDismiss = {},
             onSelectType = {},
+            onCreateFolder = {},
         )
     }
 }

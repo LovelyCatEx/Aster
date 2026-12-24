@@ -259,6 +259,27 @@ fun GlobeIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun FolderIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
+    IconCanvas(iconSize, modifier) { u ->
+        val s = iconStroke(u, 1.8f)
+        val folder = Path().apply {
+            moveTo(3.5f * u, 7.5f * u)
+            quadraticTo(3.5f * u, 5.5f * u, 5.5f * u, 5.5f * u)
+            lineTo(9.5f * u, 5.5f * u)
+            lineTo(11.5f * u, 8f * u)
+            lineTo(18.5f * u, 8f * u)
+            quadraticTo(20.5f * u, 8f * u, 20.5f * u, 10f * u)
+            lineTo(20.5f * u, 17.5f * u)
+            quadraticTo(20.5f * u, 19.5f * u, 18.5f * u, 19.5f * u)
+            lineTo(5.5f * u, 19.5f * u)
+            quadraticTo(3.5f * u, 19.5f * u, 3.5f * u, 17.5f * u)
+            close()
+        }
+        drawPath(folder, tint, style = s)
+    }
+}
+
+@Composable
 fun MailIcon(iconSize: Dp, tint: Color, modifier: Modifier = Modifier) {
     IconCanvas(iconSize, modifier) { u ->
         val s = iconStroke(u, 1.8f)

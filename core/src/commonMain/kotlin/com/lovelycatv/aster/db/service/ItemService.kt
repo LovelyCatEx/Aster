@@ -5,6 +5,7 @@ import com.lovelycatv.aster.crypto.VaultCrypto
 import com.lovelycatv.aster.db.AsterDatabase
 import com.lovelycatv.aster.db.entity.ItemEntity
 import com.lovelycatv.aster.db.entity.ItemFieldEntity
+import com.lovelycatv.aster.dsl.InternalTypeIds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -54,6 +55,7 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
         title: String,
         fields: Map<String, String>,
         now: Long,
+        folderId: Long = 0,
     ) {
         // 1. 未解锁的库不写入条目
         val dataKey = session.dataKey(vaultId) ?: return
@@ -65,6 +67,7 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
             ItemEntity(
                 vaultId = vaultId,
                 typeId = typeId,
+                folderId = folderId,
                 typeVersion = typeDefinitionDao.byTypeId(typeId)?.version ?: 0,
                 titleIv = titleCipher.iv,
                 titleCiphertext = titleCipher.ciphertext,
@@ -97,20 +100,22 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
         itemId: Long,
         title: String,
         fields: Map<String, String>,
+        folderId: Long,
         now: Long,
     ) {
         // 1. 按条目所属库取数据密钥，条目缺失或库未解锁时忽略更新
         val item = itemDao.findById(itemId) ?: return
         val dataKey = session.dataKey(item.vaultId) ?: return
 
-        // 2. 更新标题密文与类型版本，重建字段密文，空值字段不落库
+        // 2. 更新标题密文、类型版本与所属文件夹，重建字段密文，空值字段不落库
         val titleCipher = VaultCrypto.encryptField(dataKey, title.trim())
-        itemDao.updateTitle(
+        itemDao.updateContent(
             itemId = itemId,
             titleIv = titleCipher.iv,
             titleCiphertext = titleCipher.ciphertext,
             titleMac = titleCipher.mac,
             typeVersion = typeDefinitionDao.byTypeId(item.typeId)?.version ?: item.typeVersion,
+            folderId = folderId,
             updatedAt = now,
         )
         itemFieldDao.deleteByItemId(itemId)
@@ -142,8 +147,45 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
     }
 
     suspend fun deleteItem(itemId: Long) {
+        // 删除文件夹时先把子项上移到其父文件夹，避免子项因指向已删除的目录而不显示
+        val item = itemDao.findById(itemId)
+        if (item != null && item.typeId == InternalTypeIds.DIRECTORY) {
+            itemDao.moveFolderChildren(fromFolderId = itemId, folderId = item.folderId)
+        }
         itemFieldDao.deleteByItemId(itemId)
         itemDao.deleteById(itemId)
+    }
+
+    /** 删除文件夹：内容上移到 [targetFolderId]（0 为顶层），或 [deleteContents] 为真时连同子树一并删除。 */
+    suspend fun deleteFolder(
+        folderId: Long,
+        targetFolderId: Long,
+        deleteContents: Boolean,
+    ) {
+        // 1. 目标必须是文件夹且所在库已解锁
+        val folder = itemDao.findById(folderId) ?: return
+        if (folder.typeId != InternalTypeIds.DIRECTORY) return
+        if (session.dataKey(folder.vaultId) == null) return
+
+        // 2. 连同内容删除时收集整棵子树的标识，先删字段再删条目
+        if (deleteContents) {
+            val all = itemDao.allByVault(folder.vaultId)
+            val subtreeIds = mutableListOf(folderId)
+            var frontier = listOf(folderId)
+            while (frontier.isNotEmpty()) {
+                val children = all.filter { item -> item.folderId in frontier }.map(ItemEntity::id)
+                subtreeIds += children
+                frontier = children
+            }
+            itemFieldDao.deleteByItemIds(subtreeIds)
+            subtreeIds.forEach { id -> itemDao.deleteById(id) }
+            return
+        }
+
+        // 3. 未删除内容时把直接子项上移到目标文件夹，再删除文件夹本身
+        itemDao.moveFolderChildren(fromFolderId = folderId, folderId = targetFolderId)
+        itemFieldDao.deleteByItemId(folderId)
+        itemDao.deleteById(folderId)
     }
 
     // 标题解密失败时丢弃该条目，字段解密失败时丢弃该字段
@@ -171,6 +213,7 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
                 id = item.id,
                 vaultId = item.vaultId,
                 typeId = item.typeId,
+                folderId = item.folderId,
                 typeVersion = item.typeVersion,
                 title = title,
                 favorite = item.favorite,

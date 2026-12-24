@@ -12,12 +12,14 @@ import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.db.service.VaultService
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
+import com.lovelycatv.aster.dsl.InternalTypeIds
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.otp.TotpCode
 import com.lovelycatv.aster.otp.TotpGenerator
 import com.lovelycatv.aster.otp.TotpSpec
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.vault_host_category_all
+import com.lovelycatv.aster.resources.vault_host_folder
 import com.lovelycatv.aster.resources.vault_host_network_other
 import com.lovelycatv.aster.resources.vault_host_network_unionpay
 import com.lovelycatv.aster.resources.vault_host_one_time_password
@@ -32,12 +34,16 @@ internal data class VaultCategoryUi(
     val typeId: String?,
 )
 
+// 文件夹条目在类型定义之外，使用固定的文件夹图标名
+private const val FOLDER_ICON = "folder"
+
 // 由界面层解析后的文案，mapper 不依赖 Compose 资源
 internal data class VaultHomeTexts(
     val categoryAll: String,
     val oneTimePassword: String,
     val networkUnionPay: String,
     val networkOther: String,
+    val folder: String,
 )
 
 internal data class VaultItemUi(
@@ -45,6 +51,8 @@ internal data class VaultItemUi(
     val title: String,
     val subtitle: String,
     val typeId: String,
+    // 所属文件夹标识，0 表示位于顶层
+    val folderId: Long = 0,
     val icon: String? = null,
     val favorite: Boolean = false,
     val otpCode: String? = null,
@@ -138,6 +146,7 @@ private fun rememberVaultHomeTexts(): VaultHomeTexts = VaultHomeTexts(
     oneTimePassword = stringResource(Res.string.vault_host_one_time_password),
     networkUnionPay = stringResource(Res.string.vault_host_network_unionpay),
     networkOther = stringResource(Res.string.vault_host_network_other),
+    folder = stringResource(Res.string.vault_host_folder),
 )
 
 internal object VaultHomeUiMapper {
@@ -168,15 +177,25 @@ internal object VaultHomeUiMapper {
             },
             items = buildList {
                 val detailsById = details.associateBy { detail -> detail.item.id }
-                details.forEach { detail ->
+                // 文件夹排在条目前面，组内保持原有顺序
+                val orderedDetails = details.sortedBy { detail ->
+                    if (detail.item.typeId == InternalTypeIds.DIRECTORY) 0 else 1
+                }
+                orderedDetails.forEach { detail ->
+                    val folder = detail.item.typeId == InternalTypeIds.DIRECTORY
                     val otp = totp(detail, detailsById, nowSeconds)
                     add(
                         VaultItemUi(
                             id = detail.item.id,
                             title = detail.item.title,
-                            subtitle = formatSubtitle(detail, texts),
+                            subtitle = if (folder) texts.folder else formatSubtitle(detail, texts),
                             typeId = detail.item.typeId,
-                            icon = definitions.firstOrNull { definition -> definition.typeId == detail.item.typeId }?.icon,
+                            folderId = detail.item.folderId,
+                            icon = if (folder) {
+                                FOLDER_ICON
+                            } else {
+                                definitions.firstOrNull { definition -> definition.typeId == detail.item.typeId }?.icon
+                            },
                             favorite = detail.item.favorite,
                             otpCode = otp?.let { generate -> formatOtpCode(generate.code) },
                             otpSeconds = otp?.let { generate -> "${generate.remainingSeconds}s" },

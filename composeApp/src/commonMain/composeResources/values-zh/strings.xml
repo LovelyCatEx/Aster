@@ -156,4 +156,20 @@
     <string name="backup_import_invalid_file">文件不是有效的 Aster 备份</string>
     <string name="backup_import_unsupported_version">备份由更高版本的应用创建</string>
     <string name="backup_import_empty">备份中不包含任何保险库</string>
+    <string name="add_item_folder">文件夹</string>
+    <string name="vault_host_folder">文件夹</string>
+    <string name="vault_folder_create_title">新建文件夹</string>
+    <string name="vault_folder_rename_title">重命名文件夹</string>
+    <string name="vault_folder_name_label">文件夹名称</string>
+    <string name="vault_folder_name_blank">文件夹名称不能为空</string>
+    <string name="vault_folder_delete_title">删除文件夹？</string>
+    <string name="vault_folder_delete_message">选择如何处理“%1$s”中的内容。</string>
+    <string name="vault_folder_delete_move_parent">将内容移到上一级</string>
+    <string name="vault_folder_delete_move_other">将内容移到其他文件夹</string>
+    <string name="vault_folder_delete_contents">连同内容一起删除</string>
+    <string name="vault_folder_root">顶层</string>
+    <string name="vault_folder_picker_title">选择文件夹</string>
+    <string name="vault_editor_folder">所属文件夹</string>
+    <string name="vault_folder_action_favorite">收藏</string>
+    <string name="vault_folder_action_unfavorite">取消收藏</string>
 </resources>
