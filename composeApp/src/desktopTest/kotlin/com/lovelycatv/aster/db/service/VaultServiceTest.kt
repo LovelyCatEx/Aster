@@ -35,6 +35,10 @@ class VaultServiceTest {
             val created = service.createVault("  Work  ", PASSWORD, now = 2L)
             assertIs<VaultCreationResult.Created>(created)
             assertEquals("Work", created.vault.name)
+            assertNull(database.vaultKeyDao().find(created.vault.id, VaultKeyWrapperType.SYSTEM))
+            assertNull(service.biometricStatus(created.vault.id))
+            assertEquals(BiometricStatus.UNAVAILABLE, service.setBiometricUnlock(created.vault.id, true, 3L))
+            assertNull(service.systemUnlockMethod(created.vault.id))
 
             val duplicate = service.createVault("Work", PASSWORD, now = 3L)
             assertEquals(VaultCreationResult.DuplicateName, duplicate)

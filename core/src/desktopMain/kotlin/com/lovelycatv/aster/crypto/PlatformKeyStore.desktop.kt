@@ -10,5 +10,7 @@ actual class PlatformKeyStore actual constructor() {
 
     actual suspend fun unwrap(vaultId: String, wrapper: PlatformKeyWrapper): ByteArray? = null
 
-    actual fun remove(vaultId: String) = Unit
+    actual fun hasUsableKey(vaultId: String): Boolean = false
+
+    actual fun remove(vaultId: String): Boolean = false
 }

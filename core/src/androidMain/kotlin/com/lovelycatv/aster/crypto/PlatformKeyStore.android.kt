@@ -38,21 +38,28 @@ actual class PlatformKeyStore actual constructor() {
         return SystemUnlockMethod.BIOMETRIC
     }
 
-    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): PlatformKeyWrapper? {
-        // 1. 取得该库的密钥库密钥，缺失时生成
-        val key = loadKey(vaultId) ?: createKey(vaultId) ?: return null
-
-        // 2. 经生物识别校验解锁密钥后以 AES/GCM 加密数据密钥，初始向量与密文分段输出
+    actual fun hasUsableKey(vaultId: String): Boolean {
+        val key = loadKey(vaultId) ?: return false
+        // 初始化操作会检查录入变更导致的永久失效，不执行加密或请求验证。
         return try {
-            val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
-            val authenticated = authenticate(cipher) ?: return null
-            PlatformKeyWrapper(
-                iv = Base64.encode(authenticated.iv),
-                ciphertext = Base64.encode(authenticated.doFinal(dataKey)),
-            )
+            Cipher.getInstance(TRANSFORMATION).init(Cipher.ENCRYPT_MODE, key)
+            true
         } catch (_: Exception) {
-            null
+            false
         }
+    }
+
+    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): PlatformKeyWrapper? {
+        // 1. 创建绑定当前录入信息的新密钥
+        val key = checkNotNull(createKey(vaultId))
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
+
+        // 2. 仅使用系统验证通过的加密操作包装数据密钥
+        val authenticated = authenticate(cipher) ?: return null
+        return PlatformKeyWrapper(
+            iv = Base64.encode(authenticated.iv),
+            ciphertext = Base64.encode(authenticated.doFinal(dataKey)),
+        )
     }
 
     actual suspend fun unwrap(vaultId: String, wrapper: PlatformKeyWrapper): ByteArray? {
@@ -83,12 +90,10 @@ actual class PlatformKeyStore actual constructor() {
         }
     }
 
-    actual fun remove(vaultId: String) {
-        try {
-            keyStore()?.deleteEntry(aliasOf(vaultId))
-        } catch (_: Exception) {
-            // 删除失败不影响调用方流程
-        }
+    actual fun remove(vaultId: String): Boolean = try {
+        keyStore()?.let { it.deleteEntry(aliasOf(vaultId)) } != null
+    } catch (_: Exception) {
+        false
     }
 
     private suspend fun authenticate(cipher: Cipher): Cipher? {

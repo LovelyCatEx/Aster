@@ -1,13 +1,23 @@
 package com.lovelycatv.aster.ui.page.main.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.lovelycatv.aster.autofill.isAutofillSupported
 import com.lovelycatv.aster.autofill.requestEnableAutofillService
 import com.lovelycatv.aster.backup.BackupService
 import com.lovelycatv.aster.backup.pickBackupFile
 import com.lovelycatv.aster.backup.saveBackupFile
+import com.lovelycatv.aster.db.service.BiometricStatus
+import com.lovelycatv.aster.db.service.VaultService
 import com.lovelycatv.aster.db.service.PreferenceService
 import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.ui.page.main.BottomBarConfig
@@ -28,7 +38,30 @@ internal fun SettingsHost(
     val preferenceService: PreferenceService = koinInject()
     val backupService: BackupService = koinInject()
     val scope = rememberCoroutineScope()
+    val vaultService: VaultService = koinInject()
+    var biometric by remember(vaultId) { mutableStateOf<BiometricStatus?>(null) }
+    var busy by remember(vaultId) { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vaultId, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (!busy) biometric = vaultService.biometricStatus(vaultId)
+        }
+    }
     SettingsScreen(
+        biometric = biometric,
+        biometricBusy = busy,
+        onBiometricChange = { enabled ->
+            if (!busy) {
+                busy = true
+                scope.launch {
+                    try {
+                        biometric = vaultService.setBiometricUnlock(vaultId, enabled, currentTimeMillis())
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
+        },
         state = settingsUiState(
             vaultName = vaultName,
             itemCount = itemCount,

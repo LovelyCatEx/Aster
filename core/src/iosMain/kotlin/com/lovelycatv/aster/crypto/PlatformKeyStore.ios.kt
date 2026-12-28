@@ -34,7 +34,10 @@ import platform.Security.SecAccessControlCreateWithFlags
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
-import platform.Security.errSecDuplicateItem
+import platform.Security.errSecInteractionNotAllowed
+import platform.Security.errSecItemNotFound
+import platform.Security.kSecUseAuthenticationUI
+import platform.Security.kSecUseAuthenticationUIFail
 import platform.Security.errSecSuccess
 import platform.Security.kSecAccessControlBiometryCurrentSet
 import platform.Security.kSecAttrAccessControl
@@ -75,16 +78,37 @@ actual class PlatformKeyStore actual constructor() {
         }
     }
 
-    // Keychain 读取在系统校验提示期间阻塞调用线程，放到后台线程执行
-    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): PlatformKeyWrapper? = withContext(Dispatchers.Default) {
-        try {
-            // 1. 读取该库的包装密钥，缺失时生成并写入 Keychain
-            val key = loadKey(vaultId) ?: createKey(vaultId) ?: return@withContext null
+    actual fun hasUsableKey(vaultId: String): Boolean = withDictionary(
+        vaultId,
+        kSecUseAuthenticationUI to kSecUseAuthenticationUIFail,
+        kSecReturnData to kCFBooleanTrue,
+    ) { query ->
+        // 受保护的条目需要交互不等于条目缺失。
+        val raw = alloc<CFTypeRefVar>()
+        when (SecItemCopyMatching(query, raw.ptr)) {
+            errSecInteractionNotAllowed -> true
+            errSecSuccess -> {
+                CFRelease(raw.value)
+                true
+            }
+            else -> false
+        }
+    }
 
-            // 2. 以包装密钥加密数据密钥
-            VaultCrypto.wrapWithKey(key, dataKey)
-        } catch (_: Exception) {
-            null
+    actual suspend fun wrap(vaultId: String, dataKey: ByteArray): PlatformKeyWrapper? = withContext(Dispatchers.Default) {
+        // 1. 创建绑定当前生物识别的条目，写入本身不触发认证
+        val created = checkNotNull(createKey(vaultId))
+        try {
+            // 2. 回读时由系统验证，成功后才包装数据密钥
+            val verified = loadKey(vaultId) ?: return@withContext null
+            try {
+                check(created.contentEquals(verified))
+                VaultCrypto.wrapWithKey(verified, dataKey)
+            } finally {
+                verified.fill(0)
+            }
+        } finally {
+            created.fill(0)
         }
     }
 
@@ -100,8 +124,11 @@ actual class PlatformKeyStore actual constructor() {
         }
     }
 
-    actual fun remove(vaultId: String) {
-        withDictionary(vaultId) { query -> SecItemDelete(query) }
+    actual fun remove(vaultId: String): Boolean = withDictionary(vaultId) { query ->
+        when (SecItemDelete(query)) {
+            errSecSuccess, errSecItemNotFound -> true
+            else -> false
+        }
     }
 
     private fun loadKey(vaultId: String): ByteArray? =
@@ -145,12 +172,8 @@ actual class PlatformKeyStore actual constructor() {
             CFRelease(accessControl)
         }
 
-        // 4. 条目已存在时回读既有密钥
-        return when (status) {
-            errSecSuccess -> key
-            errSecDuplicateItem -> loadKey(vaultId)
-            else -> null
-        }
+        // 4. 只接受本次写入成功的密钥
+        return key.takeIf { status == errSecSuccess }
     }
 
     private inline fun <T> withDictionary(

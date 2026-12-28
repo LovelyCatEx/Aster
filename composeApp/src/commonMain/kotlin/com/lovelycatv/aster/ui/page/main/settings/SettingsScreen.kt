@@ -8,10 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,7 +21,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lovelycatv.aster.backup.BackupImportResult
+import com.lovelycatv.aster.db.service.BiometricStatus
 import com.lovelycatv.aster.i18n.AppLocale
 import com.lovelycatv.aster.resources.Res
 import com.lovelycatv.aster.resources.backup_export_failed
@@ -67,6 +67,12 @@ import com.lovelycatv.aster.resources.settings_backup_export
 import com.lovelycatv.aster.resources.settings_backup_import
 import com.lovelycatv.aster.resources.settings_backup_sync
 import com.lovelycatv.aster.resources.settings_backup_up_to_date
+import com.lovelycatv.aster.resources.settings_biometric
+import com.lovelycatv.aster.resources.settings_biometric_auth_failed
+import com.lovelycatv.aster.resources.settings_biometric_delete_failed
+import com.lovelycatv.aster.resources.settings_biometric_save_failed
+import com.lovelycatv.aster.resources.settings_biometric_unavailable
+import com.lovelycatv.aster.resources.settings_vault
 import com.lovelycatv.aster.resources.settings_bottom_bar
 import com.lovelycatv.aster.resources.settings_bottom_bar_style_default
 import com.lovelycatv.aster.resources.settings_bottom_bar_style_native
@@ -114,6 +120,9 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SettingsScreen(
     state: SettingsUiState,
     modifier: Modifier = Modifier,
+    biometric: BiometricStatus? = null,
+    biometricBusy: Boolean = false,
+    onBiometricChange: (Boolean) -> Unit = {},
     onSelectLanguage: (String) -> Unit = {},
     onSelectAppearance: (String) -> Unit = {},
     onSelectAutoLock: (String) -> Unit = {},
@@ -140,7 +149,6 @@ internal fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ProfileCard(state = state)
             SettingsSection(title = stringResource(Res.string.settings_preferences)) {
                 SettingsRow(
                     icon = { FilterIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
@@ -178,6 +186,41 @@ internal fun SettingsScreen(
                     ),
                     onClick = if (state.autofillSupported) onEnableAutofill else ({}),
                 )
+            }
+            if (biometric != null) {
+                SettingsSection(title = stringResource(Res.string.settings_vault)) {
+                    val checked = biometric == BiometricStatus.ENABLED || biometric == BiometricStatus.DELETE_FAILED
+                    val available = !biometricBusy && biometric != BiometricStatus.UNAVAILABLE
+                    val message = when (biometric) {
+                        BiometricStatus.UNAVAILABLE -> Res.string.settings_biometric_unavailable
+                        BiometricStatus.AUTHENTICATION_FAILED -> Res.string.settings_biometric_auth_failed
+                        BiometricStatus.SAVE_FAILED -> Res.string.settings_biometric_save_failed
+                        BiometricStatus.DELETE_FAILED -> Res.string.settings_biometric_delete_failed
+                        BiometricStatus.ENABLED, BiometricStatus.DISABLED -> null
+                    }
+                    ListItem(
+                        modifier = Modifier.toggleable(
+                            value = checked,
+                            enabled = available,
+                            role = Role.Switch,
+                            onValueChange = onBiometricChange,
+                        ),
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        leadingContent = { ShieldIcon(iconSize = 24.dp, tint = LocalContentColor.current) },
+                        headlineContent = { Text(stringResource(Res.string.settings_biometric)) },
+                        supportingContent = if (message == null) null else {
+                            {
+                                Text(
+                                    text = stringResource(message),
+                                    color = if (biometric == BiometricStatus.UNAVAILABLE) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        },
+                        trailingContent = { Switch(checked = checked, enabled = available, onCheckedChange = null) },
+                    )
+                }
             }
             SettingsSection(title = stringResource(Res.string.settings_your_data)) {
                 SettingsRow(
@@ -275,36 +318,6 @@ internal fun SettingsScreen(
                 onConfirm = { notice = null },
             )
         }
-    }
-}
-
-@Composable
-private fun ProfileCard(state: SettingsUiState) {
-    val colors = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
-    ) {
-        ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = { Text(text = state.profileName) },
-            supportingContent = { Text(text = state.profileEmail) },
-            leadingContent = {
-                Surface(
-                    modifier = Modifier.size(40.dp),
-                    shape = CircleShape,
-                    color = colors.primaryContainer,
-                    contentColor = colors.onPrimaryContainer,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        NavVaultIcon(iconSize = 24.dp, tint = colors.onPrimaryContainer)
-                    }
-                }
-            },
-            trailingContent = {
-                ChevronRightIcon(iconSize = 24.dp, tint = colors.onSurfaceVariant)
-            },
-        )
     }
 }
 

@@ -6,8 +6,6 @@ import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 
 internal data class SettingsUiState(
-    val profileName: String,
-    val profileEmail: String,
     val vaultName: String,
     val itemCount: Int,
     val languageTag: String,
@@ -24,7 +22,6 @@ internal data class SettingsUiState(
     val trayModeLocked: Boolean,
 )
 
-// 账户体系尚未建立，个人资料暂以示例数据展示
 internal fun settingsUiState(
     vaultName: String,
     itemCount: Int,
@@ -37,8 +34,6 @@ internal fun settingsUiState(
     nativeBarAvailable: Boolean = BottomBarConfig.nativeStyleAvailable,
     trayModeLocked: Boolean = BottomBarConfig.trayModeLocked,
 ): SettingsUiState = SettingsUiState(
-    profileName = "Alex Morgan",
-    profileEmail = "alex@example.com",
     vaultName = vaultName,
     itemCount = itemCount,
     languageTag = languageTag,

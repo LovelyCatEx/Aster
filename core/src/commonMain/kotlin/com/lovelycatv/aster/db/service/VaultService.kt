@@ -11,6 +11,10 @@ import com.lovelycatv.aster.db.entity.PreferenceEntity
 import com.lovelycatv.aster.db.entity.VaultEntity
 import com.lovelycatv.aster.db.entity.VaultKeyEntity
 import com.lovelycatv.aster.db.entity.VaultKeyWrapperType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +28,76 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
     private val itemFieldDao = database.itemFieldDao()
     private val preferenceDao = database.preferenceDao()
     private val vaultKeyDao = database.vaultKeyDao()
+
+    private val biometricMutex = Mutex()
+
+    suspend fun biometricStatus(vaultId: Long): BiometricStatus? = withContext(Dispatchers.Default) {
+        // 1. 区分未提供平台密钥库与设备当前不可用
+        val store = PlatformKeyStore()
+        if (!store.isAvailable()) return@withContext null
+        if (store.systemUnlockMethod() == null) return@withContext BiometricStatus.UNAVAILABLE
+
+        // 2. 包装记录和有效的平台密钥必须同时存在
+        val wrapper = vaultKeyDao.find(vaultId, VaultKeyWrapperType.SYSTEM)
+        if (wrapper != null && store.hasUsableKey(vaultId.toString())) {
+            BiometricStatus.ENABLED
+        } else {
+            BiometricStatus.DISABLED
+        }
+    }
+
+    suspend fun setBiometricUnlock(vaultId: Long, enabled: Boolean, now: Long): BiometricStatus =
+        withContext(Dispatchers.Default) {
+            biometricMutex.withLock {
+                // 1. 仅允许已解锁的保险库变更系统密钥
+                val dataKey = session.dataKey(vaultId) ?: return@withLock BiometricStatus.UNAVAILABLE
+                val store = PlatformKeyStore()
+                val id = vaultId.toString()
+                val failure = if (enabled) BiometricStatus.SAVE_FAILED else BiometricStatus.DELETE_FAILED
+                try {
+                    if (enabled) {
+                        when (biometricStatus(vaultId)) {
+                            BiometricStatus.ENABLED -> return@withLock BiometricStatus.ENABLED
+                            BiometricStatus.DISABLED -> Unit
+                            else -> return@withLock BiometricStatus.UNAVAILABLE
+                        }
+                    }
+
+                    // 2. 关闭或重新绑定时清理旧密钥和对应包装，不修改主密码包装
+                    if (!store.remove(id)) return@withLock failure
+                    vaultKeyDao.deleteWrapper(vaultId, VaultKeyWrapperType.SYSTEM)
+                    if (!enabled) return@withLock BiometricStatus.DISABLED
+
+                    // 3. 验证成功且会话未变更时才保存新包装
+                    var saved = false
+                    try {
+                        val wrapped = store.wrap(id, dataKey) ?: return@withLock BiometricStatus.AUTHENTICATION_FAILED
+                        if (session.dataKey(vaultId) !== dataKey) return@withLock BiometricStatus.UNAVAILABLE
+                        withContext(NonCancellable) {
+                            vaultKeyDao.insert(
+                                VaultKeyEntity(
+                                    vaultId = vaultId,
+                                    wrapperType = VaultKeyWrapperType.SYSTEM,
+                                    iv = wrapped.iv,
+                                    ciphertext = wrapped.ciphertext,
+                                    mac = wrapped.mac,
+                                    createdAt = now,
+                                    updatedAt = now,
+                                ),
+                            )
+                            saved = true
+                        }
+                        BiometricStatus.ENABLED
+                    } finally {
+                        if (!saved) store.remove(id)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    failure
+                }
+            }
+        }
 
     suspend fun listVaults(): List<VaultEntity> = vaultDao.all()
 
@@ -94,26 +168,7 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
             ),
         )
 
-        // 5. 平台密钥库可用时追加系统密钥包装，包装失败不阻断新建
-        val keyStore = PlatformKeyStore()
-        if (keyStore.isAvailable()) {
-            val wrapped = keyStore.wrap(vaultId.toString(), dataKey)
-            if (wrapped != null) {
-                vaultKeyDao.insert(
-                    VaultKeyEntity(
-                        vaultId = vaultId,
-                        wrapperType = VaultKeyWrapperType.SYSTEM,
-                        iv = wrapped.iv,
-                        ciphertext = wrapped.ciphertext,
-                        mac = wrapped.mac,
-                        createdAt = now,
-                        updatedAt = now,
-                    ),
-                )
-            }
-        }
-
-        // 6. 记录到会话
+        // 5. 新库仅使用主密码，生物识别由用户单独开启
         session.unlock(vaultId, dataKey)
         return VaultCreationResult.Created(
             vault = VaultEntity(
@@ -207,38 +262,7 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
             updatedAt = now,
         )
 
-        // 4. 平台密钥库可用时用同一数据密钥重建系统密钥包装
-        val keyStore = PlatformKeyStore()
-        if (keyStore.isAvailable()) {
-            keyStore.remove(vaultId.toString())
-            val wrapped = keyStore.wrap(vaultId.toString(), dataKey)
-            if (wrapped != null) {
-                if (vaultKeyDao.find(vaultId, VaultKeyWrapperType.SYSTEM) != null) {
-                    vaultKeyDao.updateWrapper(
-                        vaultId = vaultId,
-                        wrapperType = VaultKeyWrapperType.SYSTEM,
-                        iterations = null,
-                        salt = null,
-                        iv = wrapped.iv,
-                        ciphertext = wrapped.ciphertext,
-                        mac = wrapped.mac,
-                        updatedAt = now,
-                    )
-                } else {
-                    vaultKeyDao.insert(
-                        VaultKeyEntity(
-                            vaultId = vaultId,
-                            wrapperType = VaultKeyWrapperType.SYSTEM,
-                            iv = wrapped.iv,
-                            ciphertext = wrapped.ciphertext,
-                            mac = wrapped.mac,
-                            createdAt = now,
-                            updatedAt = now,
-                        ),
-                    )
-                }
-            }
-        }
+        // 数据密钥未改变，保留原有的生物识别设置。
         return VaultCreationResult.PasswordChanged
     }
 
@@ -255,8 +279,11 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
         // 1. 缺少系统密钥包装时无法以系统密钥解锁
         if (vaultKeyDao.find(vaultId, VaultKeyWrapperType.SYSTEM) == null) return null
 
-        // 2. 取平台当前可用的校验方式，平台密钥库不可用或生物识别不可用时为 null
-        return PlatformKeyStore().systemUnlockMethod()
+        // 2. 无交互检查平台密钥，失效后不再提供系统解锁
+        return withContext(Dispatchers.Default) {
+            val store = PlatformKeyStore()
+            store.systemUnlockMethod()?.takeIf { store.hasUsableKey(vaultId.toString()) }
+        }
     }
 
     suspend fun deleteVault(vaultId: Long, password: String): VaultCreationResult {

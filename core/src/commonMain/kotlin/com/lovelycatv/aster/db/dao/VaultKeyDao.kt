@@ -31,6 +31,9 @@ interface VaultKeyDao {
         updatedAt: Long,
     )
 
+    @Query("DELETE FROM vault_key WHERE vault_id = :vaultId AND wrapper_type = :wrapperType")
+    suspend fun deleteWrapper(vaultId: Long, wrapperType: VaultKeyWrapperType)
+
     @Query("DELETE FROM vault_key WHERE vault_id = :vaultId")
     suspend fun deleteByVault(vaultId: Long)
 }
