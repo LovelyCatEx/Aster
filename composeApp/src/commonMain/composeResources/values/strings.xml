@@ -159,9 +159,6 @@
     <string name="settings_personal_vault_items">%1$d items</string>
     <string name="settings_backup_sync">Backup &amp; sync</string>
     <string name="settings_backup_up_to_date">Up to date</string>
-    <string name="settings_help_support">Help &amp; support</string>
-    <string name="settings_privacy_policy">Privacy policy</string>
-    <string name="settings_version_note">Vault 1.0.0</string>
 
     <string name="settings_backup_export">Export backup</string>
     <string name="settings_backup_import">Import backup</string>

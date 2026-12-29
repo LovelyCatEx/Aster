@@ -159,9 +159,6 @@
     <string name="settings_personal_vault_items">%1$d 项</string>
     <string name="settings_backup_sync">备份与同步</string>
     <string name="settings_backup_up_to_date">已是最新</string>
-    <string name="settings_help_support">帮助与支持</string>
-    <string name="settings_privacy_policy">隐私政策</string>
-    <string name="settings_version_note">Vault 1.0.0</string>
 
     <string name="settings_backup_export">导出备份</string>
     <string name="settings_backup_import">导入备份</string>
