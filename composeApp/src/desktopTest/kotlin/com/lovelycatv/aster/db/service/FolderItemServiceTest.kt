@@ -31,7 +31,7 @@ class FolderItemServiceTest {
             val vaultId = created.vault.id
 
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
-            val folder = itemService.observeItemDetails(vaultId).first().single()
+            val folder = itemService.observeItemDetails(vaultId).first().details.single()
             assertEquals(InternalTypeIds.DIRECTORY, folder.item.typeId)
             assertEquals(0L, folder.item.folderId)
 
@@ -43,7 +43,7 @@ class FolderItemServiceTest {
                 3L,
                 folderId = folder.item.id,
             )
-            val child = itemService.observeItemDetails(vaultId).first()
+            val child = itemService.observeItemDetails(vaultId).first().details
                 .first { detail -> detail.item.title == "GitHub" }
             assertEquals(folder.item.id, child.item.folderId)
         } finally {
@@ -63,15 +63,15 @@ class FolderItemServiceTest {
             val vaultId = created.vault.id
 
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
-            val work = itemService.observeItemDetails(vaultId).first().single()
+            val work = itemService.observeItemDetails(vaultId).first().details.single()
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Sub", emptyMap(), 3L, folderId = work.item.id)
-            val sub = itemService.observeItemDetails(vaultId).first()
+            val sub = itemService.observeItemDetails(vaultId).first().details
                 .first { detail -> detail.item.title == "Sub" }
             itemService.createItem(vaultId, BuiltinTypeIds.LOGIN, "GitHub", emptyMap(), 4L, folderId = sub.item.id)
 
             itemService.deleteItem(sub.item.id)
 
-            val afterDelete = itemService.observeItemDetails(vaultId).first()
+            val afterDelete = itemService.observeItemDetails(vaultId).first().details
             val github = afterDelete.first { detail -> detail.item.title == "GitHub" }
             assertEquals(work.item.id, github.item.folderId)
             assertTrue(afterDelete.none { detail -> detail.item.id == sub.item.id })
@@ -92,15 +92,15 @@ class FolderItemServiceTest {
             val vaultId = created.vault.id
 
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
-            val work = itemService.observeItemDetails(vaultId).first().single()
+            val work = itemService.observeItemDetails(vaultId).first().details.single()
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Sub", emptyMap(), 3L, folderId = work.item.id)
-            val sub = itemService.observeItemDetails(vaultId).first()
+            val sub = itemService.observeItemDetails(vaultId).first().details
                 .first { detail -> detail.item.title == "Sub" }
             itemService.createItem(vaultId, BuiltinTypeIds.LOGIN, "GitHub", emptyMap(), 4L, folderId = sub.item.id)
 
             itemService.deleteFolder(sub.item.id, targetFolderId = work.item.id, deleteContents = false)
 
-            val afterDelete = itemService.observeItemDetails(vaultId).first()
+            val afterDelete = itemService.observeItemDetails(vaultId).first().details
             assertEquals(work.item.id, afterDelete.first { it.item.title == "GitHub" }.item.folderId)
             assertTrue(afterDelete.none { detail -> detail.item.id == sub.item.id })
         } finally {
@@ -120,9 +120,9 @@ class FolderItemServiceTest {
             val vaultId = created.vault.id
 
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
-            val work = itemService.observeItemDetails(vaultId).first().single()
+            val work = itemService.observeItemDetails(vaultId).first().details.single()
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Sub", emptyMap(), 3L, folderId = work.item.id)
-            val sub = itemService.observeItemDetails(vaultId).first()
+            val sub = itemService.observeItemDetails(vaultId).first().details
                 .first { detail -> detail.item.title == "Sub" }
             itemService.createItem(
                 vaultId,
@@ -132,12 +132,12 @@ class FolderItemServiceTest {
                 4L,
                 folderId = sub.item.id,
             )
-            val github = itemService.observeItemDetails(vaultId).first()
+            val github = itemService.observeItemDetails(vaultId).first().details
                 .first { detail -> detail.item.title == "GitHub" }
 
             itemService.deleteFolder(work.item.id, targetFolderId = 0L, deleteContents = true)
 
-            assertTrue(itemService.observeItemDetails(vaultId).first().isEmpty())
+            assertTrue(itemService.observeItemDetails(vaultId).first().details.isEmpty())
             assertTrue(database.itemFieldDao().allByItemIds(listOf(github.item.id)).isEmpty())
         } finally {
             database.close()
@@ -156,9 +156,9 @@ class FolderItemServiceTest {
             val vaultId = created.vault.id
 
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
-            val work = itemService.observeItemDetails(vaultId).first().single()
+            val work = itemService.observeItemDetails(vaultId).first().details.single()
             itemService.createItem(vaultId, BuiltinTypeIds.LOGIN, "GitHub", emptyMap(), 3L)
-            val github = itemService.observeItemDetails(vaultId).first()
+            val github = itemService.observeItemDetails(vaultId).first().details
                 .first { detail -> detail.item.title == "GitHub" }
 
             itemService.updateItem(
@@ -171,7 +171,7 @@ class FolderItemServiceTest {
 
             assertEquals(
                 work.item.id,
-                itemService.observeItemDetails(vaultId).first()
+                itemService.observeItemDetails(vaultId).first().details
                     .first { detail -> detail.item.id == github.item.id }
                     .item.folderId,
             )

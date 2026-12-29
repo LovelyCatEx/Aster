@@ -68,7 +68,7 @@ class BackupServiceTest {
             val imported = targetVaultService.listVaults().single()
             assertEquals("Personal", imported.name)
             assertTrue(targetVaultService.unlockVault(imported.id, MASTER_PASSWORD))
-            val details = ItemService(target, targetSession).observeItemDetails(imported.id).first()
+            val details = ItemService(target, targetSession).observeItemDetails(imported.id).first().details
             assertEquals(setOf("GitHub", "Recovery"), details.map { detail -> detail.item.title }.toSet())
             val github = details.first { detail -> detail.item.title == "GitHub" }
             assertEquals(
@@ -179,9 +179,9 @@ class BackupServiceTest {
             assertIs<VaultCreationResult.Created>(created)
             val vaultId = created.vault.id
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
-            val work = itemService.observeItemDetails(vaultId).first().single()
+            val work = itemService.observeItemDetails(vaultId).first().details.single()
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Sub", emptyMap(), 3L, folderId = work.item.id)
-            val sub = itemService.observeItemDetails(vaultId).first()
+            val sub = itemService.observeItemDetails(vaultId).first().details
                 .first { detail -> detail.item.title == "Sub" }
             itemService.createItem(
                 vaultId,
@@ -214,7 +214,7 @@ class BackupServiceTest {
 
             val imported = targetVaultService.listVaults().first { vault -> vault.name == "Personal" }
             assertTrue(targetVaultService.unlockVault(imported.id, MASTER_PASSWORD))
-            val details = targetItemService.observeItemDetails(imported.id).first()
+            val details = targetItemService.observeItemDetails(imported.id).first().details
             assertEquals(3, details.size)
             val importedWork = details.first { detail -> detail.item.title == "Work" }
             val importedSub = details.first { detail -> detail.item.title == "Sub" }
@@ -223,6 +223,31 @@ class BackupServiceTest {
             assertEquals(importedWork.item.id, importedSub.item.folderId)
             assertEquals(importedSub.item.id, importedGithub.item.folderId)
             assertTrue(importedWork.item.id != work.item.id)
+        } finally {
+            source.close()
+            target.close()
+        }
+    }
+
+    @Test
+    fun continuesIndexWhenImportedNameAlreadyCarriesOne() = runBlocking {
+        val source = createDatabase()
+        val target = createDatabase()
+        try {
+            val created = VaultService(source, VaultSession()).createVault("Personal (2)", MASTER_PASSWORD, now = 1L)
+            assertIs<VaultCreationResult.Created>(created)
+            val content = assertNotNull(BackupService(source).exportVault(created.vault.id, now = 2L))
+
+            VaultService(target, VaultSession()).createVault("Personal", MASTER_PASSWORD, now = 3L)
+            val importer = BackupService(target)
+            val first = importer.importBackup(content, now = 4L)
+            assertIs<BackupImportResult.Success>(first)
+            assertEquals(listOf("Personal (2)"), first.vaultNames)
+
+            // 已有 Personal 与 Personal (2) 时从该序号往后递增，不叠加后缀
+            val second = importer.importBackup(content, now = 5L)
+            assertIs<BackupImportResult.Success>(second)
+            assertEquals(listOf("Personal (3)"), second.vaultNames)
         } finally {
             source.close()
             target.close()

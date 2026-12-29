@@ -69,6 +69,6 @@ object AutofillBridge {
         if (!vaultService.isVaultUnlocked(vault.id)) {
             vaultService.unlockVaultWithSystemKey(vault.id)
         }
-        return itemService.observeItemDetails(vault.id).first()
+        return itemService.observeItemDetails(vault.id).first().details
     }
 }

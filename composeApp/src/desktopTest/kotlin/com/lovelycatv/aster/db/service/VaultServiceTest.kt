@@ -287,7 +287,7 @@ class VaultServiceTest {
             val reopened = VaultService(database, newSession)
             assertTrue(!reopened.unlockVault(created.vault.id, PASSWORD))
             assertTrue(reopened.unlockVault(created.vault.id, NEW_PASSWORD))
-            val details = ItemService(database, newSession).observeItemDetails(created.vault.id).first()
+            val details = ItemService(database, newSession).observeItemDetails(created.vault.id).first().details
             assertEquals("GitHub", details.single().item.title)
             assertEquals("octocat", details.single().fields.single().value)
         } finally {

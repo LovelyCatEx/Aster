@@ -20,19 +20,21 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
     private val typeDefinitionDao = database.typeDefinitionDao()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeItemDetails(vaultId: Long): Flow<List<ItemDetail>> =
+    fun observeItemDetails(vaultId: Long): Flow<VaultItemDetails> =
         itemDao.observeByVault(vaultId).flatMapLatest { items ->
             val itemIds = items.map(ItemEntity::id)
             if (itemIds.isEmpty()) {
-                flowOf(emptyList())
+                flowOf(VaultItemDetails(details = emptyList(), undecryptableCount = 0))
             } else {
                 itemFieldDao.observeByItemIds(itemIds).map { fields ->
                     // 每次发射重新取会话密钥，锁定后立即不再输出明文
-                    val dataKey = session.dataKey(vaultId) ?: return@map emptyList()
+                    val dataKey = session.dataKey(vaultId)
+                        ?: return@map VaultItemDetails(details = emptyList(), undecryptableCount = 0)
                     val fieldsByItem = fields.groupBy { field -> field.itemId }
-                    items.mapNotNull { item ->
+                    val details = items.mapNotNull { item ->
                         decryptDetail(item, fieldsByItem[item.id].orEmpty(), dataKey)
                     }
+                    VaultItemDetails(details = details, undecryptableCount = items.size - details.size)
                 }
             }
         }
@@ -50,6 +52,7 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
             }
         }
 
+    /** 写入条目与字段密文，库未解锁时不写入并返回 false。 */
     suspend fun createItem(
         vaultId: Long,
         typeId: String,
@@ -57,9 +60,9 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
         fields: Map<String, String>,
         now: Long,
         folderId: Long = 0,
-    ) {
+    ): Boolean {
         // 1. 未解锁的库不写入条目
-        val dataKey = session.dataKey(vaultId) ?: return
+        val dataKey = session.dataKey(vaultId) ?: return false
 
         // 2. 条目主体、标题密文与字段密文在同一事务内写入，新条目排在列表顶部
         inTransaction(database) {
@@ -97,18 +100,20 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
                 itemFieldDao.insertAll(fieldEntities)
             }
         }
+        return true
     }
 
+    /** 重写条目内容与字段密文，条目缺失或库未解锁时忽略并返回 false。 */
     suspend fun updateItem(
         itemId: Long,
         title: String,
         fields: Map<String, String>,
         folderId: Long,
         now: Long,
-    ) {
+    ): Boolean {
         // 1. 按条目所属库取数据密钥，条目缺失或库未解锁时忽略更新
-        val item = itemDao.findById(itemId) ?: return
-        val dataKey = session.dataKey(item.vaultId) ?: return
+        val item = itemDao.findById(itemId) ?: return false
+        val dataKey = session.dataKey(item.vaultId) ?: return false
 
         // 2. 在单一事务内更新标题密文、类型版本与所属文件夹，并重建字段密文，空值字段不落库
         inTransaction(database) {
@@ -139,6 +144,7 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
                 itemFieldDao.insertAll(fieldEntities)
             }
         }
+        return true
     }
 
     suspend fun setFavorite(itemId: Long, favorite: Boolean) {
@@ -170,27 +176,30 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
         folderId: Long,
         targetFolderId: Long,
         deleteContents: Boolean,
-    ) {
+    ): Boolean {
         // 1. 目标必须是文件夹且所在库已解锁
-        val folder = itemDao.findById(folderId) ?: return
-        if (folder.typeId != InternalTypeIds.DIRECTORY) return
-        if (session.dataKey(folder.vaultId) == null) return
+        val folder = itemDao.findById(folderId) ?: return false
+        if (folder.typeId != InternalTypeIds.DIRECTORY) return false
+        if (session.dataKey(folder.vaultId) == null) return false
 
         // 2. 连同内容删除时收集整棵子树的标识，字段与条目在同一事务内删除
         if (deleteContents) {
             inTransaction(database) {
                 val all = itemDao.allByVault(folder.vaultId)
+                // 已收集的标识不再向下展开，文件夹层级异常成环时也能终止
                 val subtreeIds = mutableListOf(folderId)
                 var frontier = listOf(folderId)
                 while (frontier.isNotEmpty()) {
-                    val children = all.filter { item -> item.folderId in frontier }.map(ItemEntity::id)
+                    val children = all
+                        .filter { item -> item.folderId in frontier && item.id !in subtreeIds }
+                        .map(ItemEntity::id)
                     subtreeIds += children
                     frontier = children
                 }
                 itemFieldDao.deleteByItemIds(subtreeIds)
                 subtreeIds.forEach { id -> itemDao.deleteById(id) }
             }
-            return
+            return true
         }
 
         // 3. 未删除内容时把直接子项上移到目标文件夹，再删除文件夹本身
@@ -199,6 +208,7 @@ class ItemService(private val database: AsterDatabase, private val session: Vaul
             itemFieldDao.deleteByItemId(folderId)
             itemDao.deleteById(folderId)
         }
+        return true
     }
 
     // 标题解密失败时丢弃该条目，字段解密失败时丢弃该字段

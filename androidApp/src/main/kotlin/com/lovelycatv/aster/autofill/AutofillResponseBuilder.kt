@@ -17,7 +17,7 @@ class AutofillResponseBuilder(
 ) {
     suspend fun build(vaultId: Long, fields: List<AutofillTargetField>): FillResponse? {
         // 1. 读取该库条目与类型定义，按 provides 映射生成候选
-        val details = itemService.observeItemDetails(vaultId).first()
+        val details = itemService.observeItemDetails(vaultId).first().details
         val definitions = typeDefinitionService.listDefinitions()
         val candidates = AutofillCandidateMapper.fromDetails(details, definitions)
 

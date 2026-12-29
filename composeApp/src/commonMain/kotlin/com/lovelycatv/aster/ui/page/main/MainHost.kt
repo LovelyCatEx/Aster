@@ -27,10 +27,14 @@ import com.lovelycatv.aster.db.service.TypeDefinitionService
 import com.lovelycatv.aster.dsl.InternalTypeIds
 import com.lovelycatv.aster.dsl.SchemaTypeDefinition
 import com.lovelycatv.aster.resources.Res
+import com.lovelycatv.aster.resources.settings_dialog_confirm
 import com.lovelycatv.aster.resources.vault_folder_create_title
 import com.lovelycatv.aster.resources.vault_folder_rename_title
 import com.lovelycatv.aster.resources.vault_manage_action_create
 import com.lovelycatv.aster.resources.vault_manage_action_rename
+import com.lovelycatv.aster.resources.vault_operation_failed_message
+import com.lovelycatv.aster.resources.vault_operation_failed_title
+import com.lovelycatv.aster.ui.component.AsterMessageDialog
 import com.lovelycatv.aster.ui.page.main.folder.FolderActionSheet
 import com.lovelycatv.aster.ui.page.main.folder.FolderDeleteDialog
 import com.lovelycatv.aster.ui.page.main.folder.FolderNameSheet
@@ -81,6 +85,8 @@ internal fun MainHost(
     var folderNameTarget by remember { mutableStateOf<FolderNameTarget?>(null) }
     var folderActionsTarget by remember { mutableStateOf<VaultItemUi?>(null) }
     var pendingDeleteFolderId by remember { mutableStateOf<Long?>(null) }
+    // 写入失败时弹出提示，未成功的操作不关闭编辑页与弹窗
+    var operationFailed by remember { mutableStateOf(false) }
     var typeDefinitions by remember(typeDefinitionService) {
         mutableStateOf(emptyList<SchemaTypeDefinition>())
     }
@@ -199,7 +205,7 @@ internal fun MainHost(
                             onSave = { title, fields, folderId ->
                                 scope.launch {
                                     val now = currentTimeMillis()
-                                    if (route.itemId == null) {
+                                    val saved = if (route.itemId == null) {
                                         itemService.createItem(
                                             vaultId = homeState.vaultId,
                                             typeId = route.typeId,
@@ -217,7 +223,8 @@ internal fun MainHost(
                                             now = now,
                                         )
                                     }
-                                    backStack.removeLastOrNull()
+                                    // 写入成功后才离开编辑页，失败时保留输入供重试
+                                    if (saved) backStack.removeLastOrNull() else operationFailed = true
                                 }
                             },
                             modifier = Modifier.fillMaxSize(),
@@ -266,10 +273,9 @@ internal fun MainHost(
             initialName = (target as? FolderNameTarget.Rename)?.name.orEmpty(),
             onDismiss = { folderNameTarget = null },
             onConfirm = { name ->
-                folderNameTarget = null
                 val now = currentTimeMillis()
                 scope.launch {
-                    when (target) {
+                    val saved = when (target) {
                         is FolderNameTarget.Create -> itemService.createItem(
                             vaultId = homeState.vaultId,
                             typeId = InternalTypeIds.DIRECTORY,
@@ -290,6 +296,8 @@ internal fun MainHost(
                             )
                         }
                     }
+                    // 写入成功后才关闭弹窗，失败时保留输入供重试
+                    if (saved) folderNameTarget = null else operationFailed = true
                 }
             },
         )
@@ -306,20 +314,33 @@ internal fun MainHost(
                 },
                 onDismiss = { pendingDeleteFolderId = null },
                 onConfirm = { targetFolderId, deleteContents ->
-                    pendingDeleteFolderId = null
-                    scope.launch { itemService.deleteFolder(folderId, targetFolderId, deleteContents) }
+                    scope.launch {
+                        val deleted = itemService.deleteFolder(folderId, targetFolderId, deleteContents)
+                        if (deleted) pendingDeleteFolderId = null else operationFailed = true
+                    }
                 },
             )
         }
     }
+    if (operationFailed) {
+        AsterMessageDialog(
+            title = stringResource(Res.string.vault_operation_failed_title),
+            message = stringResource(Res.string.vault_operation_failed_message),
+            confirmLabel = stringResource(Res.string.settings_dialog_confirm),
+            onConfirm = { operationFailed = false },
+        )
+    }
 }
 
 // 文件夹及其全部子孙文件夹的标识，用于剔除不能作为移动目标的文件夹
-private fun folderSubtreeIds(folderId: Long, items: List<VaultItemUi>): Set<Long> {
+internal fun folderSubtreeIds(folderId: Long, items: List<VaultItemUi>): Set<Long> {
+    // 已收集的标识不再向下展开，文件夹层级异常成环时也能终止
     val result = mutableSetOf(folderId)
     var frontier = listOf(folderId)
     while (frontier.isNotEmpty()) {
-        val children = items.filter { item -> item.folderId in frontier }.map { item -> item.id }
+        val children = items
+            .filter { item -> item.folderId in frontier && item.id !in result }
+            .map { item -> item.id }
         result += children
         frontier = children
     }

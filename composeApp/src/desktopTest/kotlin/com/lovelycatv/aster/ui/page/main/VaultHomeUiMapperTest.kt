@@ -62,7 +62,7 @@ class VaultHomeUiMapperTest {
                 now = 2L,
             )
 
-            val details = service.observeItemDetails(VAULT_ID).first()
+            val details = service.observeItemDetails(VAULT_ID).first().details
             val emailItemId = details.first { detail -> detail.item.typeId == BuiltinTypeIds.LOGIN }.item.id
             val cardItemId = details.first { detail -> detail.item.typeId == BuiltinTypeIds.BANK_CARD }.item.id
             val state = VaultHomeUiMapper.map(
@@ -121,17 +121,17 @@ class VaultHomeUiMapperTest {
             service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "First", emptyMap(), 1L)
             service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "Second", emptyMap(), 2L)
             service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "Third", emptyMap(), 3L)
-            val created = service.observeItemDetails(VAULT_ID).first()
+            val created = service.observeItemDetails(VAULT_ID).first().details
             assertEquals(listOf("Third", "Second", "First"), created.map { it.item.title })
 
             // 1. 反向排序写入后列表按新顺序输出
             service.reorderItems(created.map { detail -> detail.item.id }.reversed())
-            val reordered = service.observeItemDetails(VAULT_ID).first()
+            val reordered = service.observeItemDetails(VAULT_ID).first().details
             assertEquals(listOf("First", "Second", "Third"), reordered.map { it.item.title })
 
             // 2. 新建条目仍然插在列表顶部
             service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "Fourth", emptyMap(), 4L)
-            val afterCreate = service.observeItemDetails(VAULT_ID).first()
+            val afterCreate = service.observeItemDetails(VAULT_ID).first().details
             assertEquals(
                 listOf("Fourth", "First", "Second", "Third"),
                 afterCreate.map { it.item.title },
@@ -149,7 +149,7 @@ class VaultHomeUiMapperTest {
             .build()
         try {
             val service = ItemService(database, unlockedSession())
-            assertEquals(emptyList(), service.observeItemDetails(VAULT_ID).first())
+            assertEquals(emptyList(), service.observeItemDetails(VAULT_ID).first().details)
 
             service.createItem(
                 vaultId = VAULT_ID,
@@ -163,7 +163,7 @@ class VaultHomeUiMapperTest {
                 now = 10L,
             )
 
-            val details = service.observeItemDetails(VAULT_ID).first()
+            val details = service.observeItemDetails(VAULT_ID).first().details
             assertEquals(1, details.size)
             assertEquals("GitHub", details[0].item.title)
             assertEquals(setOf("username", "password"), details[0].fields.map { it.fieldKey }.toSet())
@@ -191,7 +191,7 @@ class VaultHomeUiMapperTest {
                 fields = mapOf("username" to "octocat", "password" to "secret"),
                 now = 10L,
             )
-            val itemId = service.observeItemDetails(VAULT_ID).first().single().item.id
+            val itemId = service.observeItemDetails(VAULT_ID).first().details.single().item.id
 
             service.updateItem(
                 itemId = itemId,
@@ -230,7 +230,7 @@ class VaultHomeUiMapperTest {
                 ),
                 now = 1L,
             )
-            val totpId = service.observeItemDetails(VAULT_ID).first().single().item.id
+            val totpId = service.observeItemDetails(VAULT_ID).first().details.single().item.id
             service.createItem(
                 vaultId = VAULT_ID,
                 typeId = BuiltinTypeIds.LOGIN,
@@ -239,7 +239,7 @@ class VaultHomeUiMapperTest {
                 now = 2L,
             )
 
-            val details = service.observeItemDetails(VAULT_ID).first()
+            val details = service.observeItemDetails(VAULT_ID).first().details
             val state = VaultHomeUiMapper.map(
                 vaultId = VAULT_ID,
                 vaultName = "默认保险库",
@@ -270,14 +270,14 @@ class VaultHomeUiMapperTest {
             val service = ItemService(database, unlockedSession())
             service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "First", emptyMap(), 1L)
             service.createItem(VAULT_ID, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
-            val work = service.observeItemDetails(VAULT_ID).first()
+            val work = service.observeItemDetails(VAULT_ID).first().details
                 .first { detail -> detail.item.title == "Work" }
             service.createItem(VAULT_ID, BuiltinTypeIds.LOGIN, "Inner", emptyMap(), 3L, folderId = work.item.id)
 
             val state = VaultHomeUiMapper.map(
                 vaultId = VAULT_ID,
                 vaultName = "默认保险库",
-                details = service.observeItemDetails(VAULT_ID).first(),
+                details = service.observeItemDetails(VAULT_ID).first().details,
                 definitions = listOf(definition(BuiltinTypeIds.LOGIN, "{{schema.aster.login.name}}")),
                 texts = texts,
                 nowSeconds = 59L,

@@ -17,9 +17,13 @@ class VaultSession {
     /** 已解锁保险库标识集合。 */
     val unlockedVaultIds: StateFlow<Set<Long>> = unlockedIds.asStateFlow()
 
-    /** 记录 [vaultId] 的数据密钥并标记为已解锁。 */
+    /** 记录 [vaultId] 的数据密钥并标记为已解锁，已有的旧密钥先清零。 */
     fun unlock(vaultId: Long, dataKey: ByteArray) {
-        dataKeys.update { current -> current + (vaultId to dataKey) }
+        dataKeys.update { current ->
+            // 传入同一实例时不清理，避免把新密钥一并清零
+            current[vaultId]?.takeIf { existing -> existing !== dataKey }?.fill(0)
+            current + (vaultId to dataKey)
+        }
         unlockedIds.value = dataKeys.value.keys
     }
 

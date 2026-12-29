@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +34,7 @@ import com.lovelycatv.aster.resources.vault_favorites_empty
 import com.lovelycatv.aster.resources.vault_home_all_items
 import com.lovelycatv.aster.resources.vault_home_no_items
 import com.lovelycatv.aster.resources.vault_home_search_placeholder
+import com.lovelycatv.aster.resources.vault_undecryptable_items
 import com.lovelycatv.aster.ui.component.AsterEmptyState
 import com.lovelycatv.aster.ui.component.AsterSearchField
 import com.lovelycatv.aster.ui.page.main.folder.folderPath
@@ -105,6 +108,9 @@ internal fun VaultHomePage(
             showBackAtRoot = false,
             onNavigate = { index -> onFolderClick(crumbs.getOrNull(index - 1)?.id ?: 0L) },
         )
+        if (state.undecryptableCount > 0) {
+            DecryptFailureNotice(count = state.undecryptableCount)
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -149,6 +155,24 @@ internal fun VaultHomePage(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DecryptFailureNotice(count: Int) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = colors.errorContainer,
+            contentColor = colors.onErrorContainer,
+        ),
+    ) {
+        Text(
+            text = stringResource(Res.string.vault_undecryptable_items, count),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(16.dp),
+        )
     }
 }
 

@@ -77,7 +77,7 @@ class ItemServiceTransactionTest {
             val vaultId = created.vault.id
 
             itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
-            val work = itemService.observeItemDetails(vaultId).first().single()
+            val work = itemService.observeItemDetails(vaultId).first().details.single()
             itemService.createItem(
                 vaultId,
                 BuiltinTypeIds.LOGIN,
@@ -86,7 +86,7 @@ class ItemServiceTransactionTest {
                 3L,
                 folderId = work.item.id,
             )
-            val github = itemService.observeItemDetails(vaultId).first()
+            val github = itemService.observeItemDetails(vaultId).first().details
                 .first { detail -> detail.item.title == "GitHub" }
 
             // 删除条目阶段失败时，已删除的字段与更早删掉的文件夹一同回滚
@@ -99,7 +99,7 @@ class ItemServiceTransactionTest {
                 itemService.deleteFolder(work.item.id, targetFolderId = 0L, deleteContents = true)
             }
 
-            val details = itemService.observeItemDetails(vaultId).first()
+            val details = itemService.observeItemDetails(vaultId).first().details
             assertEquals(setOf("Work", "GitHub"), details.map { detail -> detail.item.title }.toSet())
             assertEquals(
                 mapOf("password" to "secret"),

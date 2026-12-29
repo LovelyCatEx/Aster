@@ -52,7 +52,7 @@ class ItemServiceEncryptionTest {
             }
 
             // 观察流返回解密后的明文
-            val details = itemService.observeItemDetails(vaultId).first()
+            val details = itemService.observeItemDetails(vaultId).first().details
             assertEquals(1, details.size)
             assertEquals(TITLE, details.single().item.title)
             assertEquals(USERNAME, details.single().valueOf("username"))
@@ -132,11 +132,11 @@ class ItemServiceEncryptionTest {
             val itemId = database.itemDao().allByVault(vaultId).single().id
 
             vaultService.lockVault(vaultId)
-            assertTrue(itemService.observeItemDetails(vaultId).first().isEmpty())
+            assertTrue(itemService.observeItemDetails(vaultId).first().details.isEmpty())
             assertNull(itemService.observeItemDetail(itemId).first())
 
             assertTrue(vaultService.unlockVault(vaultId, PASSWORD))
-            val details = itemService.observeItemDetails(vaultId).first()
+            val details = itemService.observeItemDetails(vaultId).first().details
             assertEquals(1, details.size)
             assertEquals(TITLE, details.single().item.title)
             assertEquals(USERNAME, details.single().valueOf("username"))

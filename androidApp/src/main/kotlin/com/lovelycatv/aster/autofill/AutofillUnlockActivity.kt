@@ -93,7 +93,7 @@ class AutofillUnlockActivity : FragmentActivity(), KoinComponent {
     ): Boolean {
         val unlocked = vaultService.unlockVault(vaultId, password)
         if (unlocked) {
-            deliver(responseBuilder.build(vaultId, fields))
+            deliverAndLock(vaultId, fields)
         }
         return unlocked
     }
@@ -101,9 +101,15 @@ class AutofillUnlockActivity : FragmentActivity(), KoinComponent {
     private suspend fun unlockWithSystemKey(vaultId: Long, fields: List<AutofillTargetField>): Boolean {
         val unlocked = vaultService.unlockVaultWithSystemKey(vaultId)
         if (unlocked) {
-            deliver(responseBuilder.build(vaultId, fields))
+            deliverAndLock(vaultId, fields)
         }
         return unlocked
+    }
+
+    // 本界面解锁的数据密钥在回传数据集后立即清除，未打开主应用时不在进程内存里留驻
+    private suspend fun deliverAndLock(vaultId: Long, fields: List<AutofillTargetField>) {
+        deliver(responseBuilder.build(vaultId, fields))
+        vaultService.lockVault(vaultId)
     }
 
     private fun deliver(response: FillResponse?) {

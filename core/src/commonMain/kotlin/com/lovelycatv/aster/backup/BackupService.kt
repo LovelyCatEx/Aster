@@ -229,11 +229,17 @@ class BackupService(
         )
     }
 
-    // 名称已被占用时追加序号，直到得到未使用的名称
+    // 名称已被占用时追加序号，名称本身已带序号时从该序号继续递增
     private fun uniqueName(name: String, usedNames: Set<String>): String {
         if (name !in usedNames) return name
+        val base = name.replace(INDEX_SUFFIX, "")
         var index = 2
-        while ("$name ($index)" in usedNames) index += 1
-        return "$name ($index)"
+        while ("$base ($index)" in usedNames) index += 1
+        return "$base ($index)"
+    }
+
+    private companion object {
+        // 名称末尾的序号后缀，形如 " (2)"
+        val INDEX_SUFFIX = Regex(""" \(\d+\)$""")
     }
 }

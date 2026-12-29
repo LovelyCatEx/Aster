@@ -5,6 +5,9 @@
     <string name="vault_home_favorites">收藏</string>
     <string name="vault_home_no_items">暂无条目</string>
     <string name="vault_favorites_empty">暂无收藏</string>
+    <string name="vault_undecryptable_items">%1$d 个条目无法解密</string>
+    <string name="vault_operation_failed_title">操作失败</string>
+    <string name="vault_operation_failed_message">保险库已锁定或条目已不存在</string>
     <string name="vault_otp_copied">验证码已复制</string>
     <string name="vault_copied">已复制</string>
     <string name="vault_action_delete">删除</string>

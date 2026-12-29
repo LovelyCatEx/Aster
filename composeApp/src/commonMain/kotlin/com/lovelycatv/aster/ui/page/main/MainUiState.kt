@@ -90,6 +90,8 @@ internal data class VaultHomeUiState(
     val categories: List<VaultCategoryUi>,
     val items: List<VaultItemUi>,
     val vaults: List<VaultSummaryUi> = emptyList(),
+    // 标题校验失败而被丢弃的条目数
+    val undecryptableCount: Int = 0,
 )
 
 // 按位数中分便于读数，复制仍取原始数字
@@ -109,6 +111,7 @@ internal fun rememberVaultHomeState(
     var vaultSummaries by remember { mutableStateOf(emptyList<VaultSummaryUi>()) }
     var definitions by remember { mutableStateOf(emptyList<SchemaTypeDefinition>()) }
     var details by remember { mutableStateOf(emptyList<ItemDetail>()) }
+    var undecryptableCount by remember { mutableStateOf(0) }
     var nowSeconds by remember { mutableStateOf(currentTimeMillis() / 1000) }
     LaunchedEffect(typeDefinitionService) {
         // 类型定义先于条目加载，避免分类 chip 在首帧缺项
@@ -124,7 +127,11 @@ internal fun rememberVaultHomeState(
     LaunchedEffect(itemService, vaultId) {
         if (vaultId == 0L) return@LaunchedEffect
         details = emptyList()
-        itemService.observeItemDetails(vaultId).collect { items -> details = items }
+        undecryptableCount = 0
+        itemService.observeItemDetails(vaultId).collect { result ->
+            details = result.details
+            undecryptableCount = result.undecryptableCount
+        }
     }
     LaunchedEffect(vaultService, vaultEntities, details, vaultId) {
         vaultSummaries = vaultEntities.map { entity ->
@@ -141,7 +148,16 @@ internal fun rememberVaultHomeState(
     }
     val vaultName = vaultEntities.firstOrNull { vault -> vault.id == vaultId }?.name.orEmpty()
     val texts = rememberVaultHomeTexts()
-    return remember(vaultId, vaultName, details, definitions, texts, nowSeconds, vaultSummaries) {
+    return remember(
+        vaultId,
+        vaultName,
+        details,
+        definitions,
+        texts,
+        nowSeconds,
+        vaultSummaries,
+        undecryptableCount,
+    ) {
         VaultHomeUiMapper.map(
             vaultId = vaultId,
             vaultName = vaultName,
@@ -150,6 +166,7 @@ internal fun rememberVaultHomeState(
             texts = texts,
             nowSeconds = nowSeconds,
             vaults = vaultSummaries,
+            undecryptableCount = undecryptableCount,
         )
     }
 }
@@ -173,6 +190,7 @@ internal object VaultHomeUiMapper {
         texts: VaultHomeTexts,
         nowSeconds: Long,
         vaults: List<VaultSummaryUi> = emptyList(),
+        undecryptableCount: Int = 0,
     ): VaultHomeUiState =
         VaultHomeUiState(
             vaultId = vaultId,
@@ -226,6 +244,7 @@ internal object VaultHomeUiMapper {
                 }
             },
             vaults = vaults,
+            undecryptableCount = undecryptableCount,
         )
 
     // 验证器条目直接计算验证码；登录条目按 totp 引用字段取被引用的验证器

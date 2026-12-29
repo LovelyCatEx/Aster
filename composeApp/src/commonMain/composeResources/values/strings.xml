@@ -5,6 +5,9 @@
     <string name="vault_home_favorites">Favorites</string>
     <string name="vault_home_no_items">No items yet</string>
     <string name="vault_favorites_empty">No favorites yet</string>
+    <string name="vault_undecryptable_items">%1$d items could not be decrypted</string>
+    <string name="vault_operation_failed_title">Operation failed</string>
+    <string name="vault_operation_failed_message">The vault is locked or the item no longer exists.</string>
     <string name="vault_otp_copied">Verification code copied</string>
     <string name="vault_copied">Copied</string>
     <string name="vault_action_delete">Delete</string>
