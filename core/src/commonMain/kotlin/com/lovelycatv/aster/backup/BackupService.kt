@@ -1,6 +1,7 @@
 package com.lovelycatv.aster.backup
 
 import com.lovelycatv.aster.db.AsterDatabase
+import com.lovelycatv.aster.db.inTransaction
 import com.lovelycatv.aster.db.entity.EnumDefinitionEntity
 import com.lovelycatv.aster.db.entity.ItemEntity
 import com.lovelycatv.aster.db.entity.ItemFieldEntity
@@ -56,7 +57,9 @@ class BackupService(
             keyWrapper = keyWrapper,
             items = items.map { item ->
                 BackupItem(
+                    id = item.id,
                     typeId = item.typeId,
+                    folderId = item.folderId,
                     typeVersion = item.typeVersion,
                     title = BackupCipher(
                         iv = item.titleIv,
@@ -105,76 +108,93 @@ class BackupService(
         if (document.format != AsterBackup.FORMAT) return BackupImportResult.InvalidFile
         if (document.vaults.isEmpty()) return BackupImportResult.EmptyBackup
 
-        // 2. 逐库写入记录，主键全部由自增生成，名称重复时追加序号
-        val vaultDao = database.vaultDao()
-        val vaultKeyDao = database.vaultKeyDao()
-        val itemDao = database.itemDao()
-        val itemFieldDao = database.itemFieldDao()
-        val usedNames = vaultDao.all().mapTo(mutableSetOf(), VaultEntity::name)
-        val vaultNames = mutableListOf<String>()
-        var itemCount = 0
-        document.vaults.forEach { vault ->
-            val name = uniqueName(vault.name, usedNames)
-            usedNames.add(name)
-            vaultNames.add(name)
-            val vaultId = vaultDao.insert(
-                VaultEntity(
-                    name = name,
-                    createdAt = vault.createdAt,
-                    updatedAt = vault.updatedAt,
-                ),
-            )
-            // 主密码包装原样写入，导入的库与原库使用同一主密码解锁
-            vaultKeyDao.insert(
-                VaultKeyEntity(
-                    vaultId = vaultId,
-                    wrapperType = VaultKeyWrapperType.PASSWORD,
-                    iterations = vault.keyWrapper.iterations,
-                    salt = vault.keyWrapper.salt,
-                    iv = vault.keyWrapper.iv,
-                    ciphertext = vault.keyWrapper.ciphertext,
-                    mac = vault.keyWrapper.mac,
-                    createdAt = now,
-                    updatedAt = now,
-                ),
-            )
-            vault.items.forEach { item ->
-                val itemId = itemDao.insert(
-                    ItemEntity(
-                        vaultId = vaultId,
-                        typeId = item.typeId,
-                        typeVersion = item.typeVersion,
-                        titleIv = item.title.iv,
-                        titleCiphertext = item.title.ciphertext,
-                        titleMac = item.title.mac,
-                        favorite = item.favorite,
-                        sortOrder = item.sortOrder,
-                        createdAt = item.createdAt,
-                        updatedAt = item.updatedAt,
+        // 2. 逐库写入记录，主键全部由自增生成，名称重复时追加序号；整份备份在同一事务内写入，
+        // 任一条目失败时全部回滚，不留下不完整的库
+        return inTransaction(database) {
+            val vaultDao = database.vaultDao()
+            val vaultKeyDao = database.vaultKeyDao()
+            val itemDao = database.itemDao()
+            val itemFieldDao = database.itemFieldDao()
+            val usedNames = vaultDao.all().mapTo(mutableSetOf(), VaultEntity::name)
+            val vaultNames = mutableListOf<String>()
+            var itemCount = 0
+            document.vaults.forEach { vault ->
+                val name = uniqueName(vault.name, usedNames)
+                usedNames.add(name)
+                vaultNames.add(name)
+                val vaultId = vaultDao.insert(
+                    VaultEntity(
+                        name = name,
+                        createdAt = vault.createdAt,
+                        updatedAt = vault.updatedAt,
                     ),
                 )
-                itemCount += 1
-                val fields = item.fields.map { field ->
-                    ItemFieldEntity(
-                        itemId = itemId,
-                        groupKey = field.groupKey,
-                        groupIndex = field.groupIndex,
-                        fieldKey = field.fieldKey,
-                        valueIv = field.value.iv,
-                        valueCiphertext = field.value.ciphertext,
-                        valueMac = field.value.mac,
+                // 主密码包装原样写入，导入的库与原库使用同一主密码解锁
+                vaultKeyDao.insert(
+                    VaultKeyEntity(
+                        vaultId = vaultId,
+                        wrapperType = VaultKeyWrapperType.PASSWORD,
+                        iterations = vault.keyWrapper.iterations,
+                        salt = vault.keyWrapper.salt,
+                        iv = vault.keyWrapper.iv,
+                        ciphertext = vault.keyWrapper.ciphertext,
+                        mac = vault.keyWrapper.mac,
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                )
+                // 文件夹引用指向导出库的条目主键，条目全部写入后换成新主键
+                val itemIds = mutableMapOf<Long, Long>()
+                val folderRefs = mutableListOf<Pair<Long, Long>>()
+                vault.items.forEach { item ->
+                    val itemId = itemDao.insert(
+                        ItemEntity(
+                            vaultId = vaultId,
+                            typeId = item.typeId,
+                            typeVersion = item.typeVersion,
+                            titleIv = item.title.iv,
+                            titleCiphertext = item.title.ciphertext,
+                            titleMac = item.title.mac,
+                            favorite = item.favorite,
+                            sortOrder = item.sortOrder,
+                            createdAt = item.createdAt,
+                            updatedAt = item.updatedAt,
+                        ),
                     )
+                    itemCount += 1
+                    itemIds[item.id] = itemId
+                    if (item.folderId != 0L) {
+                        folderRefs += itemId to item.folderId
+                    }
+                    val fields = item.fields.map { field ->
+                        ItemFieldEntity(
+                            itemId = itemId,
+                            groupKey = field.groupKey,
+                            groupIndex = field.groupIndex,
+                            fieldKey = field.fieldKey,
+                            valueIv = field.value.iv,
+                            valueCiphertext = field.value.ciphertext,
+                            valueMac = field.value.mac,
+                        )
+                    }
+                    if (fields.isNotEmpty()) {
+                        itemFieldDao.insertAll(fields)
+                    }
                 }
-                if (fields.isNotEmpty()) {
-                    itemFieldDao.insertAll(fields)
+                // 3. 还原文件夹归属，导出库中不存在的文件夹与自引用均落到顶层
+                folderRefs.forEach { (itemId, folderId) ->
+                    val mapped = itemIds[folderId]
+                    if (mapped != null && mapped != itemId) {
+                        itemDao.updateFolder(itemId = itemId, folderId = mapped)
+                    }
                 }
             }
-        }
 
-        // 3. 类型与枚举定义按版本合并，导入版本更高才覆盖已有记录
-        document.enumDefinitions.forEach { definition -> mergeEnumDefinition(definition, now) }
-        document.typeDefinitions.forEach { definition -> mergeTypeDefinition(definition, now) }
-        return BackupImportResult.Success(vaultNames = vaultNames, itemCount = itemCount)
+            // 4. 类型与枚举定义按版本合并，导入版本更高才覆盖已有记录
+            document.enumDefinitions.forEach { definition -> mergeEnumDefinition(definition, now) }
+            document.typeDefinitions.forEach { definition -> mergeTypeDefinition(definition, now) }
+            BackupImportResult.Success(vaultNames = vaultNames, itemCount = itemCount)
+        }
     }
 
     // 导入版本高于已存版本时才写入，缺失记录直接写入

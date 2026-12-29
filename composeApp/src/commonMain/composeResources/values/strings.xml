@@ -168,6 +168,7 @@
     <string name="backup_import_title">Import backup</string>
     <string name="backup_import_success">Imported %1$d items into %2$d vaults</string>
     <string name="backup_import_invalid_file">The file is not a valid Aster backup.</string>
+    <string name="backup_import_failed">The backup could not be imported.</string>
     <string name="backup_import_unsupported_version">The backup was created by a newer version of the app.</string>
     <string name="backup_import_empty">The backup contains no vaults.</string>
     <string name="add_item_folder">Folder</string>

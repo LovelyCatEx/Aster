@@ -1,19 +1,24 @@
 package com.lovelycatv.aster.backup
 
 import androidx.room.Room
+import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.lovelycatv.aster.db.AbortTrigger
 import com.lovelycatv.aster.db.AsterDatabase
 import com.lovelycatv.aster.db.entity.TypeDefinitionEntity
+import com.lovelycatv.aster.db.entity.VaultKeyWrapperType
 import com.lovelycatv.aster.db.service.ItemService
 import com.lovelycatv.aster.db.service.VaultCreationResult
 import com.lovelycatv.aster.db.service.VaultService
 import com.lovelycatv.aster.db.service.VaultSession
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
+import com.lovelycatv.aster.dsl.InternalTypeIds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -156,6 +161,102 @@ class BackupServiceTest {
             assertEquals(2, target.typeDefinitionDao().byTypeId("custom.newer")?.version)
             assertEquals(3, target.typeDefinitionDao().byTypeId("custom.older")?.version)
             assertEquals("local", target.typeDefinitionDao().byTypeId("custom.older")?.dsl)
+        } finally {
+            source.close()
+            target.close()
+        }
+    }
+
+    @Test
+    fun preservesFolderHierarchyAcrossExportAndImport() = runBlocking {
+        val source = createDatabase()
+        val target = createDatabase()
+        try {
+            val session = VaultSession()
+            val vaultService = VaultService(source, session)
+            val itemService = ItemService(source, session)
+            val created = vaultService.createVault("Personal", MASTER_PASSWORD, now = 1L)
+            assertIs<VaultCreationResult.Created>(created)
+            val vaultId = created.vault.id
+            itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Work", emptyMap(), 2L)
+            val work = itemService.observeItemDetails(vaultId).first().single()
+            itemService.createItem(vaultId, InternalTypeIds.DIRECTORY, "Sub", emptyMap(), 3L, folderId = work.item.id)
+            val sub = itemService.observeItemDetails(vaultId).first()
+                .first { detail -> detail.item.title == "Sub" }
+            itemService.createItem(
+                vaultId,
+                BuiltinTypeIds.LOGIN,
+                "GitHub",
+                mapOf("username" to "octocat"),
+                4L,
+                folderId = sub.item.id,
+            )
+
+            // 目标库先占用主键，导入后的条目主键与导出库不再一致
+            val targetSession = VaultSession()
+            val targetVaultService = VaultService(target, targetSession)
+            val seed = targetVaultService.createVault("Seed", MASTER_PASSWORD, now = 1L)
+            assertIs<VaultCreationResult.Created>(seed)
+            val targetItemService = ItemService(target, targetSession)
+            repeat(3) { index ->
+                targetItemService.createItem(
+                    seed.vault.id,
+                    BuiltinTypeIds.NOTE,
+                    "Seed $index",
+                    emptyMap(),
+                    2L,
+                )
+            }
+
+            val content = assertNotNull(BackupService(source).exportVault(vaultId, now = 5L))
+            val result = BackupService(target).importBackup(content, now = 6L)
+            assertIs<BackupImportResult.Success>(result)
+
+            val imported = targetVaultService.listVaults().first { vault -> vault.name == "Personal" }
+            assertTrue(targetVaultService.unlockVault(imported.id, MASTER_PASSWORD))
+            val details = targetItemService.observeItemDetails(imported.id).first()
+            assertEquals(3, details.size)
+            val importedWork = details.first { detail -> detail.item.title == "Work" }
+            val importedSub = details.first { detail -> detail.item.title == "Sub" }
+            val importedGithub = details.first { detail -> detail.item.title == "GitHub" }
+            assertEquals(0L, importedWork.item.folderId)
+            assertEquals(importedWork.item.id, importedSub.item.folderId)
+            assertEquals(importedSub.item.id, importedGithub.item.folderId)
+            assertTrue(importedWork.item.id != work.item.id)
+        } finally {
+            source.close()
+            target.close()
+        }
+    }
+
+    @Test
+    fun importRollsBackEveryTableWhenFieldWriteFails() = runBlocking {
+        val source = createDatabase()
+        val target = createDatabase()
+        try {
+            val session = VaultSession()
+            val vaultService = VaultService(source, session)
+            val itemService = ItemService(source, session)
+            val created = vaultService.createVault("Personal", MASTER_PASSWORD, now = 1L)
+            assertIs<VaultCreationResult.Created>(created)
+            itemService.createItem(
+                created.vault.id,
+                BuiltinTypeIds.LOGIN,
+                "GitHub",
+                mapOf("username" to "octocat", "abort" to "boom"),
+                now = 2L,
+            )
+            val content = assertNotNull(BackupService(source).exportVault(created.vault.id, now = 3L))
+
+            // 字段写入阶段失败时，已写入的库、密钥包装与条目全部回滚
+            AbortTrigger.onInsert(target, table = "item_field", condition = "NEW.field_key = 'abort'")
+            assertFailsWith<SQLiteException> {
+                BackupService(target).importBackup(content, now = 4L)
+            }
+
+            assertTrue(target.vaultDao().all().isEmpty())
+            assertEquals(0, target.itemDao().countByVault(1L))
+            assertNull(target.vaultKeyDao().find(1L, VaultKeyWrapperType.PASSWORD))
         } finally {
             source.close()
             target.close()

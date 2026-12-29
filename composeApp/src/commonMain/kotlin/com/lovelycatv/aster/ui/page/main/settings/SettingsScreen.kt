@@ -44,6 +44,7 @@ import com.lovelycatv.aster.resources.backup_export_failed
 import com.lovelycatv.aster.resources.backup_export_success
 import com.lovelycatv.aster.resources.backup_export_title
 import com.lovelycatv.aster.resources.backup_import_empty
+import com.lovelycatv.aster.resources.backup_import_failed
 import com.lovelycatv.aster.resources.backup_import_invalid_file
 import com.lovelycatv.aster.resources.backup_import_success
 import com.lovelycatv.aster.resources.backup_import_title
@@ -109,6 +110,7 @@ import com.lovelycatv.aster.ui.page.main.BottomBarConfig
 import com.lovelycatv.aster.ui.security.AutoLockTimeout
 import com.lovelycatv.aster.ui.theme.AppThemeMode
 import com.lovelycatv.aster.ui.theme.AsterTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -231,8 +233,7 @@ internal fun SettingsScreen(
                     label = stringResource(Res.string.settings_backup_export),
                     onClick = {
                         scope.launch {
-                            val fileName = onExportBackup()
-                            notice = if (fileName == null) BackupNotice.ExportFailed else BackupNotice.Exported(fileName)
+                            notice = runExportNotice(onExportBackup)
                         }
                     },
                 )
@@ -241,14 +242,7 @@ internal fun SettingsScreen(
                     label = stringResource(Res.string.settings_backup_import),
                     onClick = {
                         scope.launch {
-                            val content = onPickBackup() ?: return@launch
-                            val result = onImportBackup(content)
-                            notice = when (result) {
-                                is BackupImportResult.Success ->
-                                    BackupNotice.Imported(result.vaultNames.size, result.itemCount)
-
-                                else -> BackupNotice.ImportFailed(result)
-                            }
+                            notice = runImportNotice(onPickBackup, onImportBackup)
                         }
                     },
                 )
@@ -586,7 +580,7 @@ private fun SettingsScreenPreview() {
 }
 
 // 数据区的备份提示，导出与导入各自对应一条文案
-private sealed interface BackupNotice {
+internal sealed interface BackupNotice {
     // 导出成功，携带保存后的文件名
     data class Exported(val fileName: String) : BackupNotice
 
@@ -596,8 +590,46 @@ private sealed interface BackupNotice {
     // 导出失败
     data object ExportFailed : BackupNotice
 
-    // 导入失败，携带服务返回的原因
-    data class ImportFailed(val result: BackupImportResult) : BackupNotice
+    // 导入失败，携带服务返回的原因，异常失败时为 null
+    data class ImportFailed(val result: BackupImportResult?) : BackupNotice
+}
+
+// 导出备份，写入失败或抛出异常时折叠为失败提示
+internal suspend fun runExportNotice(action: suspend () -> String?): BackupNotice =
+    try {
+        action()?.let { fileName -> BackupNotice.Exported(fileName) } ?: BackupNotice.ExportFailed
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        BackupNotice.ExportFailed
+    }
+
+// 选取并导入备份，用户取消时返回 null，导入抛出异常时回落为无原因的失败提示
+internal suspend fun runImportNotice(
+    pick: suspend () -> String?,
+    import: suspend (String) -> BackupImportResult,
+): BackupNotice? {
+    // 1. 选取文件，取消时不弹提示，读取异常视为失败
+    val content = try {
+        pick()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        return BackupNotice.ImportFailed(result = null)
+    } ?: return null
+
+    // 2. 导入并把异常折叠为失败提示，事务回滚保证失败时库内不留残留
+    val result = try {
+        import(content)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        return BackupNotice.ImportFailed(result = null)
+    }
+    return when (result) {
+        is BackupImportResult.Success -> BackupNotice.Imported(result.vaultNames.size, result.itemCount)
+        else -> BackupNotice.ImportFailed(result)
+    }
 }
 
 @Composable
@@ -611,7 +643,8 @@ private fun backupNoticeMessage(notice: BackupNotice): String = when (notice) {
     is BackupNotice.Exported -> stringResource(Res.string.backup_export_success, notice.fileName)
     BackupNotice.ExportFailed -> stringResource(Res.string.backup_export_failed)
     is BackupNotice.Imported -> stringResource(Res.string.backup_import_success, notice.itemCount, notice.vaultCount)
-    is BackupNotice.ImportFailed -> when (notice.result) {
+    is BackupNotice.ImportFailed -> when (val result = notice.result) {
+        null -> stringResource(Res.string.backup_import_failed)
         BackupImportResult.InvalidFile -> stringResource(Res.string.backup_import_invalid_file)
         BackupImportResult.EmptyBackup -> stringResource(Res.string.backup_import_empty)
         is BackupImportResult.Success -> ""

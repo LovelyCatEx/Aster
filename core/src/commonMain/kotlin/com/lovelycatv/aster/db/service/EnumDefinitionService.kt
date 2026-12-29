@@ -23,6 +23,9 @@ class EnumDefinitionService(private val enumDefinitionDao: EnumDefinitionDao) {
                     )
                 }
 
+                // 已存版本更高时保留原记录，避免备份合入的高版本定义被内置定义降级
+                existing.version > parsed.version -> Unit
+
                 existing.version != parsed.version || existing.dsl != dsl -> {
                     enumDefinitionDao.insert(
                         existing.copy(

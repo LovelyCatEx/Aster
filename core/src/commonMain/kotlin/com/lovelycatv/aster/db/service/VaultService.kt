@@ -11,6 +11,7 @@ import com.lovelycatv.aster.db.entity.PreferenceEntity
 import com.lovelycatv.aster.db.entity.VaultEntity
 import com.lovelycatv.aster.db.entity.VaultKeyEntity
 import com.lovelycatv.aster.db.entity.VaultKeyWrapperType
+import com.lovelycatv.aster.db.inTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -146,27 +147,30 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
             VaultCrypto.createPasswordWrapper(password, dataKey)
         }
 
-        // 4. 写入库记录并取回自增主键
-        val vaultId = vaultDao.insert(
-            VaultEntity(
-                name = trimmed,
-                createdAt = now,
-                updatedAt = now,
-            ),
-        )
-        vaultKeyDao.insert(
-            VaultKeyEntity(
-                vaultId = vaultId,
-                wrapperType = VaultKeyWrapperType.PASSWORD,
-                iterations = wrapper.iterations,
-                salt = wrapper.salt,
-                iv = wrapper.iv,
-                ciphertext = wrapper.ciphertext,
-                mac = wrapper.mac,
-                createdAt = now,
-                updatedAt = now,
-            ),
-        )
+        // 4. 库记录与主密码包装在同一事务内写入并取回自增主键
+        val vaultId = inTransaction(database) {
+            val id = vaultDao.insert(
+                VaultEntity(
+                    name = trimmed,
+                    createdAt = now,
+                    updatedAt = now,
+                ),
+            )
+            vaultKeyDao.insert(
+                VaultKeyEntity(
+                    vaultId = id,
+                    wrapperType = VaultKeyWrapperType.PASSWORD,
+                    iterations = wrapper.iterations,
+                    salt = wrapper.salt,
+                    iv = wrapper.iv,
+                    ciphertext = wrapper.ciphertext,
+                    mac = wrapper.mac,
+                    createdAt = now,
+                    updatedAt = now,
+                ),
+            )
+            id
+        }
 
         // 5. 新库仅使用主密码，生物识别由用户单独开启
         session.unlock(vaultId, dataKey)
@@ -305,14 +309,16 @@ class VaultService(private val database: AsterDatabase, private val session: Vau
             return VaultCreationResult.WrongPassword
         }
 
-        // 4. 逐表删除该库的字段、条目、密钥包装与库本身
-        val itemIds = itemDao.allByVault(vaultId).map(ItemEntity::id)
-        if (itemIds.isNotEmpty()) {
-            itemFieldDao.deleteByItemIds(itemIds)
+        // 4. 在单一事务内逐表删除该库的字段、条目、密钥包装与库本身
+        inTransaction(database) {
+            val itemIds = itemDao.allByVault(vaultId).map(ItemEntity::id)
+            if (itemIds.isNotEmpty()) {
+                itemFieldDao.deleteByItemIds(itemIds)
+            }
+            itemDao.deleteByVault(vaultId)
+            vaultKeyDao.deleteByVault(vaultId)
+            vaultDao.deleteById(vaultId)
         }
-        itemDao.deleteByVault(vaultId)
-        vaultKeyDao.deleteByVault(vaultId)
-        vaultDao.deleteById(vaultId)
 
         // 5. 清除会话中的数据密钥与平台密钥库中的包装
         session.lock(vaultId)

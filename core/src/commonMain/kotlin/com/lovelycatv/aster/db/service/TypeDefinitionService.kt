@@ -15,7 +15,7 @@ class TypeDefinitionService(
         // 1. 读取已存储的枚举注册表，供类型定义解析枚举引用
         val enums = enumRegistry()
 
-        // 2. 逐内置定义解析，仅在内容或版本变化时写入数据库
+        // 2. 逐内置定义解析，仅在内容或版本变化时写入数据库；已存版本更高时保留原记录
         builtins.forEach { (typeId, dsl) ->
             val parsed = SchemaDefinitionParser.parse(dsl, enums)
             val existing = typeDefinitionDao.byTypeId(typeId)
@@ -31,6 +31,8 @@ class TypeDefinitionService(
                         ),
                     )
                 }
+
+                existing.version > parsed.version -> Unit
 
                 existing.version != parsed.version || existing.dsl != dsl -> {
                     typeDefinitionDao.insert(

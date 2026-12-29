@@ -38,6 +38,9 @@ interface ItemDao {
     @Query("UPDATE item SET folder_id = :folderId WHERE folder_id = :fromFolderId")
     suspend fun moveFolderChildren(fromFolderId: Long, folderId: Long)
 
+    @Query("UPDATE item SET folder_id = :folderId WHERE id = :itemId")
+    suspend fun updateFolder(itemId: Long, folderId: Long)
+
     @Query("UPDATE item SET favorite = :favorite WHERE id = :itemId")
     suspend fun updateFavorite(itemId: Long, favorite: Boolean)
 

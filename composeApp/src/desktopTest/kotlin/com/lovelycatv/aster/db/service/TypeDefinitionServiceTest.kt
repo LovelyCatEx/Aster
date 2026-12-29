@@ -60,4 +60,38 @@ class TypeDefinitionServiceTest {
             database.close()
         }
     }
+
+    @Test
+    fun keepsStoredDefinitionWhenItIsNewerThanBuiltin() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder<AsterDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
+        try {
+            val dao = database.typeDefinitionDao()
+            val service = TypeDefinitionService(dao, database.enumDefinitionDao())
+            EnumDefinitionService(database.enumDefinitionDao()).syncBuiltinDefinitions(
+                BuiltinTypeCatalog.readAllEnums(),
+                now = 10L,
+            )
+            val builtins = BuiltinTypeCatalog.readAll()
+            service.syncBuiltinDefinitions(builtins, now = 10L)
+            val builtinLogin = assertNotNull(dao.byTypeId(BuiltinTypeIds.LOGIN))
+
+            // 备份合入的更高版本定义不因启动同步而降级
+            dao.insert(builtinLogin.copy(version = builtinLogin.version + 1, dsl = "imported", updatedAt = 20L))
+            service.syncBuiltinDefinitions(builtins, now = 30L)
+            val newer = assertNotNull(dao.byTypeId(BuiltinTypeIds.LOGIN))
+            assertEquals(builtinLogin.version + 1, newer.version)
+            assertEquals("imported", newer.dsl)
+            assertEquals(20L, newer.updatedAt)
+
+            // 同版本的内置定义仍按内容更新
+            dao.insert(builtinLogin.copy(dsl = "stale", updatedAt = 40L))
+            service.syncBuiltinDefinitions(builtins, now = 50L)
+            assertEquals(builtinLogin.dsl, assertNotNull(dao.byTypeId(BuiltinTypeIds.LOGIN)).dsl)
+        } finally {
+            database.close()
+        }
+    }
 }

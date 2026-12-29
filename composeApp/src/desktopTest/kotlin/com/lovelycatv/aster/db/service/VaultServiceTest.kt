@@ -1,7 +1,9 @@
 package com.lovelycatv.aster.db.service
 
 import androidx.room.Room
+import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.lovelycatv.aster.db.AbortTrigger
 import com.lovelycatv.aster.db.AsterDatabase
 import com.lovelycatv.aster.db.entity.VaultKeyWrapperType
 import com.lovelycatv.aster.dsl.BuiltinTypeIds
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -301,6 +304,40 @@ class VaultServiceTest {
                 VaultCreationResult.NotFound,
                 service.changeMasterPassword(999L, PASSWORD, NEW_PASSWORD, now = 1L),
             )
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun deleteVaultRollsBackAllTablesWhenVaultDeleteFails() = runBlocking {
+        val database = createDatabase()
+        try {
+            val session = VaultSession()
+            val vaultService = VaultService(database, session)
+            val itemService = ItemService(database, session)
+            val work = vaultService.createVault("Work", PASSWORD, now = 1L)
+            assertIs<VaultCreationResult.Created>(work)
+            itemService.createItem(
+                vaultId = work.vault.id,
+                typeId = BuiltinTypeIds.LOGIN,
+                title = "GitHub",
+                fields = mapOf("username" to "octocat"),
+                now = 2L,
+            )
+            val itemId = database.itemDao().allByVault(work.vault.id).single().id
+
+            // 删除库记录阶段失败时，已删的字段、条目与密钥包装一同回滚
+            AbortTrigger.onDelete(database, table = "vault", condition = "OLD.name = 'Work'")
+            assertFailsWith<SQLiteException> {
+                vaultService.deleteVault(work.vault.id, PASSWORD)
+            }
+
+            assertEquals(1, vaultService.listVaults().size)
+            assertEquals(1, vaultService.itemCount(work.vault.id))
+            assertTrue(database.itemFieldDao().allByItemIds(listOf(itemId)).isNotEmpty())
+            assertTrue(database.vaultKeyDao().find(work.vault.id, VaultKeyWrapperType.PASSWORD) != null)
+            assertTrue(vaultService.isVaultUnlocked(work.vault.id))
         } finally {
             database.close()
         }
